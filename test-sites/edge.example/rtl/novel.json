@@ -1,0 +1,26 @@
+{
+  "spec": "1.0",
+  "kind": "novel",
+  "self": "https://edge.example/rtl/novel.json",
+  "page": "https://edge.example/rtl/",
+  "language": "ar",
+  "updated": "2026-11-20T12:00:00+05:30",
+  "entries": [
+    {
+      "id": "first",
+      "number": 1,
+      "title": "الفصل الأول",
+      "published": "2026-11-10T12:00:00+05:30",
+      "access": "free",
+      "content": "chapters/001.md"
+    }
+  ],
+  "title": "ريح البحر",
+  "summary": "رواية قصيرة للاختبار تكتب من اليمين إلى اليسار.",
+  "rating": "all",
+  "authors": [
+    {
+      "name": "كاتب تجريبي"
+    }
+  ]
+}

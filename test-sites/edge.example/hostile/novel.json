@@ -1,0 +1,105 @@
+{
+  "spec": "1.0",
+  "kind": "novel",
+  "self": "https://edge.example/hostile/novel.json",
+  "page": "https://edge.example/hostile/",
+  "language": "en",
+  "updated": "2026-11-20T12:00:00+05:30",
+  "entries": [
+    {
+      "id": "unsafe-text",
+      "number": 1,
+      "title": "unsafe text",
+      "published": "2026-11-10T12:00:00+05:30",
+      "access": "free",
+      "content": "chapters/unsafe.md"
+    },
+    {
+      "id": "a-poll",
+      "number": 2,
+      "title": "a poll",
+      "published": "2026-11-10T12:00:00+05:30",
+      "access": "free",
+      "type": "poll",
+      "content": "chapters/unsafe.md"
+    },
+    {
+      "id": "preview-access",
+      "number": 3,
+      "title": "preview access",
+      "published": "2026-11-10T12:00:00+05:30",
+      "access": "preview"
+    },
+    {
+      "id": "with-warnings",
+      "number": 4,
+      "title": "with warnings",
+      "published": "2026-11-10T12:00:00+05:30",
+      "access": "free",
+      "content": "chapters/warned.md",
+      "warnings": [
+        "violence",
+        "spiders"
+      ]
+    },
+    {
+      "id": "locked-odd-offer",
+      "number": 5,
+      "title": "locked odd offer",
+      "published": "2026-11-10T12:00:00+05:30",
+      "access": "locked",
+      "price": [
+        {
+          "amount": 50,
+          "currency": "USD"
+        }
+      ]
+    },
+    {
+      "id": "bad-hash",
+      "number": 6,
+      "title": "Changed after publishing",
+      "published": "2026-11-11T12:00:00+05:30",
+      "access": "free",
+      "content": "chapters/warned.md",
+      "content_hash": "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    }
+  ],
+  "title": "Strange Inputs",
+  "summary": "Test novel full of unusual values and unsafe text. Every one of them must be handled safely.",
+  "status": "paused-for-a-bit",
+  "rating": "teen",
+  "authors": [
+    {
+      "name": "Test Writer",
+      "role": "ghostwriter"
+    }
+  ],
+  "links": [
+    {
+      "type": "podcast-thing",
+      "title": "Unknown link type",
+      "url": "https://links.example/x"
+    }
+  ],
+  "related": [
+    {
+      "rel": "remix",
+      "url": "https://edge.example/rtl/novel.json",
+      "title": "Unknown relation (must be ignored)"
+    }
+  ],
+  "offers": [
+    {
+      "id": "raffle",
+      "type": "raffle",
+      "title": "Unknown offer type (must not show)",
+      "price": [
+        {
+          "amount": 100,
+          "currency": "USD"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "about": "Pretend web hosts for local testing. The app asks for https://saltlantern.example/novel.json; the dev server answers from these folders instead. Folders are tried in order. 'spec:' means the Open Serial spec repo (set SPEC_REPO, default ../Web novel). 'aliases' serve one file at another address. 'hidden' paths are never served directly. 'mounts' serve a folder under a path prefix. GET /dev-sites/down/<host> makes a host answer 503 (for testing copies); /dev-sites/up/<host> brings it back.",
+  "sites": {
+    "saltlantern.example": {
+      "folders": [
+        "test-sites/saltlantern.example",
+        "spec:examples/the-salt-lantern"
+      ],
+      "aliases": {
+        "r/k7Qx2mPz9wLsT4vB8nYc/novel.json": "private/novel.reader-copy.json",
+        "r/k7Qx2mPz9wLsT4vB8nYc/004-the-drowned-bell.md": "private/004-the-drowned-bell.md"
+      },
+      "hidden": [
+        "private/"
+      ]
+    },
+    "tamsinvale.example": {
+      "folders": [
+        "test-sites/tamsinvale.example",
+        "spec:examples/tamsin-vale"
+      ]
+    },
+    "edge.example": {
+      "folders": [
+        "test-sites/edge.example"
+      ]
+    },
+    "mirror.example": {
+      "mounts": {
+        "saltlantern/": "spec:examples/the-salt-lantern"
+      },
+      "folders": [],
+      "hidden": [
+        "saltlantern/private/"
+      ]
+    },
+    "austen.example": {
+      "folders": [
+        "test-sites/austen.example"
+      ]
+    },
+    "carroll.example": {
+      "folders": [
+        "test-sites/carroll.example"
+      ]
+    },
+    "wells.example": {
+      "folders": [
+        "test-sites/wells.example"
+      ]
+    },
+    "shelley.example": {
+      "folders": [
+        "test-sites/shelley.example"
+      ]
+    },
+    "doyle.example": {
+      "folders": [
+        "test-sites/doyle.example"
+      ]
+    },
+    "library.example": {
+      "folders": [
+        "test-sites/library.example"
+      ]
+    }
+  }
+}

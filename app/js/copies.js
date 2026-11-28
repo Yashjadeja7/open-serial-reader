@@ -1,0 +1,203 @@
+// Permanent copies (permanence §5): one novel's public files, from the author's site, a mirror, or a
+// bundle file a friend shared. Before anything from a copy is shown it is checked:
+//   signed   -> the signature must be by a pinned key (or, the first time, the author's profile key,
+//               fetched or, offline, from the bundle's author/ folder)
+//   unsigned -> genuine only if it matches a novel file this device already trusts
+//   anything that can't be checked -> "unchecked": the app may open it only with a clear warning (5.2.1a)
+// A copy that is provably changed is refused. It must not be older than a version already seen (4.4).
+// Chapters and archives must match their hashes.
+
+import { fetchFile as defaultFetch, parseJson, isAllowedAddress } from './net.js';
+import { parse } from './lib/serial-markdown.js';
+import { sameOrigin } from './lib/serial-markdown.js';
+import { safePath } from './zip.js';
+import { checkHash, verifySignature, isOlderThanSeen } from './permanence.js';
+import { versionProblem, NOVEL_KINDS } from './open-link.js';
+
+const dec = new TextDecoder('utf-8', { ignoreBOM: true });
+const resolve = (l, base) => {
+  try {
+    return new URL(l, base).href;
+  } catch {
+    return null;
+  }
+};
+
+// The path of `address` inside the novel's folder, or null if it's outside it (other host, "../").
+export function relativePath(address, novelAddress) {
+  if (!address) return null;
+  const dir = new URL('.', novelAddress).href;
+  const clean = address.split('#')[0].split('?')[0];
+  if (!clean.startsWith(dir)) return null;
+  const rel = decodeURIComponent(clean.slice(dir.length));
+  return safePath(rel) ? rel : null;
+}
+
+// Every public file of a novel, as Map(path -> bytes). Never includes private copies or locked text.
+export async function collectPublicFiles(novelAddress, { fetchFile = defaultFetch } = {}) {
+  const files = new Map();
+  const missing = [];
+  const novelRes = await fetchFile(novelAddress);
+  if (!novelRes.ok) throw new Error('fetch-failed');
+  const data = parseJson(novelRes.text);
+  if (!data || !NOVEL_KINDS.has(data.kind) || data.private) throw new Error('unreadable');
+  files.set('novel.json', novelRes.bytes);
+
+  const add = async (address, required) => {
+    const rel = relativePath(address, novelAddress);
+    if (!rel || files.has(rel)) return null;
+    const res = await fetchFile(address);
+    if (!res.ok) {
+      if (required) missing.push(rel);
+      return null;
+    }
+    files.set(rel, res.bytes);
+    return res;
+  };
+
+  // The signature: where the `signature` hint says, else next to the novel file. Without a hint it is
+  // stored as novel.json.sig, matching the novel file's name inside the bundle (permanence 5.3.1).
+  let sig = null;
+  const hinted = typeof data.signature === 'string' ? relativePath(resolve(data.signature, novelAddress), novelAddress) : null;
+  if (hinted) {
+    sig = await add(resolve(data.signature, novelAddress), false);
+  } else {
+    const res = await fetchFile(novelAddress + '.sig');
+    if (res.ok) {
+      files.set('novel.json.sig', res.bytes);
+      sig = res;
+    }
+  }
+
+  // The author's profile under author/, so someone who has never seen the novel can check it offline (5.3.1a).
+  const sigData = sig && parseJson(sig.text);
+  const profileAddress = (sigData && typeof sigData.key === 'string' && sigData.key.split('#')[0]) || (data.authors || []).map((a) => a && a.profile && resolve(a.profile, novelAddress)).find(Boolean);
+  if (profileAddress) {
+    const p = await fetchFile(profileAddress);
+    if (p.ok && parseJson(p.text)?.kind === 'author') {
+      files.set('author/author.json', p.bytes);
+      const ps = await fetchFile(profileAddress + '.sig');
+      if (ps.ok) files.set('author/author.json.sig', ps.bytes);
+    }
+  }
+
+  const entryFiles = [{ address: novelAddress, data }];
+  for (const a of data.archives || []) {
+    const res = await add(resolve(a.url, novelAddress), true);
+    const archive = res && parseJson(res.text);
+    if (archive) entryFiles.push({ address: resolve(a.url, novelAddress), data: archive });
+  }
+  if (data.glossary) await add(resolve(data.glossary, novelAddress), false);
+  if (data.cover) await add(resolve(data.cover, novelAddress), false);
+  for (const { address, data: f } of entryFiles) {
+    for (const e of f.entries || []) {
+      if (!e || !e.content || e.access !== 'free' || e.draft) continue;
+      const chapterAddress = resolve(e.content, address);
+      const res = await add(chapterAddress, true);
+      if (!res) continue;
+      for (const b of parse(res.text)) {
+        if (b.type === 'image' && sameOrigin(b.src, chapterAddress)) await add(resolve(b.src, chapterAddress), false);
+      }
+    }
+  }
+  return { files, data, missing };
+}
+
+// Check a copy. files: Map(path -> bytes) with "novel.json" at the top.
+// local: { pins, newest } from the app. getProfile(address) -> { address, profile } or { error }.
+// trusted(address): text of a novel file this device already trusts, or null.
+export async function verifyCopy(files, { local, getProfile, trusted = () => null }) {
+  const novelBytes = files.get('novel.json');
+  if (!novelBytes) return { error: 'copy-no-novel' };
+  const text = dec.decode(novelBytes);
+  const data = parseJson(text);
+  if (!data || !NOVEL_KINDS.has(data.kind) || data.private === true) return { error: 'unreadable' };
+  if (versionProblem(data)) return { error: versionProblem(data) };
+  const home = data.self; // a verified copy keeps its original address (permanence 5.2.3)
+  if (!isAllowedAddress(home)) return { error: 'unreadable' };
+
+  // how: 'signature' (genuine), 'matches-trusted' (same as a version this device trusts), or
+  // 'unchecked' (can't be checked: may only be opened with a clear warning, never as genuine, 5.2.1a).
+  let how;
+  let uncheckedReason;
+  const pinKey = data.id || home;
+  const hinted = typeof data.signature === 'string' ? relativePath(resolve(data.signature, home), home) : null;
+  const sigRel = hinted && files.has(hinted) ? hinted : 'novel.json.sig';
+  const sigBytes = files.get(sigRel);
+  if (sigBytes) {
+    const sig = parseJson(dec.decode(sigBytes));
+    const profileAddress = sig && typeof sig.key === 'string' ? sig.key.split('#')[0] : null;
+    const allowedProfiles = (data.authors || []).map((a) => a && a.profile && resolve(a.profile, home)).filter(Boolean);
+    // The author's profile: from the web (or this device's saved copy); offline the first time, from the
+    // bundle's author/ folder (5.3.1a). Pinned keys still apply, so a bundled profile can't swap the key.
+    let p = profileAddress ? await getProfile(profileAddress) : { error: 'no-key' };
+    if ((!p || p.error) && files.has('author/author.json')) {
+      const bundled = parseJson(dec.decode(files.get('author/author.json')));
+      if (bundled && bundled.kind === 'author' && bundled.self === profileAddress) p = { address: bundled.self, profile: bundled, fromBundle: true };
+    }
+    if (!p || p.error) {
+      how = 'unchecked';
+      uncheckedReason = 'no-profile';
+    } else {
+      const result = await verifySignature(novelBytes, sig, { profile: p.profile, profileAddress: p.address, allowedProfiles, pinned: local.pins[pinKey] });
+      if (result.ok) {
+        if (!local.pins[pinKey]) local.pins[pinKey] = [result.publicKey];
+        how = 'signature';
+      } else if (result.keyChanged) return { error: 'copy-key-changed' };
+      else if (result.unknown) {
+        how = 'unchecked'; // "can't check" is not "invalid" (4.6)
+        uncheckedReason = 'cannot-check';
+      } else return { error: 'copy-signature-failed' }; // provably changed: never opened
+    }
+  } else if (trusted(home) === text) {
+    how = 'matches-trusted';
+  } else {
+    how = 'unchecked';
+    uncheckedReason = 'unsigned';
+  }
+  // An unchecked copy must never replace a version this device already has.
+  if (how === 'unchecked' && trusted(home) && trusted(home) !== text) return { error: 'copy-unchecked-have-one' };
+  const idKey = data.id || home;
+  if (isOlderThanSeen(data, local.newest[idKey])) return { error: 'older-copy' };
+  // Only checked copies move "the newest version seen" forward, so an unchecked copy with a future
+  // date can't block real updates later.
+  if (data.updated && how !== 'unchecked') local.newest[idKey] = data.updated;
+
+  // The signed novel file vouches for the archives (hash), which vouch for their chapters.
+  const accepted = new Map([['novel.json', novelBytes]]);
+  if (sigBytes) accepted.set(sigRel, sigBytes);
+  const dropped = [];
+  const lists = [{ address: home, data }];
+  for (const a of data.archives || []) {
+    const rel = relativePath(resolve(a.url, home), home);
+    const bytes = rel && files.get(rel);
+    if (!bytes || (await checkHash(bytes, a.hash)) === false) {
+      if (rel) dropped.push(rel);
+      continue;
+    }
+    accepted.set(rel, bytes);
+    const archive = parseJson(dec.decode(bytes));
+    if (archive) lists.push({ address: resolve(a.url, home), data: archive });
+  }
+  for (const { address, data: f } of lists) {
+    for (const e of f.entries || []) {
+      if (!e || !e.content || e.access !== 'free') continue;
+      const rel = relativePath(resolve(e.content, address), home);
+      const bytes = rel && files.get(rel);
+      if (!bytes) continue;
+      if ((await checkHash(bytes, e.content_hash)) === false) {
+        dropped.push(rel);
+        continue;
+      }
+      accepted.set(rel, bytes);
+    }
+  }
+  // Glossary, cover and pictures aren't covered by the signature (4.7); keep them as they are.
+  // (author/ only helps the check above; it isn't one of the novel's own files.)
+  for (const [rel, bytes] of files) if (!accepted.has(rel) && !dropped.includes(rel) && !rel.startsWith('author/') && !rel.endsWith('.json') && !rel.endsWith('.md')) accepted.set(rel, bytes);
+  if (data.glossary) {
+    const rel = relativePath(resolve(data.glossary, home), home);
+    if (rel && files.has(rel)) accepted.set(rel, files.get(rel));
+  }
+  return { address: home, data, how, uncheckedReason, accepted, dropped };
+}

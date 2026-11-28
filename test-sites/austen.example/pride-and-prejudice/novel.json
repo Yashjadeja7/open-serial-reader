@@ -1,0 +1,253 @@
+{
+  "spec": "1.0",
+  "kind": "novel",
+  "id": "urn:uuid:0ee0406b-2b54-479a-a60f-dce299c2ac19",
+  "self": "https://austen.example/pride-and-prejudice/novel.json",
+  "page": "https://austen.example/pride-and-prejudice/",
+  "title": "Pride and Prejudice",
+  "summary": "Elizabeth Bennet has four sisters, a mother determined to marry them all off, and no patience at all for the proud Mr. Darcy. A comedy of first impressions.",
+  "language": "en",
+  "authors": [
+    {
+      "name": "Jane Austen",
+      "url": "https://austen.example/",
+      "profile": "https://austen.example/author.json",
+      "role": "author"
+    }
+  ],
+  "cover": "cover.svg",
+  "cover_alt": "Plain cover with the title “Pride and Prejudice” and the author’s name.",
+  "tags": [
+    "romance",
+    "classic",
+    "comedy"
+  ],
+  "status": "completed",
+  "rating": "all",
+  "rights": "Public domain. Free to read, copy and share.",
+  "copies": {
+    "allowed": true
+  },
+  "updated": "2026-11-29T00:00:00Z",
+  "total_entries": 61,
+  "archives": [
+    {
+      "url": "archive-001.json",
+      "from": 1,
+      "to": 21,
+      "count": 21,
+      "updated": "2026-11-29T00:00:00Z",
+      "hash": "sha256-rpDzf2zC4zalHUgrLkFXnamX1bhEilKLhHyZgzI2+oM="
+    },
+    {
+      "url": "archive-002.json",
+      "from": 22,
+      "to": 41,
+      "count": 20,
+      "updated": "2026-11-29T00:00:00Z",
+      "hash": "sha256-xibu4zQT6a63eAVLtm56EWs0IsBNA4FtUpD4XXThSkY="
+    }
+  ],
+  "entries": [
+    {
+      "id": "chapter-42",
+      "number": 42,
+      "title": "Had Elizabeth’s opinion been all drawn from…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/042-chapter-42.md",
+      "word_count": 1823,
+      "content_hash": "sha256-OGT6jKIbksASGZ+tJx82/uiHK8KVFe9nbl2b3QMQSMs="
+    },
+    {
+      "id": "chapter-43",
+      "number": 43,
+      "title": "Elizabeth, as they drove along, watched for…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/043-chapter-43.md",
+      "word_count": 4837,
+      "content_hash": "sha256-lJHlJFDhgRrmnPtZmpKKjsLkl5Yzaawt7JJU1tH8vHc="
+    },
+    {
+      "id": "chapter-44",
+      "number": 44,
+      "title": "Elizabeth had settled it that Mr. Darcy…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/044-chapter-44.md",
+      "word_count": 2338,
+      "content_hash": "sha256-2zY+pVJ8y7ocPy1QV6VRhruQorIDWdmwTxcK/o9MKg0="
+    },
+    {
+      "id": "chapter-45",
+      "number": 45,
+      "title": "Convinced as Elizabeth now was that Miss…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/045-chapter-45.md",
+      "word_count": 1728,
+      "content_hash": "sha256-SIQqaD2P/OnMvg4KlBh/e6f5/oZRyyn5ncKvBJivYNY="
+    },
+    {
+      "id": "chapter-46",
+      "number": 46,
+      "title": "Elizabeth had been a good deal disappointed…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/046-chapter-46.md",
+      "word_count": 2996,
+      "content_hash": "sha256-aLAED6teHV3oYL8i+SHRAJe7yrqyGos+oc79jeC2rp0="
+    },
+    {
+      "id": "chapter-47",
+      "number": 47,
+      "title": "“I have been thinking it over again…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/047-chapter-47.md",
+      "word_count": 4077,
+      "content_hash": "sha256-lel8J+65tsbKzh9G2jsuQUYEweF8/FEXU+SvOZ+tojo="
+    },
+    {
+      "id": "chapter-48",
+      "number": 48,
+      "title": "The whole party were in hopes of…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/048-chapter-48.md",
+      "word_count": 2253,
+      "content_hash": "sha256-IybQJRvKNXGO0x3vVoCZCxRPotkazp5o3bLpidknCFg="
+    },
+    {
+      "id": "chapter-49",
+      "number": 49,
+      "title": "Two days after Mr. Bennet’s return, as…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/049-chapter-49.md",
+      "word_count": 2233,
+      "content_hash": "sha256-Ce1jNXo9cC3fnsnTznEcEFHGeLVO+4GZ0gZBGlPvBxg="
+    },
+    {
+      "id": "chapter-50",
+      "number": 50,
+      "title": "Mr. Bennet had very often wished, before…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/050-chapter-50.md",
+      "word_count": 2200,
+      "content_hash": "sha256-Wb7eAlzPEX7sunvpx23XH2Ow38VZ36loTmleiY3U558="
+    },
+    {
+      "id": "chapter-51",
+      "number": 51,
+      "title": "Their sister’s wedding day arrived; and Jane…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/051-chapter-51.md",
+      "word_count": 2069,
+      "content_hash": "sha256-ZwaP7LzfFOI5H1yoczXZA9ct0UsxV78C/bvReKgRJE0="
+    },
+    {
+      "id": "chapter-52",
+      "number": 52,
+      "title": "Elizabeth had the satisfaction of receiving an…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/052-chapter-52.md",
+      "word_count": 3027,
+      "content_hash": "sha256-MmARinP9xrw0fVhwf/u4VX5I1j96ZNf0OmJxgRn2wak="
+    },
+    {
+      "id": "chapter-53",
+      "number": 53,
+      "title": "Mr. Wickham was so perfectly satisfied with…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/053-chapter-53.md",
+      "word_count": 2944,
+      "content_hash": "sha256-fTpgcHUrlI/LX4thF4mU1d4jXfvAJ4YXBo4BcxlWMdk="
+    },
+    {
+      "id": "chapter-54",
+      "number": 54,
+      "title": "As soon as they were gone, Elizabeth…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/054-chapter-54.md",
+      "word_count": 1594,
+      "content_hash": "sha256-XUmmCUH5ji8J2UwQKSX9HNPkTOvThXqqZv7I8hBXvZg="
+    },
+    {
+      "id": "chapter-55",
+      "number": 55,
+      "title": "A few days after this visit, Mr…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/055-chapter-55.md",
+      "word_count": 2326,
+      "content_hash": "sha256-HngNblUeRbqAYLhWiDcMZM2NPrPWXHXJNmsp2y9ga6M="
+    },
+    {
+      "id": "chapter-56",
+      "number": 56,
+      "title": "One morning, about a week after Bingley’s…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/056-chapter-56.md",
+      "word_count": 2737,
+      "content_hash": "sha256-1NgBpyk8x70UvJEUg7Fq/0umi0ZCWL5nhXpEq/l9OQY="
+    },
+    {
+      "id": "chapter-57",
+      "number": 57,
+      "title": "The discomposure of spirits which this extraordinary…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/057-chapter-57.md",
+      "word_count": 1659,
+      "content_hash": "sha256-Xb1IwFW3Z3thpy+Wn5NR/CvgJ3yYOaE37o35iclaCyU="
+    },
+    {
+      "id": "chapter-58",
+      "number": 58,
+      "title": "Instead of receiving any such letter of…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/058-chapter-58.md",
+      "word_count": 2437,
+      "content_hash": "sha256-6XgvJM697Y5uJO4JCcirfTGU2P4yQbYN4lWRndJjxI4="
+    },
+    {
+      "id": "chapter-59",
+      "number": 59,
+      "title": "“My dear Lizzy, where can you have…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/059-chapter-59.md",
+      "word_count": 2467,
+      "content_hash": "sha256-UvD0o/nPkkX+pNX3CDWcPwDaBt5eemJRxwy2Vn0HvWQ="
+    },
+    {
+      "id": "chapter-60",
+      "number": 60,
+      "title": "Elizabeth’s spirits soon rising to playfulness again…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/060-chapter-60.md",
+      "word_count": 1588,
+      "content_hash": "sha256-4PNkYvypmkBozGpc0e3XQ+si8gPcNxQnTfR7MEbAJuw="
+    },
+    {
+      "id": "chapter-61",
+      "number": 61,
+      "title": "Happy for all her maternal feelings was…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/061-chapter-61.md",
+      "word_count": 1237,
+      "content_hash": "sha256-e+8C41mAZpmMjbNTYBbznN7+zbiqN+owzHFwzlpLenU="
+    }
+  ]
+}

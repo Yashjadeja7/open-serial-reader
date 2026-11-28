@@ -1,0 +1,158 @@
+{
+  "spec": "1.0",
+  "kind": "novel",
+  "id": "urn:uuid:feb1cba6-7084-4b45-a4e7-0646c7de0ab4",
+  "self": "https://carroll.example/alice/novel.json",
+  "page": "https://carroll.example/alice/",
+  "title": "Alice’s Adventures in Wonderland",
+  "summary": "Alice follows a white rabbit down a hole into a world of riddles, mad tea parties and a very bad-tempered queen. With pictures by John Tenniel.",
+  "language": "en",
+  "authors": [
+    {
+      "name": "Lewis Carroll",
+      "url": "https://carroll.example/",
+      "profile": "https://carroll.example/author.json",
+      "role": "author"
+    },
+    {
+      "name": "John Tenniel",
+      "role": "illustrator"
+    }
+  ],
+  "cover": "cover.svg",
+  "cover_alt": "Plain cover with the title “Alice’s Adventures in Wonderland” and the author’s name.",
+  "tags": [
+    "fantasy",
+    "classic",
+    "children"
+  ],
+  "status": "completed",
+  "rating": "all",
+  "rights": "Public domain. Free to read, copy and share.",
+  "copies": {
+    "allowed": true
+  },
+  "updated": "2026-11-29T00:00:00Z",
+  "entries": [
+    {
+      "id": "chapter-1",
+      "number": 1,
+      "title": "Down the Rabbit-Hole",
+      "published": "1865-11-26T00:00:00Z",
+      "access": "free",
+      "content": "chapters/001-chapter-1.md",
+      "word_count": 2176,
+      "content_hash": "sha256-6UAhqLLeYmR55ER2YqFPXcApkOtQj+v7YtNINgqcbUE="
+    },
+    {
+      "id": "chapter-2",
+      "number": 2,
+      "title": "The Pool of Tears",
+      "published": "1865-11-26T00:00:00Z",
+      "access": "free",
+      "content": "chapters/002-chapter-2.md",
+      "word_count": 2094,
+      "content_hash": "sha256-XX3O2IZ1Cd4rMsORqy8Y9I4tHcqH3iAF1iDy/I54mGQ="
+    },
+    {
+      "id": "chapter-3",
+      "number": 3,
+      "title": "A Caucus-Race and a Long Tale",
+      "published": "1865-11-26T00:00:00Z",
+      "access": "free",
+      "content": "chapters/003-chapter-3.md",
+      "word_count": 1705,
+      "content_hash": "sha256-PpicWemaTKLizeQ5iPiRqgUQq9n88JHscelMwQjl0W8="
+    },
+    {
+      "id": "chapter-4",
+      "number": 4,
+      "title": "The Rabbit Sends in a Little Bill",
+      "published": "1865-11-26T00:00:00Z",
+      "access": "free",
+      "content": "chapters/004-chapter-4.md",
+      "word_count": 2615,
+      "content_hash": "sha256-6ATFULBm9Us3zssOAcoNkj90rhQlK1RmmbW36qhtJvk="
+    },
+    {
+      "id": "chapter-5",
+      "number": 5,
+      "title": "Advice from a Caterpillar",
+      "published": "1865-11-26T00:00:00Z",
+      "access": "free",
+      "content": "chapters/005-chapter-5.md",
+      "word_count": 2170,
+      "content_hash": "sha256-W08J7/BOktu1yqloQ/UFsmckE2Efctp3FgdZfJPfH0U="
+    },
+    {
+      "id": "chapter-6",
+      "number": 6,
+      "title": "Pig and Pepper",
+      "published": "1865-11-26T00:00:00Z",
+      "access": "free",
+      "content": "chapters/006-chapter-6.md",
+      "word_count": 2597,
+      "content_hash": "sha256-6XWlJHxDsQ0rvhjeWqqoBuByjFeU6jsg1elrKztzGVw="
+    },
+    {
+      "id": "chapter-7",
+      "number": 7,
+      "title": "A Mad Tea-Party",
+      "published": "1865-11-26T00:00:00Z",
+      "access": "free",
+      "content": "chapters/007-chapter-7.md",
+      "word_count": 2292,
+      "content_hash": "sha256-hKSWaNbqvf9AB4GFos1e8IZx+CEBzQzl+RVyayiubJA="
+    },
+    {
+      "id": "chapter-8",
+      "number": 8,
+      "title": "The Queen’s Croquet-Ground",
+      "published": "1865-11-26T00:00:00Z",
+      "access": "free",
+      "content": "chapters/008-chapter-8.md",
+      "word_count": 2485,
+      "content_hash": "sha256-OIvXctALPRH/CKxM92N8cDzF1MDfd9RrNExJrViTEvw="
+    },
+    {
+      "id": "chapter-9",
+      "number": 9,
+      "title": "The Mock Turtle’s Story",
+      "published": "1865-11-26T00:00:00Z",
+      "access": "free",
+      "content": "chapters/009-chapter-9.md",
+      "word_count": 2281,
+      "content_hash": "sha256-VBgm0f7JNmMluj7UyCGXW9msAakVA/lkhF34wuF0aH0="
+    },
+    {
+      "id": "chapter-10",
+      "number": 10,
+      "title": "The Lobster Quadrille",
+      "published": "1865-11-26T00:00:00Z",
+      "access": "free",
+      "content": "chapters/010-chapter-10.md",
+      "word_count": 2029,
+      "content_hash": "sha256-/JYIVzjcUSTddtA4HZVzvCgxRYG5z2QZYAm8P+tBLbc="
+    },
+    {
+      "id": "chapter-11",
+      "number": 11,
+      "title": "Who Stole the Tarts?",
+      "published": "1865-11-26T00:00:00Z",
+      "access": "free",
+      "content": "chapters/011-chapter-11.md",
+      "word_count": 1878,
+      "content_hash": "sha256-Br/Fk6ftv+q8rJsQFdDlgpGln+/qPEgzUMt7KVfsJZg="
+    },
+    {
+      "id": "chapter-12",
+      "number": 12,
+      "title": "Alice’s Evidence",
+      "published": "1865-11-26T00:00:00Z",
+      "access": "free",
+      "content": "chapters/012-chapter-12.md",
+      "word_count": 2121,
+      "content_hash": "sha256-9KMa2+EgP1b4RZDY0sf/FCSiBF/jtH8fdROhlXVo3x8="
+    }
+  ]
+}

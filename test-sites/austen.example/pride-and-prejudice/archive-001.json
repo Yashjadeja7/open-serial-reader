@@ -1,0 +1,217 @@
+{
+  "spec": "1.0",
+  "kind": "archive",
+  "novel": "https://austen.example/pride-and-prejudice/novel.json",
+  "entries": [
+    {
+      "id": "chapter-1",
+      "number": 1,
+      "title": "It is a truth universally acknowledged, that…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/001-chapter-1.md",
+      "word_count": 854,
+      "content_hash": "sha256-uQtNoMT27uYDC2YIOQAJbqCgWMi62j7f1VCWaTFv9jw="
+    },
+    {
+      "id": "chapter-2",
+      "number": 2,
+      "title": "Mr. Bennet was among the earliest of…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/002-chapter-2.md",
+      "word_count": 801,
+      "content_hash": "sha256-zWxeGNkKaooSqcrrZyVnkxVWGelmLpwVlWPET3t0p+o="
+    },
+    {
+      "id": "chapter-3",
+      "number": 3,
+      "title": "Not all that Mrs. Bennet, however, with…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/003-chapter-3.md",
+      "word_count": 1706,
+      "content_hash": "sha256-7Ldayi/csdDvLCKHDNocz1L+xcymfcrzpdOk8j3O2a4="
+    },
+    {
+      "id": "chapter-4",
+      "number": 4,
+      "title": "When Jane and Elizabeth were alone, the…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/004-chapter-4.md",
+      "word_count": 1057,
+      "content_hash": "sha256-OxFp8jizXdASh3LsP1d8DPVxhCjGRa72ejCsMOF2PHw="
+    },
+    {
+      "id": "chapter-5",
+      "number": 5,
+      "title": "Within a short walk of Longbourn lived…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/005-chapter-5.md",
+      "word_count": 949,
+      "content_hash": "sha256-ImHx8dC9RJ2Jvt4IxZdj4jPxwzZlEOYvOLN21Xo55UQ="
+    },
+    {
+      "id": "chapter-6",
+      "number": 6,
+      "title": "The ladies of Longbourn soon waited on…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/006-chapter-6.md",
+      "word_count": 2330,
+      "content_hash": "sha256-026xjA59j/w7TnSn7xF5xGFZ4shskq8KDiFWiu67SKs="
+    },
+    {
+      "id": "chapter-7",
+      "number": 7,
+      "title": "Mr. Bennet’s property consisted almost entirely in…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/007-chapter-7.md",
+      "word_count": 1987,
+      "content_hash": "sha256-OPdv68+Q0vZ+ITuBzmaEOIW8nBEV2vnG64PawVxDC90="
+    },
+    {
+      "id": "chapter-8",
+      "number": 8,
+      "title": "At five o’clock the two ladies retired…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/008-chapter-8.md",
+      "word_count": 1935,
+      "content_hash": "sha256-B9Ozyq8aw8Tv6vmni+KVO+qB3id2VSCxE/QtgxC2V24="
+    },
+    {
+      "id": "chapter-9",
+      "number": 9,
+      "title": "Elizabeth passed the chief of the night…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/009-chapter-9.md",
+      "word_count": 1727,
+      "content_hash": "sha256-EYDOe0JhX4VXuXU/QJEkxdgJyTepbd2YPZVyO8609IU="
+    },
+    {
+      "id": "chapter-10",
+      "number": 10,
+      "title": "The day passed much as the day…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/010-chapter-10.md",
+      "word_count": 2207,
+      "content_hash": "sha256-O2z5x/CX1iObu1ufc+xlf/4t4a+U0KkZQkqmcgvCOak="
+    },
+    {
+      "id": "chapter-11",
+      "number": 11,
+      "title": "When the ladies removed after dinner, Elizabeth…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/011-chapter-11.md",
+      "word_count": 1589,
+      "content_hash": "sha256-12E9vusDvY/zGVqEk2reKJSpDOLCxHKiCeiMKF01ofg="
+    },
+    {
+      "id": "chapter-12",
+      "number": 12,
+      "title": "In consequence of an agreement between the…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/012-chapter-12.md",
+      "word_count": 673,
+      "content_hash": "sha256-pWbFZTZkPJ1E+mhLRQwnVR8a/yyOJ16O+nRJnaNOw2g="
+    },
+    {
+      "id": "chapter-13",
+      "number": 13,
+      "title": "“I hope, my dear,” said Mr. Bennet…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/013-chapter-13.md",
+      "word_count": 1690,
+      "content_hash": "sha256-M+YbIROJ8JSGQ4VwRAe2OvM5PFvRLRkIiGt37Vaa6zA="
+    },
+    {
+      "id": "chapter-14",
+      "number": 14,
+      "title": "During dinner, Mr. Bennet scarcely spoke at…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/014-chapter-14.md",
+      "word_count": 1116,
+      "content_hash": "sha256-L5aKwBcRVoKnh4OdOzdQyA/mLc333kMQiK15qNzcCZk="
+    },
+    {
+      "id": "chapter-15",
+      "number": 15,
+      "title": "Mr. Collins was not a sensible man…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/015-chapter-15.md",
+      "word_count": 1690,
+      "content_hash": "sha256-LpVW+KuWSsxK2Nl8HIBUQZixJPVOoRxIB/7wT6yivoo="
+    },
+    {
+      "id": "chapter-16",
+      "number": 16,
+      "title": "As no objection was made to the…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/016-chapter-16.md",
+      "word_count": 3355,
+      "content_hash": "sha256-JR0Z1w7yBs4G7d+2T/Se1SJkduRzwPuIa70alW/FjOI="
+    },
+    {
+      "id": "chapter-17",
+      "number": 17,
+      "title": "Elizabeth related to Jane the next day…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/017-chapter-17.md",
+      "word_count": 1270,
+      "content_hash": "sha256-fQ+aUNYccnSQIW+LASshvWv7kAxNAqMT6DapzCyWc/s="
+    },
+    {
+      "id": "chapter-18",
+      "number": 18,
+      "title": "Till Elizabeth entered the drawing-room at Netherfield…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/018-chapter-18.md",
+      "word_count": 5173,
+      "content_hash": "sha256-HCKsi4OkPQZkH/svUYECNLn3rziw8LWicYBCFiW0y7c="
+    },
+    {
+      "id": "chapter-19",
+      "number": 19,
+      "title": "The next day opened a new scene…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/019-chapter-19.md",
+      "word_count": 1903,
+      "content_hash": "sha256-NrR5htjLhGe8vuG2lzkiHCL8ZtNKsF28cvOHfX76hoE="
+    },
+    {
+      "id": "chapter-20",
+      "number": 20,
+      "title": "Mr. Collins was not left long to…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/020-chapter-20.md",
+      "word_count": 1641,
+      "content_hash": "sha256-C59TqMKDFca5A8G3z6SEkR4EtcIYQl4sn/mN/SOsaRM="
+    },
+    {
+      "id": "chapter-21",
+      "number": 21,
+      "title": "The discussion of Mr. Collins’s offer was…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/021-chapter-21.md",
+      "word_count": 2000,
+      "content_hash": "sha256-pYjhwB+I65YQBDjWdDfviT97SpTzfMUKS6kuRtKj+tI="
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "spec": "1.0",
+  "kind": "library",
+  "exported": "2026-11-29T10:00:00+05:30",
+  "app": {
+    "name": "Example Reader"
+  },
+  "follows": [
+    {
+      "novel": "https://saltlantern.example/novel.json",
+      "private": "https://saltlantern.example/r/k7Qx2mPz9wLsT4vB8nYc/novel.json",
+      "private_updated": "2026-11-22T19:05:00+05:30",
+      "title": "The Salt Lantern",
+      "followed": "2026-11-02T21:15:00+05:30",
+      "updated": "2026-11-28T22:40:00+05:30",
+      "read_through": 1,
+      "progress": {
+        "entry": "second-path",
+        "position": 0.4,
+        "updated": "2026-11-28T22:40:00+05:30"
+      }
+    },
+    {
+      "novel": "https://tamsinvale.example/glass-orchard/novel.json",
+      "title": "The Glass Orchard",
+      "followed": "2026-10-11T09:00:00+05:30",
+      "unfollowed": "2026-11-01T09:00:00+05:30",
+      "updated": "2026-11-01T09:00:00+05:30",
+      "read": [
+        "the-glass-orchard"
+      ]
+    }
+  ],
+  "authors": [
+    {
+      "profile": "https://tamsinvale.example/author.json",
+      "name": "Tamsin Vale",
+      "followed": "2026-11-02T21:16:00+05:30",
+      "updated": "2026-11-02T21:16:00+05:30"
+    }
+  ]
+}

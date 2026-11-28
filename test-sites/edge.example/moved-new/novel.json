@@ -1,0 +1,28 @@
+{
+  "spec": "1.0",
+  "kind": "novel",
+  "self": "https://edge.example/moved-new/novel.json",
+  "page": "https://edge.example/moved-new/",
+  "language": "en",
+  "updated": "2026-11-20T12:00:00+05:30",
+  "entries": [
+    {
+      "id": "one",
+      "number": 1,
+      "title": "one",
+      "published": "2026-11-10T12:00:00+05:30",
+      "access": "free",
+      "content": "chapters/001.md"
+    },
+    {
+      "id": "two",
+      "number": 2,
+      "title": "two",
+      "published": "2026-11-10T12:00:00+05:30",
+      "access": "free",
+      "content": "chapters/002.md"
+    }
+  ],
+  "title": "Moving Story",
+  "moved_from": "https://edge.example/moved-old/novel.json"
+}

@@ -1,0 +1,207 @@
+// Steps 2 and 3 of the app-maker guide: understand a novel file and build its chapter list.
+// Everything here is plain logic (no screen code), so it is covered by tests.
+
+import { fetchFile as defaultFetch, parseJson } from './net.js';
+import { NOVEL_KINDS, versionProblem } from './open-link.js';
+
+// ---------- words and unknown values (README "What to do with unknown values") ----------
+
+const KIND_WORDS = {
+  novel: ['chapter', 'chapters'],
+  book: ['chapter', 'chapters'],
+  articles: ['article', 'articles'],
+  documents: ['document', 'documents'],
+};
+export function kindWords(kind) {
+  const [one, many] = KIND_WORDS[kind] || KIND_WORDS.novel;
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+  return { one, many, One: cap(one), Many: cap(many) };
+}
+
+const RATINGS = { all: 'All ages', teen: '13+', mature: '16+', adult: '18+' };
+// Unknown rating = adult (hidden unless the reader opted in). Missing = unrated (shown).
+export function ratingInfo(rating) {
+  if (rating === undefined) return { label: null, adult: false };
+  if (RATINGS[rating]) return { label: RATINGS[rating], adult: rating === 'adult' };
+  return { label: '18+', adult: true, unknown: true };
+}
+
+const STATUS = { ongoing: 'Ongoing', completed: 'Completed', hiatus: 'On hiatus' };
+export const statusLabel = (s) => STATUS[s] || null; // unknown status: show none
+
+const ROLES = { author: null, translator: 'translator', editor: 'editor', illustrator: 'illustrator', narrator: 'narrator' };
+export const roleLabel = (r) => (r && Object.hasOwn(ROLES, r) ? ROLES[r] : null); // unknown role: name only
+
+const LINK_TYPES = ['website', 'newsletter', 'community', 'support', 'shop', 'social', 'wiki', 'other'];
+export const linkType = (t) => (LINK_TYPES.includes(t) ? t : 'other');
+
+const RELS = {
+  'new-edition': 'New edition',
+  'previous-edition': 'Previous edition',
+  sequel: 'Sequel',
+  prequel: 'Prequel',
+  'spin-off': 'Spin-off',
+  'same-world': 'Same world',
+};
+export const relLabel = (rel) => RELS[rel] || null; // unknown rel: ignore the link
+
+export const notePosition = (p) => (p === 'before' ? 'before' : 'after');
+
+const RTL_LANGUAGES = new Set(['ar', 'he', 'fa', 'ur', 'yi', 'ps', 'sd', 'ckb', 'dv', 'ug']);
+export function textDirection(novel) {
+  if (novel.direction === 'rtl' || novel.direction === 'ltr') return novel.direction;
+  const lang = String(novel.language || '').toLowerCase().split('-')[0];
+  return RTL_LANGUAGES.has(lang) ? 'rtl' : 'ltr';
+}
+
+// access: 'free' is free; 'locked' and any unknown value are locked (never free by mistake).
+export const isLocked = (entry) => entry.access !== 'free';
+export const unknownAccess = (entry) => entry.access !== 'free' && entry.access !== 'locked';
+
+const CHAPTER_TYPES = new Set([undefined, 'chapter', 'extra']);
+
+// ---------- the chapter list ----------
+
+const resolve = (link, base) => {
+  try {
+    return new URL(link, base).href;
+  } catch {
+    return null;
+  }
+};
+
+const byOrder = (a, b) => {
+  const na = typeof a.number === 'number' ? a.number : Infinity;
+  const nb = typeof b.number === 'number' ? b.number : Infinity;
+  if (na !== nb) return na - nb;
+  return Date.parse(a.published || 0) - Date.parse(b.published || 0);
+};
+
+// files: [{ address, data }] for the main file first, then archives.
+// privateCopy: { address, data } or null. Returns { chapters, notices, all }.
+// Each entry gets: source (address its links are resolved against), contentAddress, fromPrivate, draft.
+export function buildEntries(files, privateCopy) {
+  const byId = new Map();
+  for (const { address, data } of files) {
+    for (const e of (data && Array.isArray(data.entries) ? data.entries : [])) {
+      if (!e || typeof e.id !== 'string' || byId.has(e.id)) continue; // ids are unique; the main file (newest) wins
+      byId.set(e.id, { ...e, source: address });
+    }
+  }
+  // A private copy is an overlay: only its entries count, matched by id (monetization 6.2–6.3).
+  if (privateCopy && privateCopy.data && Array.isArray(privateCopy.data.entries)) {
+    for (const e of privateCopy.data.entries) {
+      if (!e || typeof e.id !== 'string') continue;
+      if (byId.has(e.id)) byId.set(e.id, { ...e, source: privateCopy.address, fromPrivate: true });
+      else if (e.draft === true) byId.set(e.id, { ...e, source: privateCopy.address, fromPrivate: true, draft: true });
+      // otherwise: a private copy may not invent chapters, so it is ignored
+    }
+  }
+  const all = [...byId.values()].map((e) => ({ ...e, contentAddress: e.content ? resolve(e.content, e.source) : null }));
+  const chapters = all.filter((e) => CHAPTER_TYPES.has(e.type)).sort(byOrder);
+  const notices = all.filter((e) => e.type === 'notice').sort((a, b) => Date.parse(b.published || 0) - Date.parse(a.published || 0));
+  return { chapters, notices, all: [...chapters, ...notices] };
+}
+
+// Group chapters by volume, in reading order. Consecutive chapters of one volume form one group.
+export function groupByVolume(chapters, volumes = []) {
+  const titles = new Map(volumes.map((v) => [v.id, v.title]));
+  const groups = [];
+  for (const c of chapters) {
+    const last = groups[groups.length - 1];
+    if (last && last.volume === (c.volume || null)) last.chapters.push(c);
+    else groups.push({ volume: c.volume || null, title: c.volume ? titles.get(c.volume) || null : null, chapters: [c] });
+  }
+  return groups;
+}
+
+// How many chapters (and extras) the novel has. Best source first:
+//   all files loaded -> count them; else total_chapters from the novel file (core 5.3);
+//   else the main file's chapters plus what the archives say they hold.
+export function chapterCount(data, chapters, { archivesLoaded, mainAddress }) {
+  if (archivesLoaded) return chapters.length;
+  if (Number.isInteger(data.total_chapters) && data.total_chapters >= 0) return data.total_chapters;
+  const inMain = chapters.filter((c) => !c.source || c.source === mainAddress).length;
+  return inMain + (data.archives || []).reduce((t, a) => t + (Number(a.count) || 0), 0);
+}
+
+// Where the novel's signature is: the `signature` hint if present (core 2.1), else next to the file.
+// The hint only says where to look; the signature itself is what's checked.
+export function signatureAddress(data, novelAddress) {
+  if (typeof data.signature === 'string') {
+    const a = resolve(data.signature, novelAddress);
+    if (a && /^https?:\/\//.test(a) && !data.signature.includes('\\')) return a;
+  }
+  return novelAddress + '.sig';
+}
+
+export function entryLabel(entry, words) {
+  if (entry.type === 'notice') return 'News';
+  if (entry.label) return entry.label;
+  return typeof entry.number === 'number' ? `${words.One} ${entry.number}` : words.One;
+}
+
+// The reader's place was in an entry that no longer exists: move to the next one by number (core 3.2.4).
+export function nextAfterDeleted(chapters, oldNumber) {
+  if (typeof oldNumber !== 'number') return chapters[0] || null;
+  return chapters.find((c) => typeof c.number === 'number' && c.number > oldNumber) || chapters[chapters.length - 1] || null;
+}
+
+export function neighbours(chapters, id) {
+  const i = chapters.findIndex((c) => c.id === id);
+  return { prev: i > 0 ? chapters[i - 1] : null, next: i >= 0 && i < chapters.length - 1 ? chapters[i + 1] : null };
+}
+
+// ---------- loading ----------
+
+// Follow moved_to links for reading (core 13.2). At most 5 moves, and stop at a loop.
+export async function followMoves(address, data, { fetchFile = defaultFetch, max = 5 } = {}) {
+  const chain = [address];
+  let cur = data;
+  let curAddress = address;
+  while (cur.moved_to) {
+    const next = resolve(cur.moved_to, curAddress);
+    if (!next) return { address: curAddress, data: cur, chain, problem: 'bad-move' };
+    if (chain.includes(next)) return { address: curAddress, data: cur, chain, problem: 'move-loop' };
+    if (chain.length > max) return { address: curAddress, data: cur, chain, problem: 'too-many-moves' };
+    const res = await fetchFile(next);
+    const nextData = res.ok ? parseJson(res.text) : null;
+    if (!nextData || !NOVEL_KINDS.has(nextData.kind) || versionProblem(nextData)) return { address: curAddress, data: cur, chain, problem: 'move-target-missing' };
+    chain.push(next);
+    if (res.address !== next) chain.push(res.address);
+    cur = nextData;
+    curAddress = res.address;
+  }
+  return { address: curAddress, data: cur, chain };
+}
+
+// Is a move confirmed in a way the old host alone couldn't fake (core 13.2.1)?
+// Here: an author profile on a different host than the old address lists the new address.
+// (The other way, a signature by a pinned key, is checked by permanence.js.)
+export async function moveConfirmedByProfile(oldAddress, newAddress, newData, { fetchFile = defaultFetch } = {}) {
+  const oldHost = new URL(oldAddress).host;
+  for (const a of newData.authors || []) {
+    const profileAddress = a && a.profile && resolve(a.profile, newAddress);
+    if (!profileAddress || new URL(profileAddress).host === oldHost) continue;
+    const res = await fetchFile(profileAddress);
+    const profile = res.ok ? parseJson(res.text) : null;
+    if (profile && profile.kind === 'author' && Array.isArray(profile.novels) && profile.novels.includes(newAddress)) return true;
+  }
+  return false;
+}
+
+// Verified author (core 8.2): both files point at each other. Uses fetched addresses, not `self`.
+export function isVerifiedBy(novelAddress, author, profileAddress, profile) {
+  return Boolean(profile && profile.kind === 'author' && author.profile && resolve(author.profile, novelAddress) === profileAddress && (profile.novels || []).includes(novelAddress));
+}
+
+// Translations (core 7.1.3): official only if both files link to each other.
+export function translationIsOfficial(translationAddress, translation, originalAddress, original) {
+  const pointsBack = translation.original && resolve(translation.original.url, translationAddress) === originalAddress;
+  const listed = (original.translations || []).some((t) => resolve(t.url, originalAddress) === translationAddress);
+  return Boolean(pointsBack && listed);
+}
+
+export function isGone(data) {
+  return data && data.gone === true;
+}

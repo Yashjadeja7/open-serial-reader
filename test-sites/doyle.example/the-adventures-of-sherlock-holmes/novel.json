@@ -1,0 +1,157 @@
+{
+  "spec": "1.0",
+  "kind": "book",
+  "id": "urn:uuid:9c6c9b81-74bb-41cb-a4ce-41bb7ef0dd17",
+  "self": "https://doyle.example/the-adventures-of-sherlock-holmes/novel.json",
+  "page": "https://doyle.example/the-adventures-of-sherlock-holmes/",
+  "title": "The Adventures of Sherlock Holmes",
+  "summary": "Twelve cases for the world’s most famous consulting detective, told by his friend Dr. Watson.",
+  "language": "en",
+  "authors": [
+    {
+      "name": "Arthur Conan Doyle",
+      "url": "https://doyle.example/",
+      "profile": "https://doyle.example/author.json",
+      "role": "author"
+    }
+  ],
+  "cover": "cover.svg",
+  "cover_alt": "Plain cover with the title “The Adventures of Sherlock Holmes” and the author’s name.",
+  "tags": [
+    "mystery",
+    "detective",
+    "classic"
+  ],
+  "status": "completed",
+  "rating": "teen",
+  "warnings": [
+    "death"
+  ],
+  "rights": "Public domain. Free to read, copy and share.",
+  "copies": {
+    "allowed": true
+  },
+  "updated": "2026-11-29T00:00:00Z",
+  "entries": [
+    {
+      "id": "a-scandal-in-bohemia",
+      "number": 1,
+      "title": "A Scandal in Bohemia",
+      "published": "1892-10-14T00:00:00Z",
+      "access": "free",
+      "content": "chapters/001-a-scandal-in-bohemia.md",
+      "word_count": 8533,
+      "content_hash": "sha256-R4RAEb4g0hjHsweEyiRbQ2caybK3nnD9GnwZ9KMhtTk="
+    },
+    {
+      "id": "the-redheaded-league",
+      "number": 2,
+      "title": "The Redheaded League",
+      "published": "1892-10-14T00:00:00Z",
+      "access": "free",
+      "content": "chapters/002-the-redheaded-league.md",
+      "word_count": 9156,
+      "content_hash": "sha256-Ogb3mwxEPdvUINQl3AyLDjOEy7sGL1aAcJrwKKEdvrI="
+    },
+    {
+      "id": "a-case-of-identity",
+      "number": 3,
+      "title": "A Case of Identity",
+      "published": "1892-10-14T00:00:00Z",
+      "access": "free",
+      "content": "chapters/003-a-case-of-identity.md",
+      "word_count": 6979,
+      "content_hash": "sha256-NJtum1rOAQEIeECs9uMvr4PAedQPscZqnimfbfGBo3o="
+    },
+    {
+      "id": "the-boscombe-valley-mystery",
+      "number": 4,
+      "title": "The Boscombe Valley Mystery",
+      "published": "1892-10-14T00:00:00Z",
+      "access": "free",
+      "content": "chapters/004-the-boscombe-valley-mystery.md",
+      "word_count": 9632,
+      "content_hash": "sha256-loDqNnv0/ray4aIA7vuQyxyU52+8IsRbmfSt46VX8B8="
+    },
+    {
+      "id": "the-five-orange-pips",
+      "number": 5,
+      "title": "The Five Orange Pips",
+      "published": "1892-10-14T00:00:00Z",
+      "access": "free",
+      "content": "chapters/005-the-five-orange-pips.md",
+      "word_count": 7329,
+      "content_hash": "sha256-GBLX5D+bdtqsR1VygfYOZgu2vWItdiE0WxcvEL85SHE="
+    },
+    {
+      "id": "the-man-with-the-twisted-lip",
+      "number": 6,
+      "title": "The Man with the Twisted Lip",
+      "published": "1892-10-14T00:00:00Z",
+      "access": "free",
+      "content": "chapters/006-the-man-with-the-twisted-lip.md",
+      "word_count": 9194,
+      "content_hash": "sha256-6q8IirATUILByuZmuv7C3attREeJvojf5Y+vq+LA0PA="
+    },
+    {
+      "id": "the-adventure-of-the-blue-carbuncle",
+      "number": 7,
+      "title": "The Adventure of the Blue Carbuncle",
+      "published": "1892-10-14T00:00:00Z",
+      "access": "free",
+      "content": "chapters/007-the-adventure-of-the-blue-carbuncle.md",
+      "word_count": 7834,
+      "content_hash": "sha256-318/CEWh8bYoIekLuyyFaLGYR+ah9qbeFZp5XJN55vo="
+    },
+    {
+      "id": "the-adventure-of-the-speckled-band",
+      "number": 8,
+      "title": "The Adventure of the Speckled Band",
+      "published": "1892-10-14T00:00:00Z",
+      "access": "free",
+      "content": "chapters/008-the-adventure-of-the-speckled-band.md",
+      "word_count": 9812,
+      "content_hash": "sha256-b2N+K1U4vdIwuG9PN5vcCgTMYhLKWsJ90zn2werOKqo="
+    },
+    {
+      "id": "the-adventure-of-the-engineers-thumb",
+      "number": 9,
+      "title": "The Adventure of the Engineer’s Thumb",
+      "published": "1892-10-14T00:00:00Z",
+      "access": "free",
+      "content": "chapters/009-the-adventure-of-the-engineers-thumb.md",
+      "word_count": 8335,
+      "content_hash": "sha256-LdpTe1XniV6yOWgXjIBhcKhEaz5B4FV8rcwgUnJYtW8="
+    },
+    {
+      "id": "the-adventure-of-the-noble-bachelor",
+      "number": 10,
+      "title": "The Adventure of the Noble Bachelor",
+      "published": "1892-10-14T00:00:00Z",
+      "access": "free",
+      "content": "chapters/010-the-adventure-of-the-noble-bachelor.md",
+      "word_count": 8116,
+      "content_hash": "sha256-AuKoN5YSuk4UZ+1nIUzOQpONLv6L4nA8PcloFdbC1OE="
+    },
+    {
+      "id": "the-adventure-of-the-beryl-coronet",
+      "number": 11,
+      "title": "The Adventure of the Beryl Coronet",
+      "published": "1892-10-14T00:00:00Z",
+      "access": "free",
+      "content": "chapters/011-the-adventure-of-the-beryl-coronet.md",
+      "word_count": 9717,
+      "content_hash": "sha256-GgtoYIKgliqRs0i6AtB9tLit72QaEdZJ3bmAunNsZhY="
+    },
+    {
+      "id": "the-adventure-of-the-copper-beeches",
+      "number": 12,
+      "title": "The Adventure of the Copper Beeches",
+      "published": "1892-10-14T00:00:00Z",
+      "access": "free",
+      "content": "chapters/012-the-adventure-of-the-copper-beeches.md",
+      "word_count": 9997,
+      "content_hash": "sha256-REnjpxej22Si8eMOinak4h3dpKxQud8ymxhqsba0gpQ="
+    }
+  ]
+}

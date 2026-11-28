@@ -1,0 +1,17 @@
+{
+  "spec": "1.0",
+  "kind": "author",
+  "self": "https://austen.example/author.json",
+  "name": "Jane Austen",
+  "bio": "English novelist (1775–1817). Sharp, funny stories about love, money and manners in country towns.",
+  "avatar": "avatar.svg",
+  "avatar_alt": "The initials JA on a coloured circle.",
+  "page": "https://austen.example/",
+  "location": "Hampshire, England",
+  "languages": [
+    "en"
+  ],
+  "novels": [
+    "https://austen.example/pride-and-prejudice/novel.json"
+  ]
+}

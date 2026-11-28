@@ -1,0 +1,11 @@
+{
+  "spec": "1.0",
+  "kind": "novel",
+  "self": "https://edge.example/loop-a/novel.json",
+  "page": "https://edge.example/loop-a/",
+  "language": "en",
+  "updated": "2026-11-20T12:00:00+05:30",
+  "entries": [],
+  "title": "Loop A",
+  "moved_to": "https://edge.example/loop-b/novel.json"
+}

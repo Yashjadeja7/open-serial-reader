@@ -1,0 +1,46 @@
+{
+  "spec": "1.0",
+  "kind": "list",
+  "self": "https://library.example/featured.json",
+  "title": "Stories to try",
+  "description": "Free classics anyone can read, plus a new serial.",
+  "by": "Serial Reader",
+  "updated": "2026-11-29T00:00:00Z",
+  "items": [
+    {
+      "novel": "https://saltlantern.example/novel.json",
+      "title": "The Salt Lantern",
+      "note": "A new ghost story, still being written. Chapter 4 is for supporters."
+    },
+    {
+      "novel": "https://austen.example/pride-and-prejudice/novel.json",
+      "title": "Pride and Prejudice",
+      "note": "Elizabeth Bennet has four sisters, a mother determined to marry them all off, and no patience at all for the proud Mr. Darcy. A comedy of first impressions."
+    },
+    {
+      "novel": "https://carroll.example/alice/novel.json",
+      "title": "Alice’s Adventures in Wonderland",
+      "note": "Alice follows a white rabbit down a hole into a world of riddles, mad tea parties and a very bad-tempered queen. With pictures by John Tenniel."
+    },
+    {
+      "novel": "https://wells.example/the-war-of-the-worlds/novel.json",
+      "title": "The War of the Worlds",
+      "note": "Cylinders fall from Mars onto the quiet English countryside. What climbs out of them changes everything."
+    },
+    {
+      "novel": "https://wells.example/the-time-machine/novel.json",
+      "title": "The Time Machine",
+      "note": "A Victorian inventor travels to the year 802,701 and finds that humanity has split into two very different peoples."
+    },
+    {
+      "novel": "https://shelley.example/frankenstein/novel.json",
+      "title": "Frankenstein",
+      "note": "A young scientist gives life to a creature he has built, then runs from what he has made. Told in letters from an Arctic explorer."
+    },
+    {
+      "novel": "https://doyle.example/the-adventures-of-sherlock-holmes/novel.json",
+      "title": "The Adventures of Sherlock Holmes",
+      "note": "Twelve cases for the world’s most famous consulting detective, told by his friend Dr. Watson."
+    }
+  ]
+}

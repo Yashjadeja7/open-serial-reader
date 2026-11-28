@@ -1,0 +1,17 @@
+{
+  "spec": "1.0",
+  "kind": "author",
+  "self": "https://shelley.example/author.json",
+  "name": "Mary Shelley",
+  "bio": "English novelist (1797–1851). She began writing Frankenstein at eighteen.",
+  "avatar": "avatar.svg",
+  "avatar_alt": "The initials MS on a coloured circle.",
+  "page": "https://shelley.example/",
+  "location": "London, England",
+  "languages": [
+    "en"
+  ],
+  "novels": [
+    "https://shelley.example/frankenstein/novel.json"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "spec": "1.0",
+  "kind": "author",
+  "self": "https://carroll.example/author.json",
+  "name": "Lewis Carroll",
+  "bio": "Pen name of Charles Lutwidge Dodgson (1832–1898), an English writer and mathematician who loved puzzles and nonsense.",
+  "avatar": "avatar.svg",
+  "avatar_alt": "The initials LC on a coloured circle.",
+  "page": "https://carroll.example/",
+  "location": "Oxford, England",
+  "languages": [
+    "en"
+  ],
+  "novels": [
+    "https://carroll.example/alice/novel.json"
+  ]
+}

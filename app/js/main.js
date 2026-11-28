@@ -1,0 +1,53 @@
+// Starting the app and switching screens.
+
+import { state, applySettings, currentRoute, updateSettings } from './app.js';
+import { loadTestHosts } from './net.js';
+import { renderLibrary, renderOpen, renderSettings, renderList } from './views-library.js';
+import { renderNovel, renderAuthor } from './views-novel.js';
+import { renderReader, leaveReader } from './views-reader.js';
+
+const root = document.getElementById('main');
+
+const ROUTES = {
+  library: renderLibrary,
+  open: renderOpen,
+  settings: renderSettings,
+  novel: renderNovel,
+  author: renderAuthor,
+  read: renderReader,
+  list: renderList,
+};
+
+async function show() {
+  const { route, params } = currentRoute();
+  leaveReader();
+  for (const a of document.querySelectorAll('.app-nav a')) a.setAttribute('aria-current', a.dataset.route === route ? 'page' : 'false');
+  const render = ROUTES[route] || renderLibrary;
+  try {
+    await render(root, params);
+  } catch (e) {
+    console.error(e);
+    root.replaceChildren(Object.assign(document.createElement('p'), { className: 'problem', textContent: 'Something went wrong showing this screen.' }));
+  }
+  if (route !== 'read') window.scrollTo(0, 0);
+  root.focus({ preventScroll: true });
+}
+
+async function start() {
+  applySettings();
+  // Optional settings from whoever hosts this copy of the app (for example a live demo): config.json next to index.html.
+  state.config = await fetch('config.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  await loadTestHosts();
+  state.testHosts = (await fetch('/dev-sites').then((r) => (r.ok ? r.json() : { hosts: [] })).catch(() => ({ hosts: [] }))).hosts;
+  // Keep the theme in step if the reader changes it in another tab.
+  window.addEventListener('storage', () => applySettings());
+  window.addEventListener('hashchange', show);
+  // One tap to switch between light and dark (Settings also offers "same as my device").
+  document.getElementById('theme-toggle').addEventListener('click', () => {
+    const dark = state.settings.theme === 'dark' || (state.settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    updateSettings({ theme: dark ? 'light' : 'dark' });
+  });
+  show();
+}
+
+start();

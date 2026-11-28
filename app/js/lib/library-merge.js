@@ -1,0 +1,115 @@
+// Ported from the Open Serial spec repo: tools/lib/library-merge.js (reference code).
+// Only the module lines changed (require/module.exports -> export), so it runs in browsers and Node.
+// Reference merge for Library sync (spec/3-readers.md §8).
+// Two copies of a reader's Library (e.g. phone and laptop, both changed offline) -> one Library.
+// The result is the same whichever copy comes first, and merging again changes nothing.
+
+const t = (s) => (s ? Date.parse(s) : -Infinity);
+const maxDate = (...ds) => ds.filter(Boolean).reduce((m, d) => (t(d) > t(m) ? d : m), undefined);
+const stable = (v) => JSON.stringify(v === undefined ? null : v);
+
+// Pick between two values by their timestamps; on a tie, the larger value as text wins (so order never matters).
+function pick(a, ta, b, tb) {
+  if (t(ta) !== t(tb)) return t(ta) > t(tb) ? a : b;
+  return stable(a) >= stable(b) ? a : b;
+}
+
+function mergeItem(a, b, extra) {
+  const base = pick(a, a.updated, b, b.updated);
+  const other = base === a ? b : a;
+  const out = { ...other, ...base };
+  const lastFollow = maxDate(a.followed, b.followed);
+  const lastUnfollow = maxDate(a.unfollowed, b.unfollowed);
+  if (lastFollow) out.followed = lastFollow; else delete out.followed;
+  if (lastUnfollow && t(lastUnfollow) > t(lastFollow)) out.unfollowed = lastUnfollow; else delete out.unfollowed;
+  out.updated = maxDate(a.updated, b.updated);
+  if (extra) extra(out, a, b);
+  return out;
+}
+
+function mergeFollow(out, a, b) {
+  const readThrough = Math.max(a.read_through ?? -Infinity, b.read_through ?? -Infinity);
+  if (readThrough > -Infinity) out.read_through = readThrough; else delete out.read_through;
+  const read = [...new Set([...(a.read || []), ...(b.read || [])])].sort();
+  if (read.length) out.read = read; else delete out.read;
+  const p = a.progress && b.progress ? pick(a.progress, a.progress.updated, b.progress, b.progress.updated) : a.progress || b.progress;
+  if (p) out.progress = p; else delete out.progress;
+  // The private address has its own timestamp: a newer address must never be lost because the
+  // other device changed something else (like reading progress) later.
+  if (a.private || b.private) {
+    const winner = !a.private ? b : !b.private ? a : pick(a, a.private_updated, b, b.private_updated);
+    out.private = winner.private;
+    if (winner.private_updated) out.private_updated = winner.private_updated; else delete out.private_updated;
+  } else {
+    delete out.private;
+    delete out.private_updated;
+  }
+}
+
+// Which address is newer? The one whose `previous` lists the other. Otherwise the later `updated`, then text order.
+function newerKey(x, y, key) {
+  if ((x.previous || []).includes(y[key])) return x[key];
+  if ((y.previous || []).includes(x[key])) return y[key];
+  return pick(x, x.updated, y, y.updated)[key];
+}
+
+function mergeList(listA = [], listB = [], key, extra) {
+  // Items match if they share an address: the key, or one in `previous` (the novel moved).
+  const items = [...listA.map((x) => ({ ...x })), ...listB.map((x) => ({ ...x }))];
+  const groups = [];
+  const index = new Map(); // address -> group number
+  for (const item of items) {
+    const names = [item[key], ...(item.previous || [])];
+    const hits = [...new Set(names.filter((n) => index.has(n)).map((n) => index.get(n)))];
+    let g;
+    if (!hits.length) { g = groups.length; groups.push([]); }
+    else {
+      g = Math.min(...hits);
+      for (const h of hits) if (h !== g) { groups[g].push(...groups[h]); groups[h] = []; }
+    }
+    groups[g].push(item);
+    for (const gi of [g, ...hits]) for (const it of groups[gi]) for (const n of [it[key], ...(it.previous || [])]) index.set(n, g);
+  }
+  const result = [];
+  for (const group of groups) {
+    if (!group.length) continue;
+    let merged = group[0];
+    for (const it of group.slice(1)) {
+      const keep = newerKey(merged, it, key);
+      const addresses = new Set([merged[key], it[key], ...(merged.previous || []), ...(it.previous || [])]);
+      merged = mergeItem(merged, it, extra);
+      merged[key] = keep;
+      addresses.delete(keep);
+      if (addresses.size) merged.previous = [...addresses].sort(); else delete merged.previous;
+    }
+    result.push(merged);
+  }
+  return result.sort((x, y) => (x[key] < y[key] ? -1 : x[key] > y[key] ? 1 : 0));
+}
+
+// Old unfollow records can go, but never one that holds a private address: that would lose paid access.
+function pruneTombstones(list, now, days) {
+  const limit = t(now) - days * 86400000;
+  return list.filter((x) => !(x.unfollowed && t(x.unfollowed) < limit && !x.private));
+}
+
+function mergeLibraries(a, b, { now = new Date().toISOString(), tombstoneDays = 90 } = {}) {
+  const app = a.app || b.app ? pick(a.app, a.exported, b.app, b.exported) : undefined;
+  return {
+    spec: '1.0',
+    kind: 'library',
+    exported: now,
+    ...(app ? { app } : {}),
+    follows: pruneTombstones(mergeList(a.follows, b.follows, 'novel', mergeFollow), now, tombstoneDays),
+    authors: pruneTombstones(mergeList(a.authors, b.authors, 'profile'), now, tombstoneDays),
+  };
+}
+
+const isFollowing = (item) => !item.unfollowed;
+
+// Has the reader finished this entry? Uses read_through for chapters and the read list for the rest.
+const isRead = (follow, entry) =>
+  (follow.read || []).includes(entry.id) ||
+  (follow.read_through !== undefined && typeof entry.number === 'number' && entry.type !== 'extra' && entry.number <= follow.read_through);
+
+export { mergeLibraries, isFollowing, isRead };

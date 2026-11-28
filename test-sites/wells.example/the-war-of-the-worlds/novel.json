@@ -1,0 +1,346 @@
+{
+  "spec": "1.0",
+  "kind": "novel",
+  "id": "urn:uuid:a6896df5-33b4-4a54-a3ed-d497da5d4d88",
+  "self": "https://wells.example/the-war-of-the-worlds/novel.json",
+  "page": "https://wells.example/the-war-of-the-worlds/",
+  "title": "The War of the Worlds",
+  "summary": "Cylinders fall from Mars onto the quiet English countryside. What climbs out of them changes everything.",
+  "language": "en",
+  "authors": [
+    {
+      "name": "H. G. Wells",
+      "url": "https://wells.example/",
+      "profile": "https://wells.example/author.json",
+      "role": "author"
+    }
+  ],
+  "cover": "cover.svg",
+  "cover_alt": "Plain cover with the title “The War of the Worlds” and the author’s name.",
+  "tags": [
+    "science fiction",
+    "classic"
+  ],
+  "status": "completed",
+  "rating": "teen",
+  "warnings": [
+    "death",
+    "violence"
+  ],
+  "rights": "Public domain. Free to read, copy and share.",
+  "copies": {
+    "allowed": true
+  },
+  "volumes": [
+    {
+      "id": "book-1",
+      "number": 1,
+      "title": "Book I: The Coming of the Martians"
+    },
+    {
+      "id": "book-2",
+      "number": 2,
+      "title": "Book II: The Earth Under the Martians"
+    }
+  ],
+  "updated": "2026-11-29T00:00:00Z",
+  "entries": [
+    {
+      "id": "chapter-1-1",
+      "number": 1,
+      "volume": "book-1",
+      "title": "The Eve of the War",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/001-chapter-1-1.md",
+      "word_count": 2215,
+      "content_hash": "sha256-jB4Sw90zQL82i9/Uhtd5Y7vKaDyV2QjXLiz/YevEHp0="
+    },
+    {
+      "id": "chapter-1-2",
+      "number": 2,
+      "volume": "book-1",
+      "title": "The Falling Star",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/002-chapter-1-2.md",
+      "word_count": 1333,
+      "content_hash": "sha256-tmtAxFouG8amCDvZJK+DCC8abK7h0G0OC9xMbqpXILw="
+    },
+    {
+      "id": "chapter-1-3",
+      "number": 3,
+      "volume": "book-1",
+      "title": "On Horsell Common",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/003-chapter-1-3.md",
+      "word_count": 1008,
+      "content_hash": "sha256-yhlPLI7YofEjCvCirJ3Njuq2wuOkRn7CK2h+nLuXxV8="
+    },
+    {
+      "id": "chapter-1-4",
+      "number": 4,
+      "volume": "book-1",
+      "title": "The Cylinder Opens",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/004-chapter-1-4.md",
+      "word_count": 1109,
+      "content_hash": "sha256-d2MT9qBs7X62j8DOagTy5cH4DRtP+KtVjmLWfYTYuAQ="
+    },
+    {
+      "id": "chapter-1-5",
+      "number": 5,
+      "volume": "book-1",
+      "title": "The Heat-Ray",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/005-chapter-1-5.md",
+      "word_count": 1479,
+      "content_hash": "sha256-d+z2bXhf6YKV7fnjHDl6nC8AgAhO3QTM44bNK0ZbELE="
+    },
+    {
+      "id": "chapter-1-6",
+      "number": 6,
+      "volume": "book-1",
+      "title": "The Heat-Ray in the Chobham Road",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/006-chapter-1-6.md",
+      "word_count": 830,
+      "content_hash": "sha256-Ym+lKYaUsy//FK7+p9n7DauuwyQPQDjQXC7Hg63PViw="
+    },
+    {
+      "id": "chapter-1-7",
+      "number": 7,
+      "volume": "book-1",
+      "title": "How I Reached Home",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/007-chapter-1-7.md",
+      "word_count": 1310,
+      "content_hash": "sha256-TlV2jaBEnQ7DWsT5263906+TN41Sa6eAEzCits0Iuo0="
+    },
+    {
+      "id": "chapter-1-8",
+      "number": 8,
+      "volume": "book-1",
+      "title": "Friday Night",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/008-chapter-1-8.md",
+      "word_count": 969,
+      "content_hash": "sha256-eZ/wJl0NXDfgZYBkUEsb++QkV4hvSOUM3f/D5UDinWU="
+    },
+    {
+      "id": "chapter-1-9",
+      "number": 9,
+      "volume": "book-1",
+      "title": "The Fighting Begins",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/009-chapter-1-9.md",
+      "word_count": 2114,
+      "content_hash": "sha256-JfX0x/A83itDN4KszB9B7TFrYxpK3pFuUIR9OD+PRvw="
+    },
+    {
+      "id": "chapter-1-10",
+      "number": 10,
+      "volume": "book-1",
+      "title": "In the Storm",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/010-chapter-1-10.md",
+      "word_count": 2249,
+      "content_hash": "sha256-//WmXwF53Bkabg4woC6iTkXEHHa2DxwD246/KIXv9I0="
+    },
+    {
+      "id": "chapter-1-11",
+      "number": 11,
+      "volume": "book-1",
+      "title": "At the Window",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/011-chapter-1-11.md",
+      "word_count": 2019,
+      "content_hash": "sha256-JESsjMek46+vk2ZadYA2tIIGmsHCX5ORDWVkAyEtu8E="
+    },
+    {
+      "id": "chapter-1-12",
+      "number": 12,
+      "volume": "book-1",
+      "title": "What I Saw of the Destruction of Weybridge and Shepperton",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/012-chapter-1-12.md",
+      "word_count": 3819,
+      "content_hash": "sha256-PYBbggJWuTDspbA3qvfXOd2efMIr4gfo5Eq25Dp8Y60="
+    },
+    {
+      "id": "chapter-1-13",
+      "number": 13,
+      "volume": "book-1",
+      "title": "How I Fell in with the Curate",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/013-chapter-1-13.md",
+      "word_count": 1754,
+      "content_hash": "sha256-7g63d037xt5G+PErJzrwTvtbZMyp/qGHZMVzACfTdek="
+    },
+    {
+      "id": "chapter-1-14",
+      "number": 14,
+      "volume": "book-1",
+      "title": "In London",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/014-chapter-1-14.md",
+      "word_count": 3718,
+      "content_hash": "sha256-vaVXFgY4aToz3eV9JwigqgnL2sVRXN42eFyh5Jn4evc="
+    },
+    {
+      "id": "chapter-1-15",
+      "number": 15,
+      "volume": "book-1",
+      "title": "What Had Happened in Surrey",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/015-chapter-1-15.md",
+      "word_count": 2797,
+      "content_hash": "sha256-0kpTtqOclG75Y6Slt7JdIfq9u49dStfqsCgXMQH00Jk="
+    },
+    {
+      "id": "chapter-1-16",
+      "number": 16,
+      "volume": "book-1",
+      "title": "The Exodus from London",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/016-chapter-1-16.md",
+      "word_count": 4366,
+      "content_hash": "sha256-LBVqoDWNJUGHpYLs2I0QHftMc8EwavRgoHv87Hq7bv8="
+    },
+    {
+      "id": "chapter-1-17",
+      "number": 17,
+      "volume": "book-1",
+      "title": "The Thunder Child",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/017-chapter-1-17.md",
+      "word_count": 3268,
+      "content_hash": "sha256-AljaKItvuvOS6/tlzrtTS79EGL79k1d4mVnHNbsWXcU="
+    },
+    {
+      "id": "chapter-2-1",
+      "number": 18,
+      "volume": "book-2",
+      "title": "Under Foot",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/018-chapter-2-1.md",
+      "word_count": 2584,
+      "content_hash": "sha256-MneQD5T4SDPPK6QP5WmpckaaOJ1Z5NQUXNfjOUe20gM="
+    },
+    {
+      "id": "chapter-2-2",
+      "number": 19,
+      "volume": "book-2",
+      "title": "What We Saw from the Ruined House",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/019-chapter-2-2.md",
+      "word_count": 3283,
+      "content_hash": "sha256-NJlR9RqDYRrKZU9es28Rhz96ohX2Ns+2RqYpQTcuwjs="
+    },
+    {
+      "id": "chapter-2-3",
+      "number": 20,
+      "volume": "book-2",
+      "title": "The Days of Imprisonment",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/020-chapter-2-3.md",
+      "word_count": 1935,
+      "content_hash": "sha256-asGGCgjc4XBMCaS3llojKFZWWr4/TLWdAmhXIThAoCM="
+    },
+    {
+      "id": "chapter-2-4",
+      "number": 21,
+      "volume": "book-2",
+      "title": "The Death of the Curate",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/021-chapter-2-4.md",
+      "word_count": 1593,
+      "content_hash": "sha256-xdW2Ww7gJRFW8dGlm3v1lbWyIllbXR/PV+S3P+Q37SE="
+    },
+    {
+      "id": "chapter-2-5",
+      "number": 22,
+      "volume": "book-2",
+      "title": "The Stillness",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/022-chapter-2-5.md",
+      "word_count": 956,
+      "content_hash": "sha256-8DYDRNZChfESqWE3uUuaAkk2Nto751PhY863t/LTNZY="
+    },
+    {
+      "id": "chapter-2-6",
+      "number": 23,
+      "volume": "book-2",
+      "title": "The Work of Fifteen Days",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/023-chapter-2-6.md",
+      "word_count": 1240,
+      "content_hash": "sha256-P0hhJu0rwaLjh4a786wDv69S9zu3DVB9ZL1M40oeDFk="
+    },
+    {
+      "id": "chapter-2-7",
+      "number": 24,
+      "volume": "book-2",
+      "title": "The Man on Putney Hill",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/024-chapter-2-7.md",
+      "word_count": 5512,
+      "content_hash": "sha256-/97FVzEU84mKxsNgQ8LXVW6wdBuYitWWNtZKEvsp68Y="
+    },
+    {
+      "id": "chapter-2-8",
+      "number": 25,
+      "volume": "book-2",
+      "title": "Dead London",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/025-chapter-2-8.md",
+      "word_count": 3075,
+      "content_hash": "sha256-ofkK/qZ9YRIsSEKznJPR4Q3NR7bNRUrTsl/+lBwCACk="
+    },
+    {
+      "id": "chapter-2-9",
+      "number": 26,
+      "volume": "book-2",
+      "title": "Wreckage",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/026-chapter-2-9.md",
+      "word_count": 1830,
+      "content_hash": "sha256-4WOZxm56tA5N+x8hdvb1KQ8RlmlxpA9MrqQr7L4iRH0="
+    },
+    {
+      "id": "chapter-2-10",
+      "number": 27,
+      "volume": "book-2",
+      "title": "The Epilogue",
+      "published": "1898-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/027-chapter-2-10.md",
+      "word_count": 1375,
+      "content_hash": "sha256-Sc+Lcr4lzXw9EE7CcQ61r6SEoDwVMgBuif4lE+sKpBE="
+    }
+  ]
+}

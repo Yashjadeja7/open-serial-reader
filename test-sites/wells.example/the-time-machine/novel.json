@@ -1,0 +1,164 @@
+{
+  "spec": "1.0",
+  "kind": "novel",
+  "id": "urn:uuid:e92e06c2-4485-4c2c-a1f2-c31dc465772a",
+  "self": "https://wells.example/the-time-machine/novel.json",
+  "page": "https://wells.example/the-time-machine/",
+  "title": "The Time Machine",
+  "summary": "A Victorian inventor travels to the year 802,701 and finds that humanity has split into two very different peoples.",
+  "language": "en",
+  "authors": [
+    {
+      "name": "H. G. Wells",
+      "url": "https://wells.example/",
+      "profile": "https://wells.example/author.json",
+      "role": "author"
+    }
+  ],
+  "cover": "cover.svg",
+  "cover_alt": "Plain cover with the title “The Time Machine” and the author’s name.",
+  "tags": [
+    "science fiction",
+    "classic"
+  ],
+  "status": "completed",
+  "rating": "all",
+  "rights": "Public domain. Free to read, copy and share.",
+  "copies": {
+    "allowed": true
+  },
+  "updated": "2026-11-29T00:00:00Z",
+  "entries": [
+    {
+      "id": "chapter-1",
+      "number": 1,
+      "title": "The Time Traveller (for so it will…",
+      "published": "1895-05-07T00:00:00Z",
+      "access": "free",
+      "content": "chapters/001-chapter-1.md",
+      "word_count": 3013,
+      "content_hash": "sha256-rU/DV2dNSHQCU6659xoLRKG+BEpGKYIzvzjK/3qJT/o="
+    },
+    {
+      "id": "chapter-2",
+      "number": 2,
+      "title": "I think that at that time none…",
+      "published": "1895-05-07T00:00:00Z",
+      "access": "free",
+      "content": "chapters/002-chapter-2.md",
+      "word_count": 1987,
+      "content_hash": "sha256-OLp05fb9CKQsmDHU195PfCxSz/L90idWRhnjR/SvuwU="
+    },
+    {
+      "id": "chapter-3",
+      "number": 3,
+      "title": "“I told some of you last Thursday…",
+      "published": "1895-05-07T00:00:00Z",
+      "access": "free",
+      "content": "chapters/003-chapter-3.md",
+      "word_count": 2085,
+      "content_hash": "sha256-tQrIxYqeST6XqSEVet6rZ5/+Aj1ROeGR93n0RApLLjk="
+    },
+    {
+      "id": "chapter-4",
+      "number": 4,
+      "title": "“In another moment we were standing face…",
+      "published": "1895-05-07T00:00:00Z",
+      "access": "free",
+      "content": "chapters/004-chapter-4.md",
+      "word_count": 3833,
+      "content_hash": "sha256-2K8lu7KvMhBXef+4CsCyQIzyP+eQB1gnXaZqVZjh1iU="
+    },
+    {
+      "id": "chapter-5",
+      "number": 5,
+      "title": "“As I stood there musing over this…",
+      "published": "1895-05-07T00:00:00Z",
+      "access": "free",
+      "content": "chapters/005-chapter-5.md",
+      "word_count": 6482,
+      "content_hash": "sha256-wCK/7xLthiqbQ9UurnVCFvlrPn6s/nKyhgRE8PRuf60="
+    },
+    {
+      "id": "chapter-6",
+      "number": 6,
+      "title": "“It may seem odd to you, but…",
+      "published": "1895-05-07T00:00:00Z",
+      "access": "free",
+      "content": "chapters/006-chapter-6.md",
+      "word_count": 2155,
+      "content_hash": "sha256-BOXvwllpfzc3JocrZ6xFwjobDH9TVYmy3O95+yqlNYU="
+    },
+    {
+      "id": "chapter-7",
+      "number": 7,
+      "title": "“Now, indeed, I seemed in a worse…",
+      "published": "1895-05-07T00:00:00Z",
+      "access": "free",
+      "content": "chapters/007-chapter-7.md",
+      "word_count": 2521,
+      "content_hash": "sha256-v94v67GYiJaEfJ4irpAeSCC4sMgEzNh7cqRIUt414HU="
+    },
+    {
+      "id": "chapter-8",
+      "number": 8,
+      "title": "“I found the Palace of Green Porcelain…",
+      "published": "1895-05-07T00:00:00Z",
+      "access": "free",
+      "content": "chapters/008-chapter-8.md",
+      "word_count": 2439,
+      "content_hash": "sha256-UpKWoKsJmVqhcm2wQItSSHfph/Fr/693yuzlUnNoXS4="
+    },
+    {
+      "id": "chapter-9",
+      "number": 9,
+      "title": "“We emerged from the palace while the…",
+      "published": "1895-05-07T00:00:00Z",
+      "access": "free",
+      "content": "chapters/009-chapter-9.md",
+      "word_count": 2637,
+      "content_hash": "sha256-FJ9KlyPwPUOE4ESsIt5BqJHEq56h+azhNNh5LOcp28w="
+    },
+    {
+      "id": "chapter-10",
+      "number": 10,
+      "title": "“About eight or nine in the morning…",
+      "published": "1895-05-07T00:00:00Z",
+      "access": "free",
+      "content": "chapters/010-chapter-10.md",
+      "word_count": 1066,
+      "content_hash": "sha256-p0aqdP4r+NvGdYiXZRMYIfdY6JpfWxmMMJz/963iaw0="
+    },
+    {
+      "id": "chapter-11",
+      "number": 11,
+      "title": "“I have already told you of the…",
+      "published": "1895-05-07T00:00:00Z",
+      "access": "free",
+      "content": "chapters/011-chapter-11.md",
+      "word_count": 1900,
+      "content_hash": "sha256-fwKTrPjjnWBFOpLix/oil5qLwuARhssa7IK92o3yAgo="
+    },
+    {
+      "id": "chapter-12",
+      "number": 12,
+      "title": "“So I came back. For a long…",
+      "published": "1895-05-07T00:00:00Z",
+      "access": "free",
+      "content": "chapters/012-chapter-12.md",
+      "word_count": 1872,
+      "content_hash": "sha256-uEIURQfiPNUFfgAfz2WJu3K/Oif7Vyc00ij109WAaSc="
+    },
+    {
+      "id": "epilogue",
+      "number": 13,
+      "label": "Epilogue",
+      "title": "Epilogue",
+      "published": "1895-05-07T00:00:00Z",
+      "access": "free",
+      "content": "chapters/013-epilogue.md",
+      "word_count": 277,
+      "content_hash": "sha256-UHklE8xNdFxUXnwVWeGfF6nPyJ4RvB69kpQhEcNv58k="
+    }
+  ]
+}

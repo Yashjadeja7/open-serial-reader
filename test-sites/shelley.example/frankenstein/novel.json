@@ -1,0 +1,347 @@
+{
+  "spec": "1.0",
+  "kind": "novel",
+  "id": "urn:uuid:2417fd8c-1664-4bf5-a369-1a1df9e7a50a",
+  "self": "https://shelley.example/frankenstein/novel.json",
+  "page": "https://shelley.example/frankenstein/",
+  "title": "Frankenstein",
+  "subtitle": "or, The Modern Prometheus",
+  "summary": "A young scientist gives life to a creature he has built, then runs from what he has made. Told in letters from an Arctic explorer.",
+  "language": "en",
+  "authors": [
+    {
+      "name": "Mary Shelley",
+      "url": "https://shelley.example/",
+      "profile": "https://shelley.example/author.json",
+      "role": "author"
+    }
+  ],
+  "cover": "cover.svg",
+  "cover_alt": "Plain cover with the title “Frankenstein” and the author’s name.",
+  "tags": [
+    "horror",
+    "science fiction",
+    "classic"
+  ],
+  "status": "completed",
+  "rating": "teen",
+  "warnings": [
+    "death",
+    "violence"
+  ],
+  "rights": "Public domain. Free to read, copy and share.",
+  "copies": {
+    "allowed": true
+  },
+  "updated": "2026-11-29T00:00:00Z",
+  "entries": [
+    {
+      "id": "letter-1",
+      "number": 1,
+      "label": "Letter 1",
+      "title": "You will rejoice to hear that no…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/001-letter-1.md",
+      "word_count": 1197,
+      "content_hash": "sha256-P3Y613y8rIkIkv1fxp7XJool4GG7/Csrta+tr3EHlEQ="
+    },
+    {
+      "id": "letter-2",
+      "number": 2,
+      "label": "Letter 2",
+      "title": "How slowly the time passes here, encompassed…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/002-letter-2.md",
+      "word_count": 1311,
+      "content_hash": "sha256-85WsJj7C+UYFnjf1MpadZ+jep4aYqvvbbRL79fsgIa0="
+    },
+    {
+      "id": "letter-3",
+      "number": 3,
+      "label": "Letter 3",
+      "title": "My dear sister—I write a few lines…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/003-letter-3.md",
+      "word_count": 302,
+      "content_hash": "sha256-gNsV9sVBrEVmArxG2KGwrGK8MXALoqxYOxFYkngHgP4="
+    },
+    {
+      "id": "letter-4",
+      "number": 4,
+      "label": "Letter 4",
+      "title": "So strange an accident has happened to…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/004-letter-4.md",
+      "word_count": 2723,
+      "content_hash": "sha256-xLwrKMQkuWFPmYy3uy9I60wjeFg3pRzTarFCqJgxIyQ="
+    },
+    {
+      "id": "chapter-1",
+      "number": 5,
+      "label": "Chapter 1",
+      "title": "I am by birth a Genevese; and…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/005-chapter-1.md",
+      "word_count": 1765,
+      "content_hash": "sha256-SIabWRE7l3gGyZbjK81BANZgsvU2RQVNAdmEZnrQnlk="
+    },
+    {
+      "id": "chapter-2",
+      "number": 6,
+      "label": "Chapter 2",
+      "title": "We were brought up together; there was…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/006-chapter-2.md",
+      "word_count": 2201,
+      "content_hash": "sha256-zUNSdNnez/ZmReIqoUVUFCPW1A5/XQV5A/ayl48BLr0="
+    },
+    {
+      "id": "chapter-3",
+      "number": 7,
+      "label": "Chapter 3",
+      "title": "When I had attained the age of…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/007-chapter-3.md",
+      "word_count": 2671,
+      "content_hash": "sha256-jXIUyHTx3N1dl9THXu+t1pC2OnnHHoN0tRevGHjQRDI="
+    },
+    {
+      "id": "chapter-4",
+      "number": 8,
+      "label": "Chapter 4",
+      "title": "From this day natural philosophy, and particularly…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/008-chapter-4.md",
+      "word_count": 2532,
+      "content_hash": "sha256-tr9Q4bw+6c3Y86EmMOvdDygyZreZC430W4tsObJ7644="
+    },
+    {
+      "id": "chapter-5",
+      "number": 9,
+      "label": "Chapter 5",
+      "title": "It was on a dreary night of…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/009-chapter-5.md",
+      "word_count": 2350,
+      "content_hash": "sha256-wOq5IaESAkPPDrgaXTq3uob7s4A2qMPz20tP6UPolQg="
+    },
+    {
+      "id": "chapter-6",
+      "number": 10,
+      "label": "Chapter 6",
+      "title": "Clerval then put the following letter into…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/010-chapter-6.md",
+      "word_count": 2712,
+      "content_hash": "sha256-dkbzwJbVEb6W3ScPk3jubf0rCxrYJ6cUbz5qhRtqi0U="
+    },
+    {
+      "id": "chapter-7",
+      "number": 11,
+      "label": "Chapter 7",
+      "title": "On my return, I found the following…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/011-chapter-7.md",
+      "word_count": 3561,
+      "content_hash": "sha256-/t6pbJ78/kpGT9oU1b9Goct0g5D8cZmj4HwwvaGm4UU="
+    },
+    {
+      "id": "chapter-8",
+      "number": 12,
+      "label": "Chapter 8",
+      "title": "We passed a few sad hours, until…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/012-chapter-8.md",
+      "word_count": 3082,
+      "content_hash": "sha256-7mNV0UV8DV6whLS6MgpxWxbw2Vw9O0SlWogRV2VB7CY="
+    },
+    {
+      "id": "chapter-9",
+      "number": 13,
+      "label": "Chapter 9",
+      "title": "Nothing is more painful to the human…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/013-chapter-9.md",
+      "word_count": 2206,
+      "content_hash": "sha256-7xpZ4gseoiIiTZRsj2vCn/p9nYLY4vfWRFVk0JradIk="
+    },
+    {
+      "id": "chapter-10",
+      "number": 14,
+      "label": "Chapter 10",
+      "title": "I spent the following day roaming through…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/014-chapter-10.md",
+      "word_count": 2353,
+      "content_hash": "sha256-r3sC5Fvf4CyymYm+7j3A1VD0DJg2b7Izn75pIHhQbRU="
+    },
+    {
+      "id": "chapter-11",
+      "number": 15,
+      "label": "Chapter 11",
+      "title": "“It is with considerable difficulty that I…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/015-chapter-11.md",
+      "word_count": 2901,
+      "content_hash": "sha256-AIr9ECt5t7g3kNHj96X/SEjzWvVvyeagHGP9tfOxdtY="
+    },
+    {
+      "id": "chapter-12",
+      "number": 16,
+      "label": "Chapter 12",
+      "title": "“I lay on my straw, but I…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/016-chapter-12.md",
+      "word_count": 2068,
+      "content_hash": "sha256-UaLdEQabzmWDydyke+2itLc8lKHjo/ISy80AEUQoiBk="
+    },
+    {
+      "id": "chapter-13",
+      "number": 17,
+      "label": "Chapter 13",
+      "title": "“I now hasten to the more moving…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/017-chapter-13.md",
+      "word_count": 2030,
+      "content_hash": "sha256-1gOMvC1vEYn4UhldxWeyGEhORXFODhakcV5yRe5W6pA="
+    },
+    {
+      "id": "chapter-14",
+      "number": 18,
+      "label": "Chapter 14",
+      "title": "“Some time elapsed before I learned the…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/018-chapter-14.md",
+      "word_count": 1853,
+      "content_hash": "sha256-6M6yQWs8jNxTy+OwRLGX+ctTha5os4HvVpFHafJha8c="
+    },
+    {
+      "id": "chapter-15",
+      "number": 19,
+      "label": "Chapter 15",
+      "title": "“Such was the history of my beloved…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/019-chapter-15.md",
+      "word_count": 3023,
+      "content_hash": "sha256-AK1UGagOi/Onk127wiiaT0D/yb8QAZSe4w8YTal8ON8="
+    },
+    {
+      "id": "chapter-16",
+      "number": 20,
+      "label": "Chapter 16",
+      "title": "“Cursed, cursed creator! Why did I live?…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/020-chapter-16.md",
+      "word_count": 3195,
+      "content_hash": "sha256-ZDxuLjJ885IgBbORVPnGoNQVkcUQjOrNTO1PalOQFco="
+    },
+    {
+      "id": "chapter-17",
+      "number": 21,
+      "label": "Chapter 17",
+      "title": "The being finished speaking, and fixed his…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/021-chapter-17.md",
+      "word_count": 1913,
+      "content_hash": "sha256-jWVTOd786Ro4r6YPyG2k3rA4khuXXWVix4npoNTE3+U="
+    },
+    {
+      "id": "chapter-18",
+      "number": 22,
+      "label": "Chapter 18",
+      "title": "Day after day, week after week, passed…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/022-chapter-18.md",
+      "word_count": 2835,
+      "content_hash": "sha256-xaPeCyc8lGDhv5pqQ4p50mBv/nLk6JTtv534AsSSPlM="
+    },
+    {
+      "id": "chapter-19",
+      "number": 23,
+      "label": "Chapter 19",
+      "title": "London was our present point of rest…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/023-chapter-19.md",
+      "word_count": 2604,
+      "content_hash": "sha256-vw9C0JumsrTqinrNea4vDCU2X0iVmbyHQd4+9DdwJ3o="
+    },
+    {
+      "id": "chapter-20",
+      "number": 24,
+      "label": "Chapter 20",
+      "title": "I sat one evening in my laboratory…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/024-chapter-20.md",
+      "word_count": 3515,
+      "content_hash": "sha256-2g9alFyJKyDFFqXyb38kFXDY2cEQRJfA6RQ3HnhNeTI="
+    },
+    {
+      "id": "chapter-21",
+      "number": 25,
+      "label": "Chapter 21",
+      "title": "I was soon introduced into the presence…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/025-chapter-21.md",
+      "word_count": 3732,
+      "content_hash": "sha256-xfUyycO+HbdjhJJf6bIJZQwZzP/0VGfwEPmOT3xnXpk="
+    },
+    {
+      "id": "chapter-22",
+      "number": 26,
+      "label": "Chapter 22",
+      "title": "The voyage came to an end. We…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/026-chapter-22.md",
+      "word_count": 3416,
+      "content_hash": "sha256-SQKBWGpNBIG96gPzyc3fqpArBcM3HQD41yyJXNE4OjU="
+    },
+    {
+      "id": "chapter-23",
+      "number": 27,
+      "label": "Chapter 23",
+      "title": "It was eight o’clock when we landed…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/027-chapter-23.md",
+      "word_count": 2589,
+      "content_hash": "sha256-36/VTVxruTBz7fkpVcUOT8xBrUCw++9NDdZ1JOiBceg="
+    },
+    {
+      "id": "chapter-24",
+      "number": 28,
+      "label": "Chapter 24",
+      "title": "My present situation was one in which…",
+      "published": "1818-01-01T00:00:00Z",
+      "access": "free",
+      "content": "chapters/028-chapter-24.md",
+      "word_count": 8219,
+      "content_hash": "sha256-wbUIh5r9RLe2OcDStz+IH2OLvr8OGF8Q5usk/C2apMs="
+    }
+  ]
+}

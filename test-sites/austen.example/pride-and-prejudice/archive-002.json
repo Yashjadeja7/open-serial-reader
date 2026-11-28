@@ -1,0 +1,207 @@
+{
+  "spec": "1.0",
+  "kind": "archive",
+  "novel": "https://austen.example/pride-and-prejudice/novel.json",
+  "entries": [
+    {
+      "id": "chapter-22",
+      "number": 22,
+      "title": "The Bennets were engaged to dine with…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/022-chapter-22.md",
+      "word_count": 1722,
+      "content_hash": "sha256-ZevubLhw5HgiYai6a97TOvKSsvDfgjQON0+k44IQtlU="
+    },
+    {
+      "id": "chapter-23",
+      "number": 23,
+      "title": "Elizabeth was sitting with her mother and…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/023-chapter-23.md",
+      "word_count": 1611,
+      "content_hash": "sha256-/+slYJrM4kBTyZQws/M0Cg2l0cELzV8cJZGuHRep/xc="
+    },
+    {
+      "id": "chapter-24",
+      "number": 24,
+      "title": "Miss Bingley’s letter arrived, and put an…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/024-chapter-24.md",
+      "word_count": 1929,
+      "content_hash": "sha256-ug4JPafW49NY6IDpQvMSpsMRsSA2Cbmm4H4Vub0FyLc="
+    },
+    {
+      "id": "chapter-25",
+      "number": 25,
+      "title": "After a week spent in professions of…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/025-chapter-25.md",
+      "word_count": 1516,
+      "content_hash": "sha256-2ZJiSc5YYRCBIelfn8hWc82I6CnYpg4RCXN/dO9KHe4="
+    },
+    {
+      "id": "chapter-26",
+      "number": 26,
+      "title": "Mrs. Gardiner’s caution to Elizabeth was punctually…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/026-chapter-26.md",
+      "word_count": 2333,
+      "content_hash": "sha256-YrEasvHwJu2DSUa6ffSz3DvRKZNpqP6V/5uG8xmInMk="
+    },
+    {
+      "id": "chapter-27",
+      "number": 27,
+      "title": "With no greater events than these in…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/027-chapter-27.md",
+      "word_count": 1255,
+      "content_hash": "sha256-ceLAXAM/j9n0h2LBAxaeuCcXfIFZqcZmaacs+UWEYVo="
+    },
+    {
+      "id": "chapter-28",
+      "number": 28,
+      "title": "Every object in the next day’s journey…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/028-chapter-28.md",
+      "word_count": 1449,
+      "content_hash": "sha256-JfR+hudcOFH9DzCt5CP2TcQq3VMNjyAjEUGLeJj8abI="
+    },
+    {
+      "id": "chapter-29",
+      "number": 29,
+      "title": "Mr. Collins’s triumph in consequence of this…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/029-chapter-29.md",
+      "word_count": 2377,
+      "content_hash": "sha256-Q0nDxZvqUG6FFaeBo6KSgeIXx1DqRQx1XHjmav8YwLg="
+    },
+    {
+      "id": "chapter-30",
+      "number": 30,
+      "title": "Sir William stayed only a week at…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/030-chapter-30.md",
+      "word_count": 1229,
+      "content_hash": "sha256-ZWHXPhb0f/dLwQXyP/hWoG4mENDZxC8X9j8/ZdmS83I="
+    },
+    {
+      "id": "chapter-31",
+      "number": 31,
+      "title": "Colonel Fitzwilliam’s manners were very much admired…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/031-chapter-31.md",
+      "word_count": 1557,
+      "content_hash": "sha256-awjYskEJ/WxLc+MZPoWFSTnNxRLI+55yYaVyvA6WR+U="
+    },
+    {
+      "id": "chapter-32",
+      "number": 32,
+      "title": "Elizabeth was sitting by herself the next…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/032-chapter-32.md",
+      "word_count": 1494,
+      "content_hash": "sha256-Xuls7ECYtGZHIK1Pt6hrYJbPDtoJBH3dTb9UkoXYf6w="
+    },
+    {
+      "id": "chapter-33",
+      "number": 33,
+      "title": "More than once did Elizabeth in her…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/033-chapter-33.md",
+      "word_count": 1854,
+      "content_hash": "sha256-s5KQ3J71jvFynhjfoaMDzp8zBXwSNXf4lauPONeY9VE="
+    },
+    {
+      "id": "chapter-34",
+      "number": 34,
+      "title": "When they were gone, Elizabeth, as if…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/034-chapter-34.md",
+      "word_count": 2100,
+      "content_hash": "sha256-1z7qGyut44Qorfw4NizP8kStz6lLq1n8o/Qdc7fdS8s="
+    },
+    {
+      "id": "chapter-35",
+      "number": 35,
+      "title": "Elizabeth awoke the next morning to the…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/035-chapter-35.md",
+      "word_count": 2988,
+      "content_hash": "sha256-HvFPYrppfcr+eH2PiCkDARxQ4UTI4jeydrly09AXVAE="
+    },
+    {
+      "id": "chapter-36",
+      "number": 36,
+      "title": "If Elizabeth, when Mr. Darcy gave her…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/036-chapter-36.md",
+      "word_count": 1999,
+      "content_hash": "sha256-MvzM78E6ZG4/gAUZFIaOdREEdUP6j5vPoGOI22zg1Zg="
+    },
+    {
+      "id": "chapter-37",
+      "number": 37,
+      "title": "The two gentlemen left Rosings the next…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/037-chapter-37.md",
+      "word_count": 1364,
+      "content_hash": "sha256-hsBh8sO/SdApfNPpo0TKCZ/Q3+grdYx/JtzzEweAunc="
+    },
+    {
+      "id": "chapter-38",
+      "number": 38,
+      "title": "On Saturday morning Elizabeth and Mr. Collins…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/038-chapter-38.md",
+      "word_count": 1032,
+      "content_hash": "sha256-ZsigcWBXC1d+3KXeLIb5jHVeZ2gIBKGkP47mUZ6KJXk="
+    },
+    {
+      "id": "chapter-39",
+      "number": 39,
+      "title": "It was the second week in May…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/039-chapter-39.md",
+      "word_count": 1639,
+      "content_hash": "sha256-fur5qVU3gkAoSoOdmxat8+Dv0O85HLQl4yrUTk6sMBA="
+    },
+    {
+      "id": "chapter-40",
+      "number": 40,
+      "title": "Elizabeth’s impatience to acquaint Jane with what…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/040-chapter-40.md",
+      "word_count": 1675,
+      "content_hash": "sha256-JQ5QbzRcdIqli1awEFjFsLvet9cYO0okPclX4RDYBlQ="
+    },
+    {
+      "id": "chapter-41",
+      "number": 41,
+      "title": "The first week of their return was…",
+      "published": "1813-01-28T00:00:00Z",
+      "access": "free",
+      "content": "chapters/041-chapter-41.md",
+      "word_count": 2272,
+      "content_hash": "sha256-bUD6oa6+GbubUyc0PI99Mcphn58052hKZJdjMOA7vnA="
+    }
+  ]
+}

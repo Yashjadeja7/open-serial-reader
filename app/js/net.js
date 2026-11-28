@@ -1,0 +1,90 @@
+// Fetching files from author hosts.
+//
+// The app always works with the real public addresses (https://saltlantern.example/novel.json).
+// During local testing, the dev server pretends to be those hosts: toNetwork() turns
+// https://saltlantern.example/x into /sites/saltlantern.example/x. Everything else in the app
+// (resolving relative links, same-host checks, share links, the Library) uses the real address.
+
+let hostMap = new Set();
+let networkBase = typeof location !== 'undefined' ? location.origin : 'http://localhost';
+
+export function setTestHosts(hosts, base) {
+  hostMap = new Set(hosts || []);
+  if (base) networkBase = base;
+}
+
+export async function loadTestHosts() {
+  try {
+    const res = await fetch('/dev-sites', { cache: 'no-store' });
+    if (res.ok) setTestHosts((await res.json()).hosts);
+  } catch {
+    /* no dev server: real hosts only */
+  }
+}
+
+export function toNetwork(address) {
+  const u = new URL(address);
+  if (hostMap.has(u.hostname)) return `${networkBase}/sites/${u.hostname}${u.pathname}${u.search}`;
+  return u.href;
+}
+
+export function fromNetwork(networkAddress) {
+  const u = new URL(networkAddress);
+  const m = /^\/sites\/([a-z0-9.-]+)(\/.*)?$/.exec(u.pathname);
+  if (u.origin === networkBase && m && hostMap.has(m[1])) return `https://${m[1]}${m[2] || '/'}${u.search}`;
+  return u.href;
+}
+
+const isLocalHost = (h) => h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h.endsWith('.localhost');
+
+// Only https addresses (or http on this computer) are accepted anywhere (core 1.3, readers 10.3).
+export function isAllowedAddress(address) {
+  try {
+    const u = new URL(address);
+    if (address.includes('\\')) return false;
+    return u.protocol === 'https:' || (u.protocol === 'http:' && isLocalHost(u.hostname));
+  } catch {
+    return false;
+  }
+}
+
+function retryAfterSeconds(value, now) {
+  if (!value) return undefined;
+  if (/^\d+$/.test(value.trim())) return Number(value);
+  const t = Date.parse(value);
+  return Number.isNaN(t) ? undefined : Math.max(0, Math.round((t - now) / 1000));
+}
+
+// Fetch one file. Never throws: network problems come back as { ok: false, status: 0 }.
+// `address` in the result is where the file really came from (after redirects), as a real address.
+// cache: 'no-cache' makes the browser ask the host "has this changed?" (If-None-Match /
+// If-Modified-Since) using its own cache, so unchanged files cost almost nothing (core 12.3.1).
+export async function fetchFile(address, { fetchImpl = fetch, now = Date.now() } = {}) {
+  if (!isAllowedAddress(address)) return { ok: false, status: 0, address, error: 'not-allowed' };
+  let res;
+  try {
+    res = await fetchImpl(toNetwork(address), { cache: 'no-cache', redirect: 'follow', credentials: 'omit' });
+  } catch {
+    return { ok: false, status: 0, address, error: 'network' };
+  }
+  const finalAddress = res.redirected && res.url ? fromNetwork(res.url) : address;
+  const base = {
+    status: res.status,
+    address: finalAddress,
+    redirected: finalAddress !== address,
+    type: (res.headers.get('content-type') || '').toLowerCase(),
+    retryAfter: retryAfterSeconds(res.headers.get('retry-after'), now),
+  };
+  if (!res.ok) return { ok: false, ...base };
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  return { ok: true, ...base, bytes, text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes) };
+}
+
+export function parseJson(text) {
+  try {
+    const v = JSON.parse(text.replace(/^﻿/, ''));
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+  } catch {
+    return null;
+  }
+}

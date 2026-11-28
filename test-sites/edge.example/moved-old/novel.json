@@ -1,0 +1,20 @@
+{
+  "spec": "1.0",
+  "kind": "novel",
+  "self": "https://edge.example/moved-old/novel.json",
+  "page": "https://edge.example/moved-old/",
+  "language": "en",
+  "updated": "2026-11-20T12:00:00+05:30",
+  "entries": [
+    {
+      "id": "one",
+      "number": 1,
+      "title": "one",
+      "published": "2026-11-10T12:00:00+05:30",
+      "access": "free",
+      "content": "chapters/001.md"
+    }
+  ],
+  "title": "Moving Story (old address)",
+  "moved_to": "https://edge.example/moved-new/novel.json"
+}

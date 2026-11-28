@@ -1,0 +1,146 @@
+// Shared app state, navigation and plain-words messages.
+// Words readers see never include "RSS", "feed", "JSON", "spec", "schema" or "URL" (readers 2.1).
+
+import { loadLibrary, saveLibrary, loadLocal, saveLocal, loadSettings, saveSettings } from './store.js';
+import * as L from './library.js';
+import { loadNovel } from './service.js';
+import { kindWords } from './novel.js';
+import { canReuse } from './novel-cache.js';
+import { afterCheck } from './checker.js';
+
+export const state = {
+  lib: loadLibrary(),
+  local: loadLocal(),
+  settings: loadSettings(),
+  novels: new Map(), // address -> loaded novel (this visit only)
+};
+
+export const now = () => new Date().toISOString();
+
+export function updateLibrary(change) {
+  state.lib = change(state.lib);
+  saveLibrary(state.lib);
+}
+export const saveLocalState = () => saveLocal(state.local);
+export function updateSettings(change) {
+  state.settings = { ...state.settings, ...change };
+  saveSettings(state.settings);
+  applySettings();
+}
+
+export function applySettings() {
+  const root = document.documentElement;
+  if (state.settings.theme === 'system') root.removeAttribute('data-theme');
+  else root.setAttribute('data-theme', state.settings.theme);
+  root.style.setProperty('--text-scale', String(state.settings.textSize));
+}
+
+// ---------- navigation (#/route?key=value) ----------
+
+export function link(route, params = {}) {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
+  return `#/${route}${q ? '?' + q : ''}`;
+}
+export const go = (route, params) => {
+  location.hash = link(route, params);
+};
+export function currentRoute() {
+  const raw = location.hash.replace(/^#\/?/, '');
+  const [route, query] = raw.split('?');
+  return { route: route || 'library', params: Object.fromEntries(new URLSearchParams(query || '')) };
+}
+
+// ---------- messages ----------
+
+const MESSAGES = {
+  empty: 'Paste a link first.',
+  'not-a-link': "That doesn't look like a web link. Links start with https://",
+  'not-allowed': "That doesn't look like a web link. Links start with https://",
+  'unsupported-link': "This link isn't supported.",
+  'no-novel-on-page': "We couldn't find a novel or an author on that page.",
+  'not-found': 'Nothing was found at that link. If it worked before, the site may be having trouble. Try again later.',
+  'fetch-failed': "Couldn't reach that site. Check your connection and try again.",
+  network: "Couldn't reach that site. Check your connection and try again.",
+  gone: 'This novel is no longer available.',
+  unreadable: "This file couldn't be read. It may be damaged.",
+  'needs-update': 'This novel needs a newer version of the app.',
+  'private-host-mismatch': "This unlock link isn't from the novel's own site, so it can't be trusted.",
+  'private-stopped': 'Your unlock link stopped working. This can happen if it was shared or replaced.',
+  'private-unavailable': "Your unlocked chapters couldn't be loaded right now. Try again later.",
+  'private-unreadable': "Your unlocked chapters couldn't be read.",
+  'archive-altered': 'Some older chapters were damaged or altered on the way, so they are not shown.',
+  'archive-missing': "Some older chapters couldn't be loaded right now.",
+  'older-copy': 'This copy is older than one you have already seen, so it may be out of date.',
+  'move-loop': 'This novel says it moved, but the moves go round in a circle. Showing the last working address.',
+  'too-many-moves': 'This novel has moved too many times in a row. Showing the last working address.',
+  'move-target-missing': "This novel says it moved, but the new place couldn't be opened.",
+  'bad-move': "This novel says it moved, but the new address is broken.",
+  altered: "This chapter's text doesn't match what the author published. It may have been damaged or altered, so it isn't shown.",
+  locked: 'This chapter is locked.',
+  'not-a-library': "This file isn't a Library backup.",
+};
+export const message = (code) => MESSAGES[code] || 'Something went wrong.';
+
+// ---------- loading novels, remembering what the Library needs ----------
+
+// Reuses this tab's copy only briefly (see novel-cache.js), so new chapters and edits show up
+// when the reader opens the novel again. fresh: true always asks the host.
+export async function getNovel(address, { withArchives = false, fresh = false } = {}) {
+  const have = state.novels.get(address);
+  if (canReuse(have, { withArchives, fresh })) return have;
+  const follow = L.findFollow(state.lib, address);
+  const loaded = await loadNovel(address, { local: state.local, follow, withArchives });
+  if (!loaded.error) {
+    loaded.loadedAt = Date.now();
+    state.novels.set(address, loaded);
+    // A fresh download counts as a check, so the Library doesn't ask the host again straight away (core 12.3.1).
+    if (!loaded.fromCache) {
+      state.local.checks[address] = afterCheck(state.local.checks[address], { ok: true, status: 200 }, loaded.loadedAt, loaded.data);
+      // The author's own site answered, so a copy that couldn't be checked is now replaced by the real thing.
+      if (state.local.unchecked) delete state.local.unchecked[address];
+    }
+    rememberMeta(address, loaded);
+  }
+  saveLocalState();
+  return loaded;
+}
+
+// A small summary of each novel, so the Library home works offline and without re-downloading.
+export function rememberMeta(address, loaded) {
+  const d = loaded.data;
+  const prev = state.local.meta[address] || {};
+  state.local.meta[address] = {
+    title: d.title,
+    kind: d.kind,
+    cover: d.cover ? new URL(d.cover, loaded.fetchedAddress || address).href : null,
+    cover_alt: d.cover_alt,
+    rating: d.rating,
+    gone: Boolean(loaded.gone),
+    entries: loaded.entries
+      ? mergeEntrySummaries(prev.entries, loaded).map((e) => ({
+          id: e.id,
+          title: e.title,
+          label: e.label,
+          number: e.number,
+          type: e.type,
+          access: e.access,
+          published: e.published,
+          fromPrivate: e.fromPrivate || undefined,
+          contentAddress: e.contentAddress ? true : undefined,
+          draft: e.draft || undefined,
+        }))
+      : prev.entries || [],
+    words: kindWords(d.kind).Many,
+  };
+}
+
+// Checks usually load only the main file; keep what we learned earlier from archives.
+function mergeEntrySummaries(prevEntries = [], loaded) {
+  const now = loaded.entries.all;
+  if (loaded.archivesLoaded) return now;
+  const ids = new Set(now.map((e) => e.id));
+  return [...prevEntries.filter((e) => !ids.has(e.id) && e.type !== 'notice'), ...now];
+}
+
+// Entry shape the Library logic expects, from the summary.
+export const metaEntries = (address) => ((state.local.meta[address] || {}).entries || []).map((e) => ({ ...e, contentAddress: e.contentAddress ? 'yes' : null }));

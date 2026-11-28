@@ -1,0 +1,407 @@
+{
+  "about": "Language-neutral test cases for Serial Markdown (spec/2-text.md). Run every case through your parser and compare the HTML. The HTML here is the reference rendering; your app may use different tags as long as the structure is the same.",
+  "text": [
+    {
+      "name": "blank line splits paragraphs",
+      "input": "One.\n\nTwo.",
+      "html": "<p>One.</p><p>Two.</p>"
+    },
+    {
+      "name": "lines next to each other join with a space",
+      "input": "One\ntwo",
+      "html": "<p>One two</p>"
+    },
+    {
+      "name": "backslash at line end is a hard break",
+      "input": "Roses are red\\\nviolets are blue",
+      "html": "<p>Roses are red<br>violets are blue</p>"
+    },
+    {
+      "name": "backslash at the very end stays",
+      "input": "The end\\",
+      "html": "<p>The end\\</p>"
+    },
+    {
+      "name": "double backslash at line end is not a break",
+      "input": "a\\\\\nb",
+      "html": "<p>a\\ b</p>"
+    },
+    {
+      "name": "several blank lines are one break",
+      "input": "A\n\n\n\nB",
+      "html": "<p>A</p><p>B</p>"
+    },
+    {
+      "name": "leading spaces are ignored",
+      "input": "    indented",
+      "html": "<p>indented</p>"
+    },
+    {
+      "name": "bold",
+      "input": "**bold**",
+      "html": "<p><strong>bold</strong></p>"
+    },
+    {
+      "name": "italic",
+      "input": "*italic*",
+      "html": "<p><em>italic</em></p>"
+    },
+    {
+      "name": "bold italic",
+      "input": "***both***",
+      "html": "<p><strong><em>both</em></strong></p>"
+    },
+    {
+      "name": "underline",
+      "input": "++under++",
+      "html": "<p><u>under</u></p>"
+    },
+    {
+      "name": "bold inside italic",
+      "input": "*a **b** c*",
+      "html": "<p><em>a <strong>b</strong> c</em></p>"
+    },
+    {
+      "name": "underline inside italic",
+      "input": "*a ++b++ c*",
+      "html": "<p><em>a <u>b</u> c</em></p>"
+    },
+    {
+      "name": "italic inside underline",
+      "input": "++a *b* c++",
+      "html": "<p><u>a <em>b</em> c</u></p>"
+    },
+    {
+      "name": "style across a joined line",
+      "input": "**two\nlines**",
+      "html": "<p><strong>two lines</strong></p>"
+    },
+    {
+      "name": "unmatched ** shows as text",
+      "input": "**not closed",
+      "html": "<p>**not closed</p>"
+    },
+    {
+      "name": "star with spaces around is just a star",
+      "input": "5 * 3 = 15",
+      "html": "<p>5 * 3 = 15</p>"
+    },
+    {
+      "name": "stars inside a word make italic",
+      "input": "2*3*4",
+      "html": "<p>2<em>3</em>4</p>"
+    },
+    {
+      "name": "four stars inside a sentence are text",
+      "input": "a **** b",
+      "html": "<p>a **** b</p>"
+    },
+    {
+      "name": "** with only a space inside is text",
+      "input": "a ** ** b",
+      "html": "<p>a ** ** b</p>"
+    },
+    {
+      "name": "a line of only stars is a scene break",
+      "input": "A\n\n****\n\nB",
+      "html": "<p>A</p><hr><p>B</p>"
+    },
+    {
+      "name": "nesting up to 5 levels works",
+      "input": "++*a **b** c*++",
+      "html": "<p><u><em>a <strong>b</strong> c</em></u></p>"
+    },
+    {
+      "name": "single plus is text",
+      "input": "1 + 1",
+      "html": "<p>1 + 1</p>"
+    },
+    {
+      "name": "triple plus is text",
+      "input": "+++a+++",
+      "html": "<p>+++a+++</p>"
+    },
+    {
+      "name": "overlapping styles: first complete pair wins",
+      "input": "*a **b* c**",
+      "html": "<p><em>a **b</em> c**</p>"
+    },
+    {
+      "name": "escaped star",
+      "input": "\\*not italic\\*",
+      "html": "<p>*not italic*</p>"
+    },
+    {
+      "name": "escaped plus",
+      "input": "\\+\\+not under\\+\\+",
+      "html": "<p>++not under++</p>"
+    },
+    {
+      "name": "escaped backslash",
+      "input": "a \\\\ b",
+      "html": "<p>a \\ b</p>"
+    },
+    {
+      "name": "backslash before a normal letter stays",
+      "input": "C:\\Users",
+      "html": "<p>C:\\Users</p>"
+    },
+    {
+      "name": "escaped hash at line start is not a heading",
+      "input": "\\# not heading",
+      "html": "<p># not heading</p>"
+    },
+    {
+      "name": "heading 1",
+      "input": "# Title",
+      "html": "<h1>Title</h1>"
+    },
+    {
+      "name": "heading 3",
+      "input": "### Small",
+      "html": "<h3>Small</h3>"
+    },
+    {
+      "name": "heading 4 is plain text",
+      "input": "#### Too deep",
+      "html": "<p>#### Too deep</p>"
+    },
+    {
+      "name": "hashtag without space is text",
+      "input": "#hashtag",
+      "html": "<p>#hashtag</p>"
+    },
+    {
+      "name": "hash alone is text",
+      "input": "#",
+      "html": "<p>#</p>"
+    },
+    {
+      "name": "heading with style",
+      "input": "## The *Log*",
+      "html": "<h2>The <em>Log</em></h2>"
+    },
+    {
+      "name": "heading interrupts a paragraph",
+      "input": "text\n# Head",
+      "html": "<p>text</p><h1>Head</h1>"
+    },
+    {
+      "name": "scene break",
+      "input": "A\n\n* * *\n\nB",
+      "html": "<p>A</p><hr><p>B</p>"
+    },
+    {
+      "name": "scene break *** is accepted",
+      "input": "A\n\n***\n\nB",
+      "html": "<p>A</p><hr><p>B</p>"
+    },
+    {
+      "name": "scene break --- is accepted",
+      "input": "A\n\n---\n\nB",
+      "html": "<p>A</p><hr><p>B</p>"
+    },
+    {
+      "name": "scene break - - - is accepted",
+      "input": "A\n- - -\nB",
+      "html": "<p>A</p><hr><p>B</p>"
+    },
+    {
+      "name": "two dashes are text",
+      "input": "--",
+      "html": "<p>--</p>"
+    },
+    {
+      "name": "scene break at the start is ignored",
+      "input": "* * *\n\nA",
+      "html": "<p>A</p>"
+    },
+    {
+      "name": "scene break at the end is ignored",
+      "input": "A\n\n* * *\n",
+      "html": "<p>A</p>"
+    },
+    {
+      "name": "two scene breaks in a row count once",
+      "input": "A\n\n* * *\n\n* * *\n\nB",
+      "html": "<p>A</p><hr><p>B</p>"
+    },
+    {
+      "name": "quote block",
+      "input": "> A letter.",
+      "html": "<blockquote><p>A letter.</p></blockquote>"
+    },
+    {
+      "name": "quote with two paragraphs",
+      "input": "> One\n>\n> Two",
+      "html": "<blockquote><p>One</p><p>Two</p></blockquote>"
+    },
+    {
+      "name": "quote lines join",
+      "input": "> One\n> two",
+      "html": "<blockquote><p>One two</p></blockquote>"
+    },
+    {
+      "name": "quote with style",
+      "input": "> *Status:* **Level 3**",
+      "html": "<blockquote><p><em>Status:</em> <strong>Level 3</strong></p></blockquote>"
+    },
+    {
+      "name": "quote ends at a normal line",
+      "input": "> Quote\nText",
+      "html": "<blockquote><p>Quote</p></blockquote><p>Text</p>"
+    },
+    {
+      "name": "empty quote marker alone",
+      "input": ">",
+      "html": ""
+    },
+    {
+      "name": "image with relative link",
+      "input": "![A bell](images/bell.png)",
+      "html": "<img src=\"images/bell.png\" alt=\"A bell\">"
+    },
+    {
+      "name": "gif image",
+      "input": "![Waves moving](waves.gif)",
+      "html": "<img src=\"waves.gif\" alt=\"Waves moving\">"
+    },
+    {
+      "name": "image with full web address is text",
+      "input": "![A bell](https://evil.example/x.png)",
+      "html": "<p>![A bell](https://evil.example/x.png)</p>"
+    },
+    {
+      "name": "image with // address is text",
+      "input": "![A bell](//evil.example/x.png)",
+      "html": "<p>![A bell](//evil.example/x.png)</p>"
+    },
+    {
+      "name": "image without alt text is text",
+      "input": "![](bell.png)",
+      "html": "<p>![](bell.png)</p>"
+    },
+    {
+      "name": "image inside a sentence is text",
+      "input": "See ![bell](b.png) here",
+      "html": "<p>See ![bell](b.png) here</p>"
+    },
+    {
+      "name": "HTML is shown as text",
+      "input": "<b>bold</b>",
+      "html": "<p>&lt;b&gt;bold&lt;/b&gt;</p>"
+    },
+    {
+      "name": "script tag is shown as text",
+      "input": "<script>alert(1)</script>",
+      "html": "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>"
+    },
+    {
+      "name": "quote characters in image link are escaped",
+      "input": "![x](a\"onerror=\"b.png)",
+      "html": "<img src=\"a&quot;onerror=&quot;b.png\" alt=\"x\">"
+    },
+    {
+      "name": "links in story text are text",
+      "input": "[click](https://x.example)",
+      "html": "<p>[click](https://x.example)</p>"
+    },
+    {
+      "name": "lists are text",
+      "input": "- one\n- two",
+      "html": "<p>- one - two</p>"
+    },
+    {
+      "name": "Windows line endings",
+      "input": "One\r\n\r\nTwo",
+      "html": "<p>One</p><p>Two</p>"
+    },
+    {
+      "name": "old Mac line endings",
+      "input": "One\r\rTwo",
+      "html": "<p>One</p><p>Two</p>"
+    },
+    {
+      "name": "byte order mark is removed",
+      "input": "﻿Hello",
+      "html": "<p>Hello</p>"
+    },
+    {
+      "name": "Hindi with bold",
+      "input": "नमक की **लालटेन**",
+      "html": "<p>नमक की <strong>लालटेन</strong></p>"
+    },
+    {
+      "name": "Arabic text",
+      "input": "فانوس *الملح*",
+      "html": "<p>فانوس <em>الملح</em></p>"
+    },
+    {
+      "name": "emoji",
+      "input": "Bell 🔔 rang",
+      "html": "<p>Bell 🔔 rang</p>"
+    },
+    {
+      "name": "Japanese with no spaces",
+      "input": "鐘が**鳴った**。",
+      "html": "<p>鐘が<strong>鳴った</strong>。</p>"
+    },
+    {
+      "name": "picture link with a backslash after / is text (would leave the host)",
+      "input": "![a](/\\evil.example/x.png)",
+      "html": "<p>![a](/\\evil.example/x.png)</p>"
+    },
+    {
+      "name": "picture link with backslash-slash is text",
+      "input": "![a](\\/evil.example/x.png)",
+      "html": "<p>![a](\\/evil.example/x.png)</p>"
+    },
+    {
+      "name": "picture link starting with a single backslash is text",
+      "input": "![a](\\evil.png)",
+      "html": "<p>![a](\\evil.png)</p>"
+    },
+    {
+      "name": "picture link from the site root is allowed",
+      "input": "![Map](/art/map.webp)",
+      "html": "<img src=\"/art/map.webp\" alt=\"Map\">"
+    },
+    {
+      "name": "data: picture link is text",
+      "input": "![a](data:image/png;base64,AAAA)",
+      "html": "<p>![a](data:image/png;base64,AAAA)</p>"
+    }
+  ],
+  "notes": [
+    {
+      "name": "https links work",
+      "input": "Join the [reader community](https://d.example/x)!",
+      "html": "<p>Join the <a href=\"https://d.example/x\" rel=\"nofollow noopener\">reader community</a>!</p>"
+    },
+    {
+      "name": "http links are text",
+      "input": "[x](http://d.example)",
+      "html": "<p>[x](http://d.example)</p>"
+    },
+    {
+      "name": "javascript links are text",
+      "input": "[x](javascript:alert(1))",
+      "html": "<p>[x](javascript:alert(1))</p>"
+    },
+    {
+      "name": "style inside a link",
+      "input": "[**bold**](https://a.example)",
+      "html": "<p><a href=\"https://a.example\" rel=\"nofollow noopener\"><strong>bold</strong></a></p>"
+    },
+    {
+      "name": "two paragraphs",
+      "input": "One\n\nTwo",
+      "html": "<p>One</p><p>Two</p>"
+    },
+    {
+      "name": "headings are text",
+      "input": "# Hi",
+      "html": "<p># Hi</p>"
+    }
+  ]
+}

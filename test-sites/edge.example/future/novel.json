@@ -1,0 +1,10 @@
+{
+  "spec": "2.0",
+  "kind": "novel",
+  "self": "https://edge.example/future/novel.json",
+  "page": "https://edge.example/future/",
+  "language": "en",
+  "updated": "2026-11-20T12:00:00+05:30",
+  "entries": [],
+  "title": "From the Future"
+}

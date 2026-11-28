@@ -1,0 +1,17 @@
+{
+  "spec": "1.0",
+  "kind": "author",
+  "self": "https://doyle.example/author.json",
+  "name": "Arthur Conan Doyle",
+  "bio": "Scottish writer and doctor (1859–1930), creator of Sherlock Holmes.",
+  "avatar": "avatar.svg",
+  "avatar_alt": "The initials AD on a coloured circle.",
+  "page": "https://doyle.example/",
+  "location": "Edinburgh, Scotland",
+  "languages": [
+    "en"
+  ],
+  "novels": [
+    "https://doyle.example/the-adventures-of-sherlock-holmes/novel.json"
+  ]
+}

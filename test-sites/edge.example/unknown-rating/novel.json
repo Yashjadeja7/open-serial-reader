@@ -1,0 +1,21 @@
+{
+  "spec": "1.0",
+  "kind": "novel",
+  "self": "https://edge.example/unknown-rating/novel.json",
+  "page": "https://edge.example/unknown-rating/",
+  "language": "en",
+  "updated": "2026-11-20T12:00:00+05:30",
+  "entries": [
+    {
+      "id": "one",
+      "number": 1,
+      "title": "one",
+      "published": "2026-11-10T12:00:00+05:30",
+      "access": "free",
+      "content": "chapters/001.md"
+    }
+  ],
+  "title": "Unknown Rating",
+  "rating": "very-spicy",
+  "summary": "Hidden unless the reader chose to see adult novels."
+}

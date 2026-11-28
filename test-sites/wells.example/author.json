@@ -1,0 +1,18 @@
+{
+  "spec": "1.0",
+  "kind": "author",
+  "self": "https://wells.example/author.json",
+  "name": "H. G. Wells",
+  "bio": "English writer (1866–1946), one of the founders of science fiction.",
+  "avatar": "avatar.svg",
+  "avatar_alt": "The initials HW on a coloured circle.",
+  "page": "https://wells.example/",
+  "location": "Kent, England",
+  "languages": [
+    "en"
+  ],
+  "novels": [
+    "https://wells.example/the-war-of-the-worlds/novel.json",
+    "https://wells.example/the-time-machine/novel.json"
+  ]
+}

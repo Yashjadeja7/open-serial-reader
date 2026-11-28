@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Serial Reader</title>
+  <meta name="description" content="Read and follow web novels from any author's site. Your Library stays yours.">
+  <meta name="color-scheme" content="light dark">
+  <!-- Chapter text is never inserted as HTML; this policy is a second safety net:
+       no scripts or styles from anywhere else, no plugins, pictures and audio from any https site. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: blob: data:; media-src 'self' https: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="app-bar">
+    <a class="brand" href="#/library">Serial Reader</a>
+    <nav class="app-nav" aria-label="Main">
+      <a href="#/library" data-route="library">Library</a>
+      <a href="#/open" data-route="open">Open a link</a>
+      <a href="#/settings" data-route="settings">Settings</a>
+    </nav>
+    <button type="button" id="theme-toggle" class="icon-button" aria-label="Switch between light and dark">◐</button>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

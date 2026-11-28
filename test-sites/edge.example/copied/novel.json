@@ -1,0 +1,20 @@
+{
+  "spec": "1.0",
+  "kind": "novel",
+  "self": "https://saltlantern.example/novel.json",
+  "page": "https://edge.example/copied/",
+  "language": "en",
+  "updated": "2026-11-20T12:00:00+05:30",
+  "entries": [
+    {
+      "id": "one",
+      "number": 1,
+      "title": "one",
+      "published": "2026-11-10T12:00:00+05:30",
+      "access": "free",
+      "content": "chapters/001.md"
+    }
+  ],
+  "title": "Copied File",
+  "summary": "This copy claims to be The Salt Lantern. The app must keep using the address it fetched."
+}
