@@ -3,12 +3,14 @@
 import { h, clear, externalLink, toast } from './dom.js';
 import { state, now, link, go, message, updateLibrary, saveLocalState, getNovel } from './app.js';
 import * as L from './library.js';
-import { kindWords, ratingInfo, statusLabel, roleLabel, linkType, relLabel, textDirection, groupByVolume, entryLabel, isLocked, isVerifiedBy, translationIsOfficial, chapterCount as countChapters } from './novel.js';
+import { kindWords, ratingInfo, statusLabel, roleLabel, linkType, relLabel, textDirection, groupByVolume, entryLabel, isLocked, isVerifiedBy, translationIsOfficial, chapterCount as countChapters, licenseInWords, rightsContact } from './novel.js';
+import { shelfPicker, marksCount } from './views-marks.js';
+import { reviewsSection } from './views-reviews.js';
 import { getProfile, getFile, loadNotice } from './service.js';
 import { toNetwork, parseJson } from './net.js';
 import { buildText } from './text-view.js';
 import { shareLink } from './lib/share.js';
-import { moveBanner, handleMove } from './views-library.js';
+import { moveBanner, handleMove, coverTile } from './views-library.js';
 import { bundleSection, isUnchecked, UNCHECKED_WARNING } from './bundle-view.js';
 import { formatDate } from './money.js';
 
@@ -20,8 +22,14 @@ const resolve = (l, base) => {
   }
 };
 
-export function loadingView(root, text = 'Loading…') {
-  clear(root, h('p', { class: 'muted', 'aria-live': 'polite' }, text));
+// Loading skeletons: grey shapes where the content will be, instead of a plain "Loading…".
+export function loadingView(root, kind = 'novel') {
+  const lines = (n) => Array.from({ length: n }, (_, i) => h('div', { class: `sk sk-line${i % 3 === 2 ? ' short' : ''}` }));
+  const shape =
+    kind === 'reading'
+      ? h('div', { class: 'skeleton reading' }, h('div', { class: 'sk sk-line short' }), h('div', { class: 'sk sk-title' }), ...lines(12))
+      : h('div', { class: 'skeleton' }, h('div', { class: 'sk-row' }, h('div', { class: 'sk sk-cover' }), h('div', {}, h('div', { class: 'sk sk-title' }), ...lines(4))), ...lines(6));
+  clear(root, h('div', { 'aria-busy': 'true', 'aria-live': 'polite' }, h('span', { class: 'visually-hidden' }, 'Loading'), shape));
 }
 
 export function problemView(root, code, extra) {
@@ -124,14 +132,14 @@ export async function renderNovel(root, params) {
     h(
       'header',
       { class: 'novel-head', dir, lang: d.language || null },
-      coverSrc ? h('img', { class: 'cover big', src: toNetwork(coverSrc), alt: d.cover_alt || '', referrerpolicy: 'no-referrer' }) : null,
+      coverSrc ? h('img', { class: 'cover big', src: toNetwork(coverSrc), alt: d.cover_alt || '', referrerpolicy: 'no-referrer' }) : coverTile(d.title || '', 'cover big placeholder'),
       h(
         'div',
         { class: 'novel-info' },
         h('h1', {}, d.title),
         d.subtitle ? h('p', { class: 'subtitle' }, d.subtitle) : null,
         authorsLine(address, d, verified),
-        h('p', { class: 'facts' }, [status, rating.label, chapterCount(loaded, words)].filter(Boolean).join(' · ')),
+        h('div', { class: 'facts' }, [status, rating.label, chapterCount(loaded, words)].filter(Boolean).map((t) => h('span', { class: 'tag' }, t))),
         warnings.length ? h('p', { class: 'warnings' }, 'Content warnings: ', warnings.join(', ')) : null,
         signatureNote(loaded.signature),
         reader ? h('p', { class: 'supporter' }, `Your supporter level: ${reader.label || 'Level ' + reader.level}`, reader.subscription && reader.subscription.until ? ` · membership until ${formatDate(reader.subscription.until)}` : '') : null,
@@ -146,13 +154,36 @@ export async function renderNovel(root, params) {
     ),
     d.summary ? h('p', { class: 'summary', dir, lang: d.language || null }, d.summary) : null,
     d.tags && d.tags.length ? h('p', { class: 'tags' }, d.tags.map((t) => h('span', { class: 'tag' }, t))) : null,
+    h(
+      'div',
+      { class: 'novel-extras' },
+      shelfPicker(address, root, () => renderNovel(root, params)),
+      marksCount(address) ? h('a', { class: 'button', href: link('marks', { a: address }) }, `Your highlights and notes (${marksCount(address)})`) : null,
+    ),
     newsSection(loaded, words),
     chapterList(address, loaded, words, follow, isNew, params),
+    reviewsSection(d, base, loaded.entries.chapters, words),
     glossarySection(address, d, base, loaded, follow),
     connectedNovels(address, d, base),
     d.links && d.links.length ? h('section', {}, h('h2', {}, 'Links'), h('ul', { class: 'list' }, d.links.slice(0, 20).map((l) => l && l.url && /^https:/.test(l.url) ? h('li', {}, h('span', { class: 'tag' }, linkType(l.type)), ' ', externalLink(l.url, l.title || l.url)) : null))) : null,
     bundleSection(address, loaded),
-    d.rights ? h('p', { class: 'rights muted small' }, d.rights) : null,
+    rightsSection(d),
+  );
+}
+
+// What readers may do (identity and rights 4.2): the license in plain words, else the author's own words;
+// and where to send a copyright question (4.5).
+export function rightsSection(d) {
+  const words = licenseInWords(d.license);
+  const contact = rightsContact(d.rights_contact);
+  if (!words && !d.rights && !contact) return null;
+  return h(
+    'section',
+    { class: 'rights' },
+    h('h2', {}, 'What you may do'),
+    words ? h('p', {}, words.text, words.url ? [' ', externalLink(words.url, 'Read the terms')] : null) : d.rights ? h('p', {}, d.rights) : null,
+    words && d.rights ? h('p', { class: 'muted small' }, d.rights) : null,
+    contact ? h('p', { class: 'small' }, contact.startsWith('mailto:') ? h('a', { href: contact }, 'Copyright question?') : externalLink(contact, 'Copyright question?')) : null,
   );
 }
 
@@ -221,7 +252,8 @@ function authorsLine(address, d, verified) {
         i ? ', ' : '',
         v ? h('a', { href: link('author', { a: v.address }) }, a.name) : a.name,
         role ? ` (${role})` : '',
-        v && v.ok ? h('span', { class: 'verified', title: "The author's profile lists this novel" }, ' ✓ verified') : '',
+        // Verified means the same person controls this novel and this author page, never a real name (identity 2.3).
+        v && v.ok ? h('span', { class: 'verified', title: 'The same person runs this novel and this author page. It doesn\'t tell you who they are in real life.' }, ' ✓ verified') : '',
       ];
     }),
   );
@@ -284,6 +316,8 @@ function chapterList(address, loaded, words, follow, isNew, params) {
                 c.revision && c.revision.major ? h('span', { class: 'tag' }, 'Revised') : null,
                 locked ? h('span', { class: 'tag locked' }, '🔒 Locked') : c.fromPrivate ? h('span', { class: 'tag unlocked' }, 'Unlocked') : null,
                 read ? h('span', { class: 'read-mark', 'aria-label': 'Read' }, '✓') : null,
+                // The entry's short teaser, if the author wrote one (readers 13.3).
+                typeof c.summary === 'string' && c.summary.trim() ? h('span', { class: 'entry-summary' }, c.summary) : null,
               ),
             );
           }),
@@ -402,6 +436,7 @@ export async function renderAuthor(root, params) {
     h('section', {}, h('h2', {}, 'Novels'), list),
     a.series && a.series.length ? h('section', {}, h('h2', {}, 'Series'), a.series.map((s) => h('div', { class: 'card' }, h('h3', {}, s.title), s.summary ? h('p', {}, s.summary) : null, h('ol', {}, (s.novels || []).map((n, i) => h('li', {}, h('a', { href: link('open', { link: n }) }, `Book ${i + 1}`))))))) : null,
     a.links && a.links.length ? h('section', {}, h('h2', {}, 'Links'), h('ul', { class: 'list' }, a.links.slice(0, 20).map((l) => l && l.url && /^https:/.test(l.url) ? h('li', {}, h('span', { class: 'tag' }, linkType(l.type)), ' ', externalLink(l.url, l.title || l.url)) : null))) : null,
+    rightsContact(a.rights_contact) ? h('p', { class: 'small' }, rightsContact(a.rights_contact).startsWith('mailto:') ? h('a', { href: rightsContact(a.rights_contact) }, 'Copyright question?') : externalLink(rightsContact(a.rights_contact), 'Copyright question?')) : null,
   );
 
   const cards = [];
@@ -416,7 +451,7 @@ export async function renderAuthor(root, params) {
       h(
         'a',
         { class: 'novel-card', href: link('novel', { a: res.address }) },
-        c ? h('img', { class: 'cover', src: toNetwork(c), alt: nd.cover_alt || '', loading: 'lazy' }) : h('div', { class: 'cover placeholder', 'aria-hidden': 'true' }, (nd.title || '?')[0]),
+        c ? h('img', { class: 'cover', src: toNetwork(c), alt: nd.cover_alt || '', loading: 'lazy' }) : coverTile(nd.title || '?'),
         h('span', { class: 'novel-card-text' }, h('strong', {}, nd.title || 'Untitled'), nd.subtitle ? h('span', { class: 'muted' }, nd.subtitle) : null, h('span', { class: 'small' }, nd.summary || ''), ok ? h('span', { class: 'verified small' }, '✓ verified') : h('span', { class: 'muted small' }, 'Not confirmed by this novel')),
       ),
     );

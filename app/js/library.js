@@ -146,8 +146,19 @@ export function applyMove(lib, oldAddress, newAddress, { now }) {
 
 // ---------- export and import (readers §5) ----------
 
+// Bookmarks, highlights, notes and shelves go with it (readers §11–12), including removed ones
+// (they carry a `deleted` time so other copies learn about the removal).
 export function exportLibrary(lib, { now }) {
-  return { spec: '1.0', kind: 'library', exported: now, app: APP_INFO, follows: lib.follows, authors: lib.authors || [] };
+  return {
+    spec: '1.0',
+    kind: 'library',
+    exported: now,
+    app: APP_INFO,
+    follows: lib.follows,
+    authors: lib.authors || [],
+    ...(lib.annotations && lib.annotations.length ? { annotations: lib.annotations } : {}),
+    ...(lib.shelves && lib.shelves.length ? { shelves: lib.shelves } : {}),
+  };
 }
 
 // Import always MERGES with the current Library (5.3), using the reference merge (§8).
@@ -156,7 +167,9 @@ export function importLibrary(lib, incoming, { now }) {
   if (!incoming.spec.startsWith('1.')) return { error: 'needs-update' };
   if (!Array.isArray(incoming.follows || [])) return { error: 'not-a-library' };
   const before = new Set(lib.follows.map((f) => f.novel));
-  const merged = mergeLibraries(lib, { follows: [], authors: [], ...incoming }, { now });
+  // Marks and shelves merge by id; anything that isn't a proper list with ids is left out.
+  const listOf = (x) => (Array.isArray(x) ? x.filter((i) => i && typeof i.id === 'string') : []);
+  const merged = mergeLibraries(lib, { follows: [], authors: [], ...incoming, annotations: listOf(incoming.annotations), shelves: listOf(incoming.shelves) }, { now });
   const added = merged.follows.filter((f) => !before.has(f.novel) && !(f.previous || []).some((p) => before.has(p))).length;
   const { exported, app, ...rest } = merged;
   return { library: { ...rest, follows: merged.follows, authors: merged.authors }, added, total: merged.follows.length };

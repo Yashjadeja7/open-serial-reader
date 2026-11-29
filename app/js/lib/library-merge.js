@@ -93,9 +93,21 @@ function pruneTombstones(list, now, days) {
   return list.filter((x) => !(x.unfollowed && t(x.unfollowed) < limit && !x.private));
 }
 
+// Bookmarks, highlights, notes and shelves (readers §11–12): matched by id; the later `updated` wins.
+// A removed one keeps a `deleted` time so other devices learn about it; those records go after 90 days.
+function mergeById(listA = [], listB = [], now, days) {
+  const byId = new Map();
+  for (const item of [...listA, ...listB]) {
+    const have = byId.get(item.id);
+    byId.set(item.id, have ? pick(have, have.updated, item, item.updated) : item);
+  }
+  const limit = t(now) - days * 86400000;
+  return [...byId.values()].filter((x) => !(x.deleted && t(x.deleted) < limit)).sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+}
+
 function mergeLibraries(a, b, { now = new Date().toISOString(), tombstoneDays = 90 } = {}) {
   const app = a.app || b.app ? pick(a.app, a.exported, b.app, b.exported) : undefined;
-  return {
+  const out = {
     spec: '1.0',
     kind: 'library',
     exported: now,
@@ -103,6 +115,23 @@ function mergeLibraries(a, b, { now = new Date().toISOString(), tombstoneDays = 
     follows: pruneTombstones(mergeList(a.follows, b.follows, 'novel', mergeFollow), now, tombstoneDays),
     authors: pruneTombstones(mergeList(a.authors, b.authors, 'profile'), now, tombstoneDays),
   };
+  const annotations = mergeById(a.annotations, b.annotations, now, tombstoneDays);
+  const shelves = mergeById(a.shelves, b.shelves, now, tombstoneDays);
+  if (annotations.length) out.annotations = annotations;
+  if (shelves.length) out.shelves = shelves;
+  return out;
+}
+
+// Find a highlight's spot again in (possibly edited) chapter text: exact words, preferring the place whose
+// surrounding text matches. Returns the character index, or -1 if the words are no longer there.
+function findQuote(text, quote) {
+  if (!quote || !quote.exact) return -1;
+  const hits = [];
+  for (let i = text.indexOf(quote.exact); i !== -1; i = text.indexOf(quote.exact, i + 1)) hits.push(i);
+  if (!hits.length) return -1;
+  const score = (i) => (quote.prefix && text.slice(Math.max(0, i - quote.prefix.length), i) === quote.prefix ? 1 : 0)
+    + (quote.suffix && text.slice(i + quote.exact.length, i + quote.exact.length + quote.suffix.length) === quote.suffix ? 1 : 0);
+  return hits.reduce((best, i) => (score(i) > score(best) ? i : best), hits[0]);
 }
 
 const isFollowing = (item) => !item.unfollowed;
@@ -112,4 +141,4 @@ const isRead = (follow, entry) =>
   (follow.read || []).includes(entry.id) ||
   (follow.read_through !== undefined && typeof entry.number === 'number' && entry.type !== 'extra' && entry.number <= follow.read_through);
 
-export { mergeLibraries, isFollowing, isRead };
+export { mergeLibraries, isFollowing, isRead, findQuote };

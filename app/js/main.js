@@ -5,6 +5,8 @@ import { loadTestHosts } from './net.js';
 import { renderLibrary, renderOpen, renderSettings, renderList } from './views-library.js';
 import { renderNovel, renderAuthor } from './views-novel.js';
 import { renderReader, leaveReader } from './views-reader.js';
+import { renderMarks, renderShelf, closeSheet } from './views-marks.js';
+import { renderDiscover } from './views-discover.js';
 
 const root = document.getElementById('main');
 
@@ -16,11 +18,15 @@ const ROUTES = {
   author: renderAuthor,
   read: renderReader,
   list: renderList,
+  marks: renderMarks,
+  discover: renderDiscover,
+  shelf: renderShelf,
 };
 
 async function show() {
   const { route, params } = currentRoute();
   leaveReader();
+  closeSheet();
   for (const a of document.querySelectorAll('.app-nav a')) a.setAttribute('aria-current', a.dataset.route === route ? 'page' : 'false');
   const render = ROUTES[route] || renderLibrary;
   try {

@@ -1,0 +1,249 @@
+{
+  "spec": "1.0",
+  "kind": "catalog",
+  "self": "https://library.example/catalog.json",
+  "name": "Test library catalog",
+  "updated": "2026-11-29T00:00:00Z",
+  "total": 8,
+  "items": [
+    {
+      "novel": "https://carroll.example/alice/novel.json",
+      "title": "Alice’s Adventures in Wonderland",
+      "authors": [
+        "Lewis Carroll"
+      ],
+      "chapters": 12,
+      "words": 26443,
+      "free_chapters": 12,
+      "has_early_access": false,
+      "signed": false,
+      "summary": "Alice follows a white rabbit down a hole into a world of riddles, mad tea parties and a very bad-tempered queen. With pictures by John Tenniel.",
+      "language": "en",
+      "tags": [
+        "fantasy",
+        "classic",
+        "children"
+      ],
+      "status": "completed",
+      "rating": "all",
+      "id": "urn:uuid:feb1cba6-7084-4b45-a4e7-0646c7de0ab4",
+      "cover": "https://carroll.example/alice/cover.svg",
+      "started": "1865-11-26T00:00:00.000Z",
+      "updated": "1865-11-26T00:00:00.000Z",
+      "followers": 640,
+      "stars": 4.5,
+      "ratings": 96
+    },
+    {
+      "novel": "https://shelley.example/frankenstein/novel.json",
+      "title": "Frankenstein",
+      "authors": [
+        "Mary Shelley"
+      ],
+      "chapters": 28,
+      "words": 74859,
+      "free_chapters": 28,
+      "has_early_access": false,
+      "signed": false,
+      "summary": "A young scientist gives life to a creature he has built, then runs from what he has made. Told in letters from an Arctic explorer.",
+      "language": "en",
+      "tags": [
+        "horror",
+        "science fiction",
+        "classic"
+      ],
+      "status": "completed",
+      "rating": "teen",
+      "warnings": [
+        "death",
+        "violence"
+      ],
+      "id": "urn:uuid:2417fd8c-1664-4bf5-a369-1a1df9e7a50a",
+      "cover": "https://shelley.example/frankenstein/cover.svg",
+      "started": "1818-01-01T00:00:00.000Z",
+      "updated": "1818-01-01T00:00:00.000Z",
+      "followers": 520,
+      "stars": 4.4,
+      "ratings": 61
+    },
+    {
+      "novel": "https://austen.example/pride-and-prejudice/novel.json",
+      "title": "Pride and Prejudice",
+      "authors": [
+        "Jane Austen"
+      ],
+      "chapters": 61,
+      "words": 121618,
+      "free_chapters": 61,
+      "has_early_access": false,
+      "signed": false,
+      "summary": "Elizabeth Bennet has four sisters, a mother determined to marry them all off, and no patience at all for the proud Mr. Darcy. A comedy of first impressions.",
+      "language": "en",
+      "tags": [
+        "romance",
+        "classic",
+        "comedy"
+      ],
+      "status": "completed",
+      "rating": "all",
+      "id": "urn:uuid:0ee0406b-2b54-479a-a60f-dce299c2ac19",
+      "cover": "https://austen.example/pride-and-prejudice/cover.svg",
+      "started": "1813-01-28T00:00:00.000Z",
+      "updated": "1813-01-28T00:00:00.000Z",
+      "followers": 980,
+      "stars": 4.8,
+      "ratings": 210
+    },
+    {
+      "novel": "https://doyle.example/the-adventures-of-sherlock-holmes/novel.json",
+      "title": "The Adventures of Sherlock Holmes",
+      "authors": [
+        "Arthur Conan Doyle"
+      ],
+      "chapters": 12,
+      "words": 104634,
+      "free_chapters": 12,
+      "has_early_access": false,
+      "signed": false,
+      "summary": "Twelve cases for the world’s most famous consulting detective, told by his friend Dr. Watson.",
+      "language": "en",
+      "tags": [
+        "mystery",
+        "detective",
+        "classic"
+      ],
+      "status": "completed",
+      "rating": "teen",
+      "warnings": [
+        "death"
+      ],
+      "id": "urn:uuid:9c6c9b81-74bb-41cb-a4ce-41bb7ef0dd17",
+      "cover": "https://doyle.example/the-adventures-of-sherlock-holmes/cover.svg",
+      "started": "1892-10-14T00:00:00.000Z",
+      "updated": "1892-10-14T00:00:00.000Z",
+      "followers": 760,
+      "stars": 4.7,
+      "ratings": 130
+    },
+    {
+      "novel": "https://tamsinvale.example/glass-orchard/novel.json",
+      "title": "The Glass Orchard",
+      "authors": [
+        "Tamsin Vale"
+      ],
+      "chapters": 1,
+      "words": 120,
+      "free_chapters": 1,
+      "has_early_access": false,
+      "signed": false,
+      "summary": "A one-chapter story about an orchard where the apples ring like bells.",
+      "language": "en",
+      "status": "completed",
+      "rating": "all",
+      "id": "urn:uuid:9c0ffee0-1a2b-4c3d-8e4f-5a6b7c8d9e01",
+      "started": "2026-10-10T06:30:00.000Z",
+      "updated": "2026-10-10T06:30:00.000Z",
+      "followers": 85
+    },
+    {
+      "novel": "https://saltlantern.example/novel.json",
+      "title": "The Salt Lantern",
+      "authors": [
+        "Tamsin Vale"
+      ],
+      "chapters": 5,
+      "words": 1863,
+      "free_chapters": 4,
+      "has_early_access": true,
+      "signed": true,
+      "summary": "In the marsh town of Saltmere, the lighthouse burns salt instead of oil, and its beam shows one safe path home. When sixteen-year-old Maren digs a drowned church bell out of the mud, a second path appears, leading somewhere the town has spent two hundred years forgetting.",
+      "language": "en",
+      "tags": [
+        "fantasy",
+        "mystery",
+        "coastal",
+        "ghosts"
+      ],
+      "status": "ongoing",
+      "rating": "teen",
+      "warnings": [
+        "death",
+        "peril"
+      ],
+      "id": "urn:uuid:5a1e7a4e-2c1b-4d6e-9f3a-8b0c1d2e3f40",
+      "cover": "https://saltlantern.example/cover.svg",
+      "started": "2026-11-01T12:30:00.000Z",
+      "updated": "2026-11-23T04:30:00.000Z",
+      "followers": 1240,
+      "stars": 4.6,
+      "ratings": 38
+    },
+    {
+      "novel": "https://wells.example/the-time-machine/novel.json",
+      "title": "The Time Machine",
+      "authors": [
+        "H. G. Wells"
+      ],
+      "chapters": 13,
+      "words": 32267,
+      "free_chapters": 13,
+      "has_early_access": false,
+      "signed": false,
+      "summary": "A Victorian inventor travels to the year 802,701 and finds that humanity has split into two very different peoples.",
+      "language": "en",
+      "tags": [
+        "science fiction",
+        "classic"
+      ],
+      "status": "completed",
+      "rating": "all",
+      "id": "urn:uuid:e92e06c2-4485-4c2c-a1f2-c31dc465772a",
+      "cover": "https://wells.example/the-time-machine/cover.svg",
+      "started": "1895-05-07T00:00:00.000Z",
+      "updated": "1895-05-07T00:00:00.000Z",
+      "followers": 350,
+      "stars": 4.2,
+      "ratings": 4
+    },
+    {
+      "novel": "https://wells.example/the-war-of-the-worlds/novel.json",
+      "title": "The War of the Worlds",
+      "authors": [
+        "H. G. Wells"
+      ],
+      "chapters": 27,
+      "words": 59740,
+      "free_chapters": 27,
+      "has_early_access": false,
+      "signed": false,
+      "summary": "Cylinders fall from Mars onto the quiet English countryside. What climbs out of them changes everything.",
+      "language": "en",
+      "tags": [
+        "science fiction",
+        "classic"
+      ],
+      "status": "completed",
+      "rating": "teen",
+      "warnings": [
+        "death",
+        "violence"
+      ],
+      "id": "urn:uuid:a6896df5-33b4-4a54-a3ed-d497da5d4d88",
+      "cover": "https://wells.example/the-war-of-the-worlds/cover.svg",
+      "started": "1898-01-01T00:00:00.000Z",
+      "updated": "1898-01-01T00:00:00.000Z",
+      "followers": 410,
+      "stars": 4.3,
+      "ratings": 52
+    }
+  ],
+  "description": "Classic novels and a new serial, for testing the Discover tab on this computer.",
+  "maintainer": {
+    "name": "Test library",
+    "profile": "https://library.example/catalog-maintainer.json"
+  },
+  "languages": [
+    "en"
+  ],
+  "signature": "catalog.json.sig"
+}

@@ -126,6 +126,6 @@ export function speakableText(el) {
   const held = el.querySelector && el.querySelector('[data-alt]');
   if (held) return `Picture: ${held.getAttribute('data-alt')}`;
   const clone = el.cloneNode(true);
-  for (const d of clone.querySelectorAll('[data-ui="domain"]')) d.remove();
+  for (const d of clone.querySelectorAll('[data-ui]')) d.remove(); // link domains, note markers: not chapter text
   return clone.textContent.trim();
 }

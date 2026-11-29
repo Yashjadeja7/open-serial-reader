@@ -253,6 +253,13 @@ const AUTHORS = [
         rating: 'all',
         published: '1865-11-26T00:00:00Z',
         authorsExtra: [{ name: 'John Tenniel', role: 'illustrator' }],
+        // Short, spoiler-light chapter summaries (readers 13.3), written for these test files.
+        summaries: {
+          'chapter-1': 'Alice follows a White Rabbit down a hole and finds a tiny door to a lovely garden.',
+          'chapter-2': 'Alice grows enormous, cries a pool of tears, then shrinks and falls into it.',
+          'chapter-3': 'The soaking-wet animals run a race with no rules to get dry.',
+          'chapter-4': 'Sent on an errand by the White Rabbit, Alice gets stuck inside his house.',
+        },
       },
     ],
   },
@@ -378,6 +385,7 @@ for (const author of AUTHORS) {
         ...(label ? { label } : {}),
         ...(volume ? { volume: volume.id } : {}),
         title,
+        ...(book.summaries && book.summaries[id] ? { summary: book.summaries[id] } : {}),
         published: book.published,
         access: 'free',
         content: rel,
@@ -421,6 +429,7 @@ for (const author of AUTHORS) {
       rating: book.rating,
       ...(book.warnings ? { warnings: book.warnings } : {}),
       rights: RIGHTS,
+      license: { id: 'CC-PDDC' }, // public domain, in a form apps understand (identity and rights 4.2)
       copies: { allowed: true },
       ...(volumes.length ? { volumes: volumes.map(({ id, number, title }) => ({ id, number, title })) } : {}),
       updated: UPDATED,

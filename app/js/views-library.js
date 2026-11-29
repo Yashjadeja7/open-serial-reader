@@ -10,6 +10,7 @@ import { getProfile, getFile } from './service.js';
 import { ratingInfo } from './novel.js';
 import { voices, speechAvailable, onVoicesChanged } from './speech.js';
 import { openBundleFile } from './bundle-view.js';
+import { shelvesSection, marksCount } from './views-marks.js';
 
 const SAMPLES = [
   ['The Salt Lantern (author web page)', 'https://saltlantern.example/'],
@@ -97,6 +98,7 @@ function listItems(list) {
       return h(
         'li',
         {},
+        coverTile(i.title || 'A novel', 'cover-tile'),
         h('a', { class: 'story', href: link('open', { link: i.novel }) }, h('strong', {}, i.title || 'A novel'), i.note ? h('span', { class: 'muted small' }, i.note) : null),
         followed ? h('span', { class: 'tag unlocked' }, 'In your Library') : null,
       );
@@ -113,7 +115,7 @@ function discover() {
 }
 
 export async function renderList(root, params) {
-  clear(root, h('p', { class: 'muted' }, 'Loading…'));
+  clear(root, h('div', { class: 'skeleton' }, h('div', { class: 'sk sk-title' }), h('div', { class: 'sk sk-line' }), h('div', { class: 'sk sk-line short' })));
   const list = await loadList(params.a);
   if (!list) return clear(root, h('p', { class: 'problem' }, message('unreadable')));
   const notFollowed = list.items.filter((i) => !L.isFollowing(state.lib, i.novel));
@@ -206,9 +208,16 @@ function novelTitle(address) {
   return (m && m.title) || (f && f.title) || address;
 }
 
+// A coloured tile with the title, for novels without a cover picture (the colour comes from the title).
+export function coverTile(title, cls = 'cover placeholder') {
+  let hash = 0;
+  for (const ch of String(title)) hash = (hash * 31 + ch.codePointAt(0)) % 360;
+  return h('div', { class: cls, 'aria-hidden': 'true', style: `--tile-a: hsl(${hash} 45% 42%); --tile-b: hsl(${(hash + 40) % 360} 50% 22%)` }, title);
+}
+
 function cover(address) {
   const m = state.local.meta[address];
-  if (!m || !m.cover || !state.settings.pictures) return h('div', { class: 'cover placeholder', 'aria-hidden': 'true' }, (novelTitle(address)[0] || '?').toUpperCase());
+  if (!m || !m.cover || !state.settings.pictures) return coverTile(novelTitle(address));
   return h('img', { class: 'cover', src: toNetwork(m.cover), alt: m.cover_alt || '', loading: 'lazy', referrerpolicy: 'no-referrer' });
 }
 
@@ -258,18 +267,18 @@ function draw(root) {
     authorNews.length
       ? h('section', {}, h('h2', {}, 'From authors you follow'), h('ul', { class: 'list' }, authorNews.map((n) => h('li', {}, h('a', { href: link('open', { link: n.novel }) }, `${n.name || 'An author you follow'} started a new novel`), ' ', h('button', { type: 'button', class: 'link-button small', onclick: () => dismissAuthorNews(n, root) }, 'Dismiss')))))
       : null,
-    cont.length ? h('section', {}, h('h2', {}, 'Continue reading'), h('div', { class: 'shelf' }, cont.map((f) => continueCard(f)))) : null,
+    cont.length ? h('section', {}, h('h2', {}, 'Continue reading'), h('div', { class: 'continue-row' }, continueCard(cont[0], true), cont.length > 1 ? h('div', { class: 'continue-more' }, cont.slice(1, 5).map((f) => continueCard(f))) : null)) : null,
     follows.length
       ? h(
           'section',
           {},
           h('h2', {}, 'New chapters'),
           fresh.length
-            ? h('ul', { class: 'list' }, fresh.slice(0, 30).map(({ f, e }) => h('li', {}, h('a', { href: e.type === 'notice' ? link('novel', { a: f.novel }) : link('read', { a: f.novel, e: e.id }) }, h('span', { class: e.type === 'notice' ? 'tag news' : 'tag' }, entryName(f.novel, e)), ' ', e.title, h('span', { class: 'muted' }, ` · ${novelTitle(f.novel)}`)), e.access !== 'free' && !e.fromPrivate ? h('span', { class: 'tag locked' }, 'Locked') : null)))
-            : h('p', { class: 'muted' }, 'Nothing new since you last looked.'),
+            ? h('ul', { class: 'list new-list card' }, fresh.slice(0, 30).map(({ f, e }) => h('li', {}, h('a', { href: e.type === 'notice' ? link('novel', { a: f.novel }) : link('read', { a: f.novel, e: e.id }) }, h('span', { class: e.type === 'notice' ? 'tag news' : 'tag' }, entryName(f.novel, e)), ' ', e.title, h('span', { class: 'muted' }, ` · ${novelTitle(f.novel)}`)), e.access !== 'free' && !e.fromPrivate ? h('span', { class: 'tag locked' }, 'Locked') : null)))
+            : h('div', { class: 'empty' }, h('span', { class: 'empty-icon', 'aria-hidden': 'true' }, '☕'), h('strong', {}, 'All caught up'), 'Nothing new since you last looked.'),
         )
       : null,
-    unlocked.length ? h('section', {}, h('h2', {}, 'Unlocked'), h('ul', { class: 'list' }, unlocked.map(({ f, e }) => h('li', {}, h('a', { href: link('read', { a: f.novel, e: e.id }) }, h('span', { class: 'tag unlocked' }, entryName(f.novel, e)), ' ', e.title, h('span', { class: 'muted' }, ` · ${novelTitle(f.novel)}`)))))) : null,
+    unlocked.length ? h('section', {}, h('h2', {}, 'Unlocked'), h('ul', { class: 'list new-list card' }, unlocked.map(({ f, e }) => h('li', {}, h('a', { href: link('read', { a: f.novel, e: e.id }) }, h('span', { class: 'tag unlocked' }, entryName(f.novel, e)), ' ', e.title, h('span', { class: 'muted' }, ` · ${novelTitle(f.novel)}`)))))) : null,
     follows.length
       ? h(
           'section',
@@ -282,11 +291,21 @@ function draw(root) {
               const m = state.local.meta[f.novel] || {};
               const c = state.local.checks[f.novel] || {};
               const note = m.gone || c.status === 'gone' ? 'No longer available' : c.status === 'unavailable' ? 'Not available' : c.status === 'retrying' ? "Couldn't check recently" : null;
-              return h('a', { class: 'shelf-item', href: link('novel', { a: f.novel }) }, cover(f.novel), h('span', { class: 'shelf-title' }, novelTitle(f.novel)), note ? h('span', { class: 'muted small' }, note) : null);
+              const pct = novelProgress(f);
+              return h(
+                'a',
+                { class: 'shelf-item', href: link('novel', { a: f.novel }) },
+                cover(f.novel),
+                h('span', { class: 'shelf-title' }, novelTitle(f.novel)),
+                pct !== null ? h('span', { class: 'progress', role: 'img', 'aria-label': `${pct}% read` }, h('span', { style: `width:${pct}%` })) : null,
+                note ? h('span', { class: 'muted small' }, note) : pct !== null ? h('span', { class: 'muted small' }, pct ? `${pct}% read` : 'Not started') : null,
+              );
             }),
           ),
         )
       : null,
+    follows.length || L.followedNovels(state.lib).length ? shelvesSection(() => draw(root)) : null,
+    marksCount() ? h('section', {}, h('h2', {}, 'Highlights and notes'), h('a', { class: 'button', href: link('marks') }, `🖍 My highlights and notes (${marksCount()})`)) : null,
     backupSection(() => draw(root)),
   );
 }
@@ -298,7 +317,14 @@ function dismissAuthorNews(n, root) {
   draw(root);
 }
 
-function continueCard(f) {
+// How much of a novel the reader has finished, as a whole percentage (null if unknown).
+function novelProgress(f) {
+  const chapters = metaEntries(f.novel).filter((e) => e.type !== 'notice');
+  if (!chapters.length) return null;
+  return Math.round((chapters.filter((e) => L.isRead(f, e)).length / chapters.length) * 100);
+}
+
+function continueCard(f, big = false) {
   const entries = metaEntries(f.novel);
   const story = entries.filter((x) => x.type !== 'notice').sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity));
   let e = entries.find((x) => x.id === f.progress.entry);
@@ -313,17 +339,20 @@ function continueCard(f) {
       upNext = true;
     }
   }
+  const whole = novelProgress(f);
   return h(
     'a',
-    { class: 'continue-card', href: link('read', { a: f.novel, e: e ? e.id : f.progress.entry }) },
+    { class: big ? 'continue-hero' : 'continue-card', href: link('read', { a: f.novel, e: e ? e.id : f.progress.entry }) },
     cover(f.novel),
     h(
       'span',
       { class: 'continue-text' },
       h('strong', {}, novelTitle(f.novel)),
-      h('span', {}, upNext ? 'Up next · ' : '', e ? `${entryName(f.novel, e)}: ${e.title}` : 'Continue reading'),
+      h('span', { class: big ? '' : 'small' }, upNext ? 'Up next · ' : '', e ? `${entryName(f.novel, e)}: ${e.title}` : 'Continue reading'),
       e && e.access !== 'free' && !e.fromPrivate ? h('span', { class: 'tag locked' }, 'Locked') : null,
-      h('span', { class: 'progress', role: 'img', 'aria-label': `${pct}% through` }, h('span', { style: `width:${pct}%` })),
+      h('span', { class: 'progress', role: 'img', 'aria-label': `${pct}% through this chapter` }, h('span', { style: `width:${pct}%` })),
+      big && whole !== null ? h('span', { class: 'muted small' }, `${pct}% through this chapter · ${whole}% of the novel`) : null,
+      big ? h('span', { class: 'button primary resume' }, upNext ? 'Start next chapter' : 'Resume reading') : null,
     ),
   );
 }

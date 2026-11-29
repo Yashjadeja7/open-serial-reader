@@ -135,6 +135,69 @@ export function signatureAddress(data, novelAddress) {
   return novelAddress + '.sig';
 }
 
+// ---------- reading helpers (readers §13) ----------
+
+// Glossary terms the reader may see: no term whose first_appears they haven't reached (core 10.1, readers 13.1).
+// reached: the furthest chapter index reached (the chapter open now counts, it's on screen).
+export function visibleTerms(terms, chapters, reachedIds) {
+  const order = new Map(chapters.map((c, i) => [c.id, i]));
+  const reached = Math.max(-1, ...reachedIds.map((id) => (order.has(id) ? order.get(id) : -1)));
+  return (terms || []).filter((t) => t && t.name && (!t.first_appears || (order.has(t.first_appears) && order.get(t.first_appears) <= reached)));
+}
+
+// Where names of visible terms appear in plain text: [{ start, end, term }], longest names first, no overlaps.
+export function findTermsInText(text, terms) {
+  const names = [];
+  for (const t of terms) for (const n of [t.name, ...(t.aliases || [])]) if (typeof n === 'string' && n.trim().length > 1) names.push({ n: n.trim(), t });
+  names.sort((a, b) => b.n.length - a.n.length);
+  const taken = [];
+  const out = [];
+  const lower = text.toLocaleLowerCase();
+  for (const { n, t } of names) {
+    const needle = n.toLocaleLowerCase();
+    for (let i = lower.indexOf(needle); i !== -1; i = lower.indexOf(needle, i + 1)) {
+      const before = text[i - 1];
+      const after = text[i + n.length];
+      const edge = (ch) => ch === undefined || !/[\p{L}\p{N}]/u.test(ch); // whole words only
+      if (!edge(before) || !edge(after)) continue;
+      if (taken.some(([s, e]) => i < e && i + n.length > s)) continue;
+      taken.push([i, i + n.length]);
+      out.push({ start: i, end: i + n.length, term: t });
+    }
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
+
+// "Previously…" (readers 13.3): for a reader back after a break, the summaries of the few chapters before this one.
+export const BREAK_DAYS = 14;
+export function recapFor(chapters, entryId, lastVisit, now, { days = BREAK_DAYS, max = 3 } = {}) {
+  if (!lastVisit || Date.parse(now) - Date.parse(lastVisit) < days * 86400000) return [];
+  const i = chapters.findIndex((c) => c.id === entryId);
+  if (i <= 0) return [];
+  return chapters.slice(0, i).filter((c) => typeof c.summary === 'string' && c.summary.trim()).slice(-max);
+}
+
+// What readers may do with the novel, in plain words (identity and rights 4.2). null = show `rights` instead.
+const LICENSES = {
+  'all-rights-reserved': 'All rights reserved. You may read it, but not copy or share it without the author\'s permission.',
+  'CC-BY-4.0': 'You may share and change this, even for money, as long as you credit the author.',
+  'CC-BY-SA-4.0': 'You may share and change this, even for money, if you credit the author and share your changes the same way.',
+  'CC-BY-NC-4.0': 'You may share and change this with credit, but not sell it.',
+  'CC-BY-NC-SA-4.0': 'You may share and change this with credit, not for money, and only under these same terms.',
+  'CC-BY-ND-4.0': 'You may share this with credit, even for money, but not change it.',
+  'CC-BY-NC-ND-4.0': 'You may share this with credit, but not change it or sell it.',
+  'CC0-1.0': 'Free for anyone to use for anything, no permission needed.',
+  'CC-PDDC': 'In the public domain: free for anyone to use for anything.',
+};
+export function licenseInWords(license) {
+  if (!license || typeof license.id !== 'string') return null;
+  if (license.id === 'custom') return /^https:\/\//.test(license.url || '') ? { text: 'The author has their own terms.', url: license.url } : null;
+  return LICENSES[license.id] ? { text: LICENSES[license.id] } : null;
+}
+
+// rights_contact: an https page or a mailto: address (identity and rights 4.5).
+export const rightsContact = (v) => (typeof v === 'string' && /^(https:\/\/|mailto:)/.test(v) && !v.includes('\\') ? v : null);
+
 export function entryLabel(entry, words) {
   if (entry.type === 'notice') return 'News';
   if (entry.label) return entry.label;

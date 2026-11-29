@@ -29,6 +29,9 @@
   "status": "completed",
   "rating": "all",
   "rights": "Public domain. Free to read, copy and share.",
+  "license": {
+    "id": "CC-PDDC"
+  },
   "copies": {
     "allowed": true
   },
@@ -38,6 +41,7 @@
       "id": "chapter-1",
       "number": 1,
       "title": "Down the Rabbit-Hole",
+      "summary": "Alice follows a White Rabbit down a hole and finds a tiny door to a lovely garden.",
       "published": "1865-11-26T00:00:00Z",
       "access": "free",
       "content": "chapters/001-chapter-1.md",
@@ -48,6 +52,7 @@
       "id": "chapter-2",
       "number": 2,
       "title": "The Pool of Tears",
+      "summary": "Alice grows enormous, cries a pool of tears, then shrinks and falls into it.",
       "published": "1865-11-26T00:00:00Z",
       "access": "free",
       "content": "chapters/002-chapter-2.md",
@@ -58,6 +63,7 @@
       "id": "chapter-3",
       "number": 3,
       "title": "A Caucus-Race and a Long Tale",
+      "summary": "The soaking-wet animals run a race with no rules to get dry.",
       "published": "1865-11-26T00:00:00Z",
       "access": "free",
       "content": "chapters/003-chapter-3.md",
@@ -68,6 +74,7 @@
       "id": "chapter-4",
       "number": 4,
       "title": "The Rabbit Sends in a Little Bill",
+      "summary": "Sent on an errand by the White Rabbit, Alice gets stuck inside his house.",
       "published": "1865-11-26T00:00:00Z",
       "access": "free",
       "content": "chapters/004-chapter-4.md",

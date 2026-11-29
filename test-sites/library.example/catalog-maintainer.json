@@ -1,0 +1,16 @@
+{
+  "spec": "1.0",
+  "kind": "author",
+  "self": "https://library.example/catalog-maintainer.json",
+  "name": "Test library catalog",
+  "bio": "Maintains the local test catalog. Signed with the public example key: for testing only.",
+  "novels": [],
+  "keys": [
+    {
+      "id": "main",
+      "type": "ed25519",
+      "public_key": "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8",
+      "created": "2026-11-01T00:00:00Z"
+    }
+  ]
+}

@@ -26,6 +26,10 @@ Every row marked **"Spec only"** in the spec's `spec/edge-cases.md` that applies
 | Copy that can't be checked (permanence 5.2.1a) | Opened only with a warning, never as genuine | Asks first ("We couldn't check this copy. It may have been changed."), then keeps that warning on the novel and its chapters until the author's own site answers; never replaces a version the device already has; never moves "newest seen" forward | tests + browser (unsigned classic, site down) |
 | Bundle checked offline the first time (permanence 5.3.1a) | Works if it carries `author/author.json` | Uses the bundled profile when the author's site can't be reached; pinned keys still win; saved copies include `author/` | tests `permanence.test.js` |
 | Chapter deleted while being read, with the number stored (readers 3.4) | Reader moves to the next chapter | The reading position stores the chapter `number`; it passes the spec's Library schema | tests `library.test.js` |
+| Verified shown as "real name" (identity 2.3) | Not allowed | "✓ verified" explains: the same person runs this novel and this author page; it doesn't tell you who they are in real life | browser |
+| Author edits the chapter after a highlight (readers 11.1) | Found again, or marked "changed" | Found with the spec's `findQuote` over the reference plain text; if the words are gone, the mark stays, shows ⚠ at its paragraph and says "the passage changed" | tests `marks.test.js` + browser |
+| Highlights, bookmarks, notes and shelves across devices (readers 11.4, §12) | Merged by id, later edit wins, removals spread | Removing keeps a `deleted` record; export/import merges with the spec's `mergeLibraries`; the export passes the Library schema | tests `marks.test.js` + browser (save, wipe, add back) |
+| Tapping a name the reader hasn't reached yet (readers 13.1) | Never revealed | Only terms whose `first_appears` is this chapter or earlier are underlined or tappable | tests `marks.test.js` + browser |
 
 ## Partly
 

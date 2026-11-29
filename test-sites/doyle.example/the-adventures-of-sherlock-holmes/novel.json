@@ -28,6 +28,9 @@
     "death"
   ],
   "rights": "Public domain. Free to read, copy and share.",
+  "license": {
+    "id": "CC-PDDC"
+  },
   "copies": {
     "allowed": true
   },

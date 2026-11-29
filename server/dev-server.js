@@ -100,6 +100,12 @@ const server = http.createServer((req, res) => {
     res.writeHead(405);
     return res.end();
   }
+  // The app's settings file. The live site writes its own; locally, dev-sites.json supplies one.
+  if (pathname === '/config.json' && !fs.existsSync(path.join(ROOT, 'app', 'config.json'))) {
+    const { about, ...config } = CONFIG.appConfig || {};
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end(JSON.stringify(config));
+  }
   if (pathname === '/dev-sites') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(JSON.stringify({ hosts: Object.keys(CONFIG.sites), down: [...down] }));

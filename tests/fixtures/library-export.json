@@ -38,5 +38,51 @@
       "followed": "2026-11-02T21:16:00+05:30",
       "updated": "2026-11-02T21:16:00+05:30"
     }
+  ],
+  "annotations": [
+    {
+      "id": "a7f3c2e91b04",
+      "novel": "https://saltlantern.example/novel.json",
+      "entry": "second-path",
+      "type": "bookmark",
+      "position": 0.4,
+      "created": "2026-11-28T22:40:00+05:30",
+      "updated": "2026-11-28T22:40:00+05:30"
+    },
+    {
+      "id": "c41e09d2ab77",
+      "novel": "https://saltlantern.example/novel.json",
+      "entry": "low-tide",
+      "revision": 1,
+      "type": "highlight",
+      "paragraph": 3,
+      "color": "yellow",
+      "quote": {
+        "exact": "Once. Twice. Like a signal.",
+        "prefix": "flashed at her. ",
+        "suffix": ""
+      },
+      "note": "This is where I got hooked.",
+      "created": "2026-11-03T21:02:00+05:30",
+      "updated": "2026-11-03T21:05:00+05:30"
+    }
+  ],
+  "shelves": [
+    {
+      "id": "reading-now",
+      "name": "Reading now",
+      "novels": [
+        "https://saltlantern.example/novel.json"
+      ],
+      "updated": "2026-11-02T21:20:00+05:30"
+    },
+    {
+      "id": "favourites",
+      "name": "Favourites",
+      "novels": [
+        "https://tamsinvale.example/glass-orchard/novel.json"
+      ],
+      "updated": "2026-10-12T09:00:00+05:30"
+    }
   ]
 }

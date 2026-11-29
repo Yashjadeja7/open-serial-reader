@@ -19,8 +19,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Point "Stories to try" at the demo novels
-        run: echo '{"featured":"https://yashjadeja7.github.io/open-serial/demo/featured.json"}' > app/config.json
+      - name: Point "Stories to try" and Discover at the demo novels and the demo catalog
+        run: echo '{"featured":"https://yashjadeja7.github.io/open-serial/demo/featured.json","catalogs":["https://yashjadeja7.github.io/open-serial/demo/catalog.json#key=icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8"]}' > app/config.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

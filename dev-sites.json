@@ -63,6 +63,33 @@
       "folders": [
         "test-sites/library.example"
       ]
+    },
+    "accounts.readers.example": {
+      "folders": [
+        "spec:examples/account-provider"
+      ],
+      "aliases": {
+        ".well-known/openserial.json": "openserial.json",
+        "api/reviews": "reviews.json"
+      }
+    },
+    "yashjadeja7.github.io": {
+      "mounts": {
+        "open-serial/": "spec:site"
+      },
+      "folders": []
     }
+  },
+  "appConfig": {
+    "about": "Served as /config.json when app/config.json does not exist (local testing only). The live site writes its own config.json.",
+    "featured": "https://library.example/featured.json",
+    "catalogs": [
+      "https://library.example/catalog.json#key=icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8",
+      "https://yashjadeja7.github.io/open-serial/demo/catalog.json#key=icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8"
+    ],
+    "providers": [
+      "https://accounts.readers.example"
+    ],
+    "directories": []
   }
 }

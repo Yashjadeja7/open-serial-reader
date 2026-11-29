@@ -44,7 +44,7 @@ Then open **http://localhost:8080/**. (Different port: `PORT=8090 npm start`. Sp
 npm test
 ```
 
-174 automated tests, no packages needed:
+218 automated tests, no packages needed:
 
 | File | What it checks |
 |---|---|
@@ -53,6 +53,8 @@ npm test
 | `tests/open-link.test.js` | Opening every kind of link: web page with the discovery tag, novel file, author profile, share link, Follow link, personal link, reading list, and every error. |
 | `tests/novel.test.js` | Unknown values, chapter list (archives, volumes, labels, private copy overlay), moves, verified authors, translations, unlock options and prices. |
 | `tests/permanence.test.js` | Hashes, signatures and key pinning, the `signature` hint, "no going back in time", polite checking (15 minutes, Retry-After, back-off, 30 days), ZIP bundles, permanent copies (including copies that can't be checked, and checking offline with the author file inside the copy). |
+| `tests/marks.test.js` | Bookmarks, highlights and notes (finding a passage again after an edit with the spec's `findQuote`, "the passage changed"), shelves and sharing a shelf as a reading list, export/import and merging of both (checked against the spec's schemas), the chapter text map matching the reference plain text for every vector, spoiler-safe glossary names, "Previously…" recaps, and licences in plain words. |
+| `tests/discovery.test.js` | Catalogs added by link: key pinned from the link, signature checked against the maintainer, changed, re-keyed, unsigned-when-promised and older catalogs refused, parts checked by hash; searching on the device with no network at all; filters, sorts and the standard lists; directories; reviews, chapter reviews and author replies (only from the novel's own host). |
 | `tests/novel-cache.test.js` | A novel the reader opens again is fetched fresh after a minute (the 15-minute rule is only for automatic checks). |
 
 ## A five-minute tour (for testers)
@@ -62,9 +64,10 @@ npm test
 3. Open chapter 4: it's locked and lists all eight ways to get it.
 4. Go to **Open a link**, open *For testers: sample links*, and tap **An unlock link**. Chapter 4 now opens, and appears under **Unlocked** in your Library.
 5. In **Settings**, press **Save my Library**, then **Add a saved Library** with that file: nothing is lost or doubled.
-6. In a chapter, press **▶ Read aloud**, and try **Aa** for text size and light or dark.
-7. On *The Salt Lantern* page, open **Read offline or share** and **Save a copy**. Then open http://localhost:8080/dev-sites/down/saltlantern.example to pretend the author's site is down, and reload the novel: it still works from the saved copy, and **Get a backup copy** fetches a checked copy from another site. Bring it back with `/dev-sites/up/saltlantern.example`.
-8. Unusual and hostile novels: open the *edge-case list* link on the Open screen and paste any of its links.
+6. In a chapter, press **▶ Read aloud**, and try **Aa** for text size and light or dark. Select some words to highlight them (pick a colour, add a note), press **🔖 Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **My highlights and notes** in the Library.
+7. On a novel page, use **Add to a shelf**; open the shelf from the Library and try **Share this shelf**. Open *Alice* chapter 5 after a long break to see **Previously…**.
+8. On *The Salt Lantern* page, open **Read offline or share** and **Save a copy**. Then open http://localhost:8080/dev-sites/down/saltlantern.example to pretend the author's site is down, and reload the novel: it still works from the saved copy, and **Get a backup copy** fetches a checked copy from another site. Bring it back with `/dev-sites/up/saltlantern.example`.
+9. Unusual and hostile novels: open the *edge-case list* link on the Open screen and paste any of its links.
 
 ## Test novels
 
@@ -72,13 +75,15 @@ The dev server pretends to be several author websites (see `dev-sites.json`). Th
 
 | Address | What it is |
 |---|---|
+| `library.example` | The "Stories to try" reading list and a signed test catalog (`node tools/make-catalog.mjs` rebuilds it) |
+| `accounts.readers.example` | A pretend reader-account service with example reviews |
+| `yashjadeja7.github.io` | The live demo novels and demo catalog, served from the spec repo's `site/` folder |
 | `saltlantern.example`, `tamsinvale.example` | The spec repo's example novel and author (signed, locked chapter, private copy, archive, glossary, notice) |
 | `austen.example` | *Pride and Prejudice*: 61 chapters, so older ones live in two archive files |
 | `carroll.example` | *Alice's Adventures in Wonderland*: pictures with descriptions, poems |
 | `wells.example` | *The War of the Worlds* (two volumes) and *The Time Machine*: one author, two novels |
 | `shelley.example` | *Frankenstein*: letters labelled "Letter 1–4" before the chapters |
 | `doyle.example` | *The Adventures of Sherlock Holmes*: a finished `book` |
-| `library.example` | The "Stories to try" reading list |
 | `mirror.example` | An exact copy of The Salt Lantern, for the "author's site is down" test |
 | `edge.example` | Broken, hostile and unusual files (see `test-sites/edge.example/index.html`) |
 
@@ -101,6 +106,9 @@ app/                 the app (served at /)
   js/checker.js      polite update checks
   js/text-view.js    safe chapter text: builds the page from the parsed text, never inserts HTML
   js/speech.js       read-aloud with the device's voices
+  js/marks.js        bookmarks, highlights, notes and shelves (readers §11–12)
+  js/text-map.js     links the chapter on screen to its plain text, so highlights can be saved and found again
+  js/novel-cache.js  how long a downloaded novel is reused when the reader opens it again
   js/views-*.js      the screens
 server/dev-server.js tiny local server for the app and the test hosts
 test-sites/          test novels
@@ -110,10 +118,37 @@ docs/                edge-case checklist and what building this taught us
 
 Safety, in short: chapter text is never inserted as HTML; pictures must be on the chapter's own host and are shown with `<img>`; the page has a strict content security policy; personal links are never shown or shared; share links always use the public page.
 
+## Discover and settings file
+
+The **Discover** tab searches the catalogs you add (signed lists of stories, spec section 8) on your device, so it's private and works offline. It shows the standard lists (New, Recently updated, Popular, Rising, Completed, Free to start), genre chips, and a search box with filters and sorts.
+
+The app reads an optional `config.json` next to `index.html`:
+
+| Key | Meaning |
+|---|---|
+| `featured` | A reading list shown as "Stories to try" |
+| `catalogs` | Catalog links added the first time Discover opens (`…/catalog.json#key=…` pins the maintainer's key) |
+| `directories` | Directory info addresses whose online search and lists are shown too |
+| `providers` | Reader-account services whose reviews are shown |
+
+The live site's `config.json` is written by `.github/workflows/pages.yml`; locally, `dev-sites.json` supplies one.
+
 ## Docs
 
 - [docs/edge-case-checklist.md](docs/edge-case-checklist.md): every "Spec only" edge case that applies to a reader app, and whether this app covers it.
 - [docs/building-notes.md](docs/building-notes.md): what building this app taught us, including problems and suggestions for the standard.
+
+## Design
+
+One stylesheet (`app/styles.css`), no outside fonts or scripts. Its colours are CSS variables shared with the Open Serial author app and website, in light and dark (or "same as my device"). The interface uses the device's own font; chapters use a book serif in a comfortable reading column (about 38rem).
+
+| Width | Layout |
+|---|---|
+| Phone (under 640px) | Bottom navigation; full-width reading; 44px touch targets |
+| Tablet | Wider cards and grids; chapters and highlights open as side drawers while reading |
+| Desktop (1280px and up) | Several columns of covers; cover beside the novel details; while reading, a centred column with the chapter list on the left and your highlights and notes on the right |
+
+The reading view hides its slim top and bottom bars while you scroll down (tap the text or scroll up to bring them back). It shows a progress line and "minutes left", restores your place to the exact paragraph, and keeps space for pictures while they load so the text doesn't jump.
 
 ## License
 
