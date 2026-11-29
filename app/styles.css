@@ -587,3 +587,7 @@ body.bars-hidden .reader-bottom { transform: translateY(100%); }
 .review-text p { margin: 0.35rem 0; }
 .author-reply { margin-top: 0.75rem; padding: 0.65rem 0.9rem; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 .card-site { font-size: 0.75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+/* The app moves focus to the main area after each screen change (for screen readers);
+   it needs no visible ring, since it is not something to interact with. */
+#main:focus { outline: none; }
