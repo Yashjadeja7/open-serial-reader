@@ -14,6 +14,7 @@ import { shelvesSection, marksCount } from './views-marks.js';
 import { storageSection } from './views-storage.js';
 import { readingSettingsCard } from './views-display.js';
 import { canInstall, install, isInstalled, installsFromShareMenu, onInstallChange } from './pwa.js';
+import { writingDesk } from './preview.js';
 
 const SAMPLES = [
   ['The Salt Lantern (author web page)', 'https://saltlantern.example/'],
@@ -80,10 +81,6 @@ export function renderOpen(root, params) {
   if (params.link) openAndGo(params.link, root.querySelector('.open-status'));
 }
 
-// "Stories to try": a reading list chosen by whoever runs this app: config.json { "featured": "<list address>" }, else FEATURED_LIST below.
-// Locally it's the test list of public-domain classics; a real app would point at its own list.
-export const FEATURED_LIST = 'https://library.example/featured.json';
-
 async function loadList(address) {
   const res = await getFile(address);
   const list = res.ok ? parseJson(res.text) : null;
@@ -109,12 +106,30 @@ function listItems(list) {
   );
 }
 
+// "Stories to try": a reading list chosen by whoever runs this app (config.json "featured", config.js).
+// Locally it's the test list of public-domain classics.
 function discover() {
   const box = h('section', { class: 'discover' });
-  loadList((state.config && state.config.featured) || FEATURED_LIST).then((list) => {
+  if (!state.config.featured) return box;
+  loadList(state.config.featured).then((list) => {
     if (list && list.items.length) clear(box, h('h2', {}, list.title || 'Stories to try'), list.description ? h('p', { class: 'muted' }, list.description) : null, listItems(list));
   });
   return box;
+}
+
+// The sister app for writers, if this copy of the app points to one (config.json "authorApp").
+function writeYourOwn(long = false) {
+  const desk = writingDesk(state.config);
+  if (!desk) return null;
+  const open = (words, cls) => h('a', { class: cls, href: desk, target: '_blank', rel: 'noopener' }, words);
+  if (!long) return h('p', { class: 'write-own small' }, 'Like writing? ', open('Write your own story ↗'));
+  return h(
+    'section',
+    { class: 'card write-own' },
+    h('h2', {}, 'Write your own story'),
+    h('p', { class: 'muted' }, "The writing desk is Serial Reader's sister app for writers. Write your chapters, see them here as readers will, then put your novel online on your own website. It's free and needs no account."),
+    open('Open the writing desk ↗', 'button'),
+  );
 }
 
 export async function renderList(root, params) {
@@ -263,6 +278,7 @@ function draw(root) {
           h('ol', { class: 'steps' }, h('li', {}, 'Find a story you like on its author\'s website.'), h('li', {}, 'Copy the page\'s link and paste it below.'), h('li', {}, 'Press ', h('strong', {}, 'Follow'), '. New chapters will show up here.')),
           openBox(),
           h('p', { class: 'muted small' }, 'No account needed. Everything stays on this device unless you save it.'),
+          writeYourOwn(),
           discover(),
         )
       : null,
@@ -468,6 +484,7 @@ export function renderSettings(root) {
     ),
     storageSection(),
     backupSection(() => renderSettings(root)),
+    writeYourOwn(true),
   );
 }
 

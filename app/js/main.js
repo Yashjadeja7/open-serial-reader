@@ -11,6 +11,9 @@ import { renderMarks, renderShelf } from './views-marks.js';
 import { closeSheet } from './sheet.js';
 import { shownTheme, isDarkTheme } from './reading-settings.js';
 import { renderDiscover } from './views-discover.js';
+import { renderPreview } from './views-preview.js';
+import { withDefaults } from './config.js';
+import { showKeptPictures } from './pictures.js';
 
 const root = document.getElementById('main');
 
@@ -25,6 +28,7 @@ const ROUTES = {
   marks: renderMarks,
   discover: renderDiscover,
   shelf: renderShelf,
+  preview: renderPreview,
 };
 
 async function show() {
@@ -51,12 +55,12 @@ async function start() {
   installButton.addEventListener('click', () => install());
   onInstallChange(() => (installButton.hidden = !canInstall()));
   startPwa();
+  showKeptPictures(document);
   applySettings();
   prepareFiles(); // opens saved copies (and moves any an older version kept in localStorage)
-  // Optional settings from whoever hosts this copy of the app (for example a live demo): config.json next to index.html.
-  state.config = await fetch('config.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-  await loadTestHosts();
-  state.testHosts = (await fetch('/dev-sites').then((r) => (r.ok ? r.json() : { hosts: [] })).catch(() => ({ hosts: [] }))).hosts;
+  // Settings from whoever hosts this copy of the app: config.json next to index.html, else the defaults (config.js).
+  state.config = withDefaults(await fetch('config.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  state.testHosts = await loadTestHosts();
   // Keep the look in step if the reader changes it in another tab.
   window.addEventListener('storage', (ev) => {
     if (ev.key !== 'osr.settings') return;

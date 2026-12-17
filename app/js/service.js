@@ -18,7 +18,19 @@ const resolve = (link, base) => {
 
 // Fetch a file; on failure fall back to the offline copy. Successful downloads update the copy.
 // keep: what the copy belongs to ({ novel, entry, owned }), so Settings can show and free space per novel.
+// Novels opened as previews from a writing desk (views-preview.js): their files come from this device
+// first, so the preview shows even where an older version of the novel is already online.
+let previewFolders = [];
+export function setPreviewNovels(addresses) {
+  previewFolders = addresses.map((a) => new URL('.', a).href);
+}
+const inPreview = (address) => previewFolders.some((folder) => address.startsWith(folder));
+
 export async function getFile(address, { cache = true, keep = {} } = {}) {
+  if (cache && inPreview(address)) {
+    const copy = await cachedFile(address);
+    if (copy) return { ok: true, status: 200, address, text: copy.text, bytes: encoder.encode(copy.text), fromCache: true, preview: true };
+  }
   const res = await fetchFile(address);
   if (res.ok) {
     if (cache) cacheFile(address, res.text, keep);
@@ -140,7 +152,7 @@ export async function loadNovel(address, { local, follow, withArchives = false, 
   }
 
   const entries = buildEntries(files, privateCopy && privateCopy.data ? privateCopy : null);
-  return { address, fetchedAddress, data, entries, archivesLoaded, signature, privateCopy, problems, fromCache: res.fromCache, moved };
+  return { address, fetchedAddress, data, entries, archivesLoaded, signature, privateCopy, problems, fromCache: res.fromCache, preview: Boolean(res.preview), moved };
 }
 
 export async function loadPrivateCopy(privateAddress, publicAddress, followAddress) {

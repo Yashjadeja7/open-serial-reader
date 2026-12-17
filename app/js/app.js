@@ -3,20 +3,34 @@
 
 import { loadLibrary, saveLibrary, loadLocal, saveLocal, loadSettings, saveSettings } from './store.js';
 import * as L from './library.js';
-import { loadNovel } from './service.js';
+import { loadNovel, setPreviewNovels } from './service.js';
 import { kindWords } from './novel.js';
 import { canReuse } from './novel-cache.js';
 import { afterCheck } from './checker.js';
 import { readingStyle, THEME_COLORS } from './reading-settings.js';
+import { withDefaults } from './config.js';
 
 export const state = {
   lib: loadLibrary(),
   local: loadLocal(),
   settings: loadSettings(),
   novels: new Map(), // address -> loaded novel (this visit only)
+  config: withDefaults(null), // replaced by config.json at start (main.js)
 };
 
 export const now = () => new Date().toISOString();
+
+// Novels opened as previews from a writing desk (views-preview.js) read from this device first.
+export function setPreview(address, on) {
+  const previews = { ...(state.local.previews || {}) };
+  if (on) previews[address] = now();
+  else delete previews[address];
+  state.local.previews = previews;
+  setPreviewNovels(Object.keys(previews));
+  state.novels.delete(address);
+  saveLocal(state.local);
+}
+setPreviewNovels(Object.keys(state.local.previews || {}));
 
 export function updateLibrary(change) {
   state.lib = change(state.lib);

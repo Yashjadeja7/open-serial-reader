@@ -1,7 +1,7 @@
 // The novel page (app-maker step 2) with its chapter list (step 3), and the author profile.
 
 import { h, clear, externalLink, toast } from './dom.js';
-import { state, now, link, go, message, updateLibrary, saveLocalState, getNovel } from './app.js';
+import { state, now, link, go, message, updateLibrary, saveLocalState, getNovel, setPreview } from './app.js';
 import * as L from './library.js';
 import { kindWords, ratingInfo, statusLabel, roleLabel, linkType, relLabel, textDirection, groupByVolume, entryLabel, isLocked, isVerifiedBy, translationIsOfficial, chapterCount as countChapters, licenseInWords, rightsContact } from './novel.js';
 import { shelfPicker, marksCount } from './views-marks.js';
@@ -13,6 +13,7 @@ import { shareLink } from './lib/share.js';
 import { moveBanner, handleMove, coverTile } from './views-library.js';
 import { bundleSection, isUnchecked, UNCHECKED_WARNING } from './bundle-view.js';
 import { offlinePanel } from './views-storage.js';
+import { removeFiles } from './store.js';
 import { formatDate } from './money.js';
 
 const resolve = (l, base) => {
@@ -129,6 +130,7 @@ export async function renderNovel(root, params) {
   clear(
     root,
     moveBanner(address, () => renderNovel(root, params)),
+    previewBanner(address, loaded, () => (following ? renderNovel(root, params) : go('library'))),
     problemsBox(loaded),
     h(
       'header',
@@ -160,7 +162,7 @@ export async function renderNovel(root, params) {
       { class: 'novel-extras' },
       shelfPicker(address, root, () => renderNovel(root, params)),
       marksCount(address) ? h('a', { class: 'button', href: link('marks', { a: address }) }, `Your highlights and notes (${marksCount(address)})`) : null,
-      offlinePanel(address, loaded, words),
+      loaded.preview ? null : offlinePanel(address, loaded, words),
     ),
     newsSection(loaded, words),
     chapterList(address, loaded, words, follow, isNew, params),
@@ -168,7 +170,7 @@ export async function renderNovel(root, params) {
     glossarySection(address, d, base, loaded, follow),
     connectedNovels(address, d, base),
     d.links && d.links.length ? h('section', {}, h('h2', {}, 'Links'), h('ul', { class: 'list' }, d.links.slice(0, 20).map((l) => l && l.url && /^https:/.test(l.url) ? h('li', {}, h('span', { class: 'tag' }, linkType(l.type)), ' ', externalLink(l.url, l.title || l.url)) : null))) : null,
-    bundleSection(address, loaded),
+    loaded.preview ? null : bundleSection(address, loaded),
     rightsSection(d),
   );
 }
@@ -210,9 +212,25 @@ function goneView(root, address, d) {
   );
 }
 
+// A novel sent from the author's writing desk (views-preview.js), shown from this device until they stop it.
+function previewBanner(address, loaded, after) {
+  if (!loaded.preview) return null;
+  const stop = async () => {
+    setPreview(address, false);
+    await removeFiles((info) => info.preview && info.novel === address);
+    after();
+  };
+  return h(
+    'div',
+    { class: 'banner preview-banner', role: 'note' },
+    h('p', {}, h('strong', {}, 'Preview from your writing desk.'), ' Readers will see this once you upload it.'),
+    h('button', { type: 'button', onclick: stop }, 'Stop previewing'),
+  );
+}
+
 function problemsBox(loaded) {
   const items = [...new Set(loaded.problems || [])];
-  if (loaded.fromCache) items.unshift('offline');
+  if (loaded.fromCache && !loaded.preview) items.unshift('offline');
   // A copy nobody could check keeps its warning until the author's own site confirms the novel (5.2.1a).
   if (loaded.fromCache && isUnchecked(loaded.address)) items.unshift('unchecked');
   if (!items.length) return null;

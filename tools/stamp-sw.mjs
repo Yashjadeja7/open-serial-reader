@@ -11,8 +11,9 @@ import { fileURLToPath } from 'node:url';
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'app');
 const SW = path.join(APP, 'sw.js');
-// Not part of the shell: the service worker itself, and the host's own settings (fetched fresh each time).
-const SKIP = new Set(['sw.js', 'config.json']);
+// Not part of the shell: the service worker itself, the host's own settings (fetched fresh each time,
+// and different on every host), and the header rules Netlify and Cloudflare Pages read (never served).
+const SKIP = new Set(['sw.js', 'config.json', '_headers']);
 
 export function shellFiles(dir = APP) {
   const out = [];
