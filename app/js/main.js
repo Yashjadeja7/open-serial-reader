@@ -2,12 +2,14 @@
 
 import { state, applySettings, currentRoute, updateSettings } from './app.js';
 import { loadTestHosts } from './net.js';
-import { prepareFiles } from './store.js';
+import { prepareFiles, loadSettings } from './store.js';
 import { startPwa, sharedLink, install, canInstall, onInstallChange } from './pwa.js';
 import { renderLibrary, renderOpen, renderSettings, renderList } from './views-library.js';
 import { renderNovel, renderAuthor } from './views-novel.js';
 import { renderReader, leaveReader } from './views-reader.js';
-import { renderMarks, renderShelf, closeSheet } from './views-marks.js';
+import { renderMarks, renderShelf } from './views-marks.js';
+import { closeSheet } from './sheet.js';
+import { shownTheme, isDarkTheme } from './reading-settings.js';
 import { renderDiscover } from './views-discover.js';
 
 const root = document.getElementById('main');
@@ -55,12 +57,19 @@ async function start() {
   state.config = await fetch('config.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   await loadTestHosts();
   state.testHosts = (await fetch('/dev-sites').then((r) => (r.ok ? r.json() : { hosts: [] })).catch(() => ({ hosts: [] }))).hosts;
-  // Keep the theme in step if the reader changes it in another tab.
-  window.addEventListener('storage', () => applySettings());
+  // Keep the look in step if the reader changes it in another tab.
+  window.addEventListener('storage', (ev) => {
+    if (ev.key !== 'osr.settings') return;
+    const before = state.settings;
+    state.settings = loadSettings();
+    applySettings();
+    const changed = Object.keys(state.settings).filter((k) => before[k] !== state.settings[k]);
+    if (changed.length) window.dispatchEvent(new CustomEvent('osr-settings', { detail: changed }));
+  });
   window.addEventListener('hashchange', show);
   // One tap to switch between light and dark (Settings also offers "same as my device").
   document.getElementById('theme-toggle').addEventListener('click', () => {
-    const dark = state.settings.theme === 'dark' || (state.settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    const dark = isDarkTheme(shownTheme(state.settings.theme, matchMedia('(prefers-color-scheme: dark)').matches));
     updateSettings({ theme: dark ? 'light' : 'dark' });
   });
   show();

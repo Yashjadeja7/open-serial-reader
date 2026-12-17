@@ -11,6 +11,7 @@ It is a plain web app (HTML, CSS and JavaScript, no packages) built to **prove t
 - **Follow novels from any author's site** and see them together in a Library: Continue reading, New chapters, Unlocked.
 - **Reads offline.** Chapters you open are kept on the device; **Save for offline** keeps a whole novel. Storage is shown per novel in Settings, with **Free up space**.
 - **Installs like an app** (its own icon and window), starts without internet, and offers **Reload** when a new version is ready. Links shared from other apps open in it.
+- **Your way of reading:** five themes (device, light, sepia, dark, true black), four device fonts including an easy-to-read one, text size, line spacing, width, indented or spaced paragraphs, justified text, and **scroll or turn pages** (tap the sides, swipe, or use the mouse wheel; "3 of 12" at the bottom). Changes show live while you read.
 - **Highlights, notes, bookmarks and shelves**, saved in your Library file so they move with you.
 - **Read aloud** with the device's voices; recorded readings and voice notes when the author provides them.
 - **Discover** stories in signed catalogs, searched on the device.
@@ -56,7 +57,7 @@ npm test
 
 After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the list of files the installed app keeps for offline use, and its version, so installed copies offer "Reload" for the new version. (A test reminds you if you forget.)
 
-242 automated tests, no packages needed:
+249 automated tests, no packages needed:
 
 | File | What it checks |
 |---|---|
@@ -69,6 +70,7 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 | `tests/discovery.test.js` | Catalogs added by link: key pinned from the link, signature checked against the maintainer, changed, re-keyed, unsigned-when-promised and older catalogs refused, parts checked by hash; searching on the device with no network at all; filters, sorts and the standard lists; directories; reviews, chapter reviews and author replies (only from the novel's own host). |
 | `tests/storage.test.js` | Offline copies on the device: read straight after saving, the one-time move out of localStorage, making room when the device is full, memory when there's no database, sizes per novel, what "Free up space" removes and keeps, saving a whole novel for offline. |
 | `tests/pwa.test.js` | Installing and starting offline: the service worker's file list and version match the app, every module is saved, the manifest (icons, shortcuts, share target), no inline scripts or styles; in a sandbox, the service worker answers the app's own files from its save, never touches authors' files, takes over only after "Reload", and puts the network first on localhost; links shared in from other apps. |
+| `tests/reading-settings.test.js` | How chapters look: defaults, five themes (each with a matching bar colour in the stylesheet), device fonts only, limits and steps for size and spacing, settings from older versions made valid, CSS variables and page attributes, "Reset to defaults". |
 | `tests/novel-cache.test.js` | A novel the reader opens again is fetched fresh after a minute (the 15-minute rule is only for automatic checks). |
 
 ## A five-minute tour (for testers)
@@ -78,7 +80,7 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 3. Open chapter 4: it's locked and lists all eight ways to get it.
 4. Go to **Open a link**, open *For testers: sample links*, and tap **An unlock link**. Chapter 4 now opens, and appears under **Unlocked** in your Library.
 5. In **Settings**, press **Save my Library**, then **Add a saved Library** with that file: nothing is lost or doubled.
-6. In a chapter, press **▶ Read aloud**, and try **Aa** for text size and light or dark. Select some words to highlight them (pick a colour, add a note), press **🔖 Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **My highlights and notes** in the Library.
+6. In a chapter, press **▶ Read aloud**, and try **Aa**: change the colours, font, size and spacing and watch the chapter change behind the panel; choose **Turn pages** and tap the right side of the screen. Select some words to highlight them (pick a colour, add a note), press **🔖 Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **My highlights and notes** in the Library.
 7. On a novel page, use **Add to a shelf**; open the shelf from the Library and try **Share this shelf**. Open *Alice* chapter 5 after a long break to see **Previously…**.
 8. On *Pride and Prejudice*, press **Save for offline**: all 61 chapters are saved on the device. **Settings → Storage on this device** shows the space used per novel, with **Free up space** (finished chapters and novels you don't follow) and **Remove**.
 9. On *The Salt Lantern* page, open **Read offline or share** and **Save a copy**. Then open http://localhost:8080/dev-sites/down/saltlantern.example to pretend the author's site is down, and reload the novel: it still works from the saved copy, and **Get a backup copy** fetches a checked copy from another site. Bring it back with `/dev-sites/up/saltlantern.example`.
@@ -127,6 +129,10 @@ app/                 the app (served at /)
   js/checker.js      polite update checks
   js/text-view.js    safe chapter text: builds the page from the parsed text, never inserts HTML
   js/speech.js       read-aloud with the device's voices
+  js/reading-settings.js  themes, fonts, sizes, spacing, scroll or pages: rules and CSS variables
+  js/views-display.js     the "Aa" controls (reading sheet and Settings)
+  js/pager.js        turning pages: the chapter in screen-wide columns, taps, swipes, wheel
+  js/sheet.js        the bottom sheet used for Aa, notes and highlights
   js/marks.js        bookmarks, highlights, notes and shelves (readers §11–12)
   js/text-map.js     links the chapter on screen to its plain text, so highlights can be saved and found again
   js/novel-cache.js  how long a downloaded novel is reused when the reader opens it again
@@ -161,7 +167,7 @@ The live site's `config.json` is written by `.github/workflows/pages.yml`; local
 
 ## Design
 
-One stylesheet (`app/styles.css`), no outside fonts or scripts. Its colours are CSS variables shared with the Open Serial author app and website, in light and dark (or "same as my device"). The interface uses the device's own font; chapters use a book serif in a comfortable reading column (about 38rem).
+One stylesheet (`app/styles.css`), no outside fonts or scripts. Its colours are CSS variables shared with the Open Serial author app and website, in light, sepia, dark and true black (or "same as my device"). The interface uses the device's own font; chapters use the reader's choice of device font (a book serif by default) in a comfortable reading column (narrow, medium about 38rem, or wide).
 
 | Width | Layout |
 |---|---|

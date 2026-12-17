@@ -12,6 +12,7 @@ import { voices, speechAvailable, onVoicesChanged } from './speech.js';
 import { openBundleFile } from './bundle-view.js';
 import { shelvesSection, marksCount } from './views-marks.js';
 import { storageSection } from './views-storage.js';
+import { readingSettingsCard } from './views-display.js';
 import { canInstall, install, isInstalled, installsFromShareMenu, onInstallChange } from './pwa.js';
 
 const SAMPLES = [
@@ -438,12 +439,11 @@ export function renderSettings(root) {
   clear(
     root,
     h('h1', {}, 'Settings'),
+    readingSettingsCard(),
     h(
       'section',
       { class: 'card form' },
       h('h2', {}, 'Reading'),
-      h('label', {}, 'Theme ', select('theme', s.theme, [['system', 'Same as my device'], ['light', 'Light'], ['dark', 'Dark']], (v) => updateSettings({ theme: v }))),
-      h('label', {}, 'Text size ', h('input', { type: 'range', min: '0.8', max: '1.6', step: '0.1', value: s.textSize, oninput: (ev) => updateSettings({ textSize: Number(ev.target.value) }) })),
       check('Show pictures in chapters', 'pictures'),
       check('Show novels for adults (18+) and novels with an unknown rating', 'showAdult'),
       h('label', {}, 'Show prices in ', select('currency', s.currency, [['', 'My region'], ['INR', 'Indian rupees'], ['USD', 'US dollars'], ['EUR', 'Euros'], ['GBP', 'British pounds']], (v) => updateSettings({ currency: v }))),

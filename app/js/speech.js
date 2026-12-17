@@ -31,8 +31,10 @@ function chunks(text) {
 }
 
 export class Reader {
-  constructor({ onState } = {}) {
+  // reveal(el): bring the paragraph being read into view (scroll, or turn to its page).
+  constructor({ onState, reveal } = {}) {
     this.onState = onState || (() => {});
+    this.reveal = reveal || ((el) => el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
     this.items = [];
     this.index = 0;
     this.playing = false;
@@ -65,8 +67,7 @@ export class Reader {
       return this.speakCurrent();
     }
     el.classList.add('speaking');
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    this.reveal(el);
     this.onState('playing', this.index);
     const parts = chunks(text);
     const voice = voices().find((v) => v.name === this.options.voiceName) || voices().find((v) => this.options.lang && v.lang.toLowerCase().startsWith(this.options.lang.toLowerCase()));

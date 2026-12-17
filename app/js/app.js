@@ -7,6 +7,7 @@ import { loadNovel } from './service.js';
 import { kindWords } from './novel.js';
 import { canReuse } from './novel-cache.js';
 import { afterCheck } from './checker.js';
+import { readingStyle, THEME_COLORS } from './reading-settings.js';
 
 export const state = {
   lib: loadLibrary(),
@@ -22,17 +23,30 @@ export function updateLibrary(change) {
   saveLibrary(state.lib);
 }
 export const saveLocalState = () => saveLocal(state.local);
+// Screens that care (the reading view, the Aa controls) listen for 'osr-settings' with the changed keys.
 export function updateSettings(change) {
-  state.settings = { ...state.settings, ...change };
+  const before = state.settings;
+  state.settings = { ...before, ...change };
   saveSettings(state.settings);
   applySettings();
+  const changed = Object.keys(change).filter((k) => before[k] !== state.settings[k]);
+  if (changed.length) window.dispatchEvent(new CustomEvent('osr-settings', { detail: changed }));
 }
 
+// Theme, fonts and spacing go on the page as data attributes and CSS variables (reading-settings.js).
 export function applySettings() {
   const root = document.documentElement;
-  if (state.settings.theme === 'system') root.removeAttribute('data-theme');
-  else root.setAttribute('data-theme', state.settings.theme);
-  root.style.setProperty('--text-scale', String(state.settings.textSize));
+  const { vars, attrs } = readingStyle(state.settings);
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === null) root.removeAttribute(k);
+    else root.setAttribute(k, v);
+  }
+  // The browser's own bars take the theme's background colour.
+  const theme = state.settings.theme;
+  const [light, dark] = document.querySelectorAll('meta[name="theme-color"]');
+  if (light) light.setAttribute('content', THEME_COLORS[theme] || THEME_COLORS.light);
+  if (dark) dark.setAttribute('content', THEME_COLORS[theme] || THEME_COLORS.dark);
 }
 
 // ---------- navigation (#/route?key=value) ----------

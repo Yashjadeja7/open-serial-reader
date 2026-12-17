@@ -8,6 +8,7 @@
 
 import { emptyLibrary } from './library.js';
 import { createFileStore, openDeviceBackend } from './file-store.js';
+import { READING_DEFAULTS, normalizeReading } from './reading-settings.js';
 
 const memory = new Map();
 const KEY = { library: 'osr.library', local: 'osr.local', settings: 'osr.settings' };
@@ -33,8 +34,7 @@ function write(key, value) {
 }
 
 export const DEFAULT_SETTINGS = {
-  theme: 'system', // system | light | dark
-  textSize: 1, // multiplier
+  ...READING_DEFAULTS, // theme, font, textSize, lineHeight, width, paragraphs, justify, layout
   showAdult: false,
   pictures: true,
   readNotesAloud: false,
@@ -50,7 +50,10 @@ const emptyLocal = () => ({ seen: {}, places: {}, checks: {}, pins: {}, newest: 
 export const loadLocal = () => ({ ...emptyLocal(), ...read(KEY.local, {}) });
 export const saveLocal = (local) => write(KEY.local, local);
 
-export const loadSettings = () => ({ ...DEFAULT_SETTINGS, ...read(KEY.settings, {}) });
+export function loadSettings() {
+  const s = { ...DEFAULT_SETTINGS, ...read(KEY.settings, {}) };
+  return { ...s, ...normalizeReading(s) };
+}
 export const saveSettings = (s) => write(KEY.settings, s);
 
 // ---------- offline copies of files (file-store.js: IndexedDB, or memory) ----------
