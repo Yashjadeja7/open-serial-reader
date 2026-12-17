@@ -2,6 +2,7 @@
 
 import { state, applySettings, currentRoute, updateSettings } from './app.js';
 import { loadTestHosts } from './net.js';
+import { prepareFiles } from './store.js';
 import { renderLibrary, renderOpen, renderSettings, renderList } from './views-library.js';
 import { renderNovel, renderAuthor } from './views-novel.js';
 import { renderReader, leaveReader } from './views-reader.js';
@@ -41,6 +42,7 @@ async function show() {
 
 async function start() {
   applySettings();
+  prepareFiles(); // opens saved copies (and moves any an older version kept in localStorage)
   // Optional settings from whoever hosts this copy of the app (for example a live demo): config.json next to index.html.
   state.config = await fetch('config.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   await loadTestHosts();

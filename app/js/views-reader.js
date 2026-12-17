@@ -95,7 +95,7 @@ export async function renderReader(root, params) {
   }
 
   page.append(header, h('div', { class: 'skeleton' }, ...Array.from({ length: 8 }, (_, i) => h('div', { class: `sk sk-line${i % 3 === 2 ? ' short' : ''}` }))));
-  const got = await loadChapterText(entry);
+  const got = await loadChapterText(entry, { novel: address });
   if (got.error) {
     clear(page, header, h('p', { class: 'problem', role: 'alert' }, message(got.error)), navRow(address, prev, next, words));
     return;

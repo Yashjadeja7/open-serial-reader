@@ -12,6 +12,7 @@ Notes from building the first Open Serial reader app, from the app maker's point
 6. **"New chapters" needs memory of every id ever seen,** not just the last list, because entries move into archives that you don't always download.
 7. **Think about the novel page as the full chapter list.** Readers expect it to start at chapter 1, which for a long novel lives in an archive.
 8. **Plain words matter.** Readers never see "signature", "bundle", "personal link" or "mirror" in this app: they see "Genuine: really from the author", "Save a copy", "unlock link" and "a backup copy".
+9. **Keep chapter copies in IndexedDB, not localStorage.** localStorage holds about 5 MB, which is a few long novels. IndexedDB holds hundreds of megabytes. Keep a small description of each copy (size, which novel, which chapter) apart from its text, so a "storage used" screen never has to read every chapter. Reads must see a copy the moment it's saved, before the database has finished writing it.
 
 ## Problems and suggestions for the standard
 

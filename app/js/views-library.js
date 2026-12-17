@@ -11,6 +11,7 @@ import { ratingInfo } from './novel.js';
 import { voices, speechAvailable, onVoicesChanged } from './speech.js';
 import { openBundleFile } from './bundle-view.js';
 import { shelvesSection, marksCount } from './views-marks.js';
+import { storageSection } from './views-storage.js';
 
 const SAMPLES = [
   ['The Salt Lantern (author web page)', 'https://saltlantern.example/'],
@@ -463,6 +464,7 @@ export function renderSettings(root) {
       h('button', { type: 'button', onclick: () => registerFollowLinks(status) }, 'Open Follow buttons with this app'),
       status,
     ),
+    storageSection(),
     backupSection(() => renderSettings(root)),
   );
 }

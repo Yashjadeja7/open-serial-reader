@@ -43,7 +43,7 @@ const UNCHECKED_WHY = {
 // Unchecked copies are remembered as such, so every screen keeps showing the warning.
 function keep(result) {
   const dir = new URL('.', result.address).href;
-  for (const [rel, bytes] of result.accepted) if (/\.(json|md|sig)$/.test(rel)) cacheFile(new URL(rel, dir).href, dec.decode(bytes));
+  for (const [rel, bytes] of result.accepted) if (/\.(json|md|sig)$/.test(rel)) cacheFile(new URL(rel, dir).href, dec.decode(bytes), { novel: result.address });
   state.local.unchecked = state.local.unchecked || {};
   if (result.how === 'unchecked') state.local.unchecked[result.address] = true;
   else delete state.local.unchecked[result.address];
@@ -54,7 +54,7 @@ function keep(result) {
 export const isUnchecked = (address) => Boolean(state.local.unchecked && state.local.unchecked[address]);
 
 async function check(files) {
-  return verifyCopy(files, { local: state.local, getProfile, trusted: (address) => (cachedFile(address) || {}).text || null });
+  return verifyCopy(files, { local: state.local, getProfile, trusted: async (address) => ((await cachedFile(address)) || {}).text || null });
 }
 
 export async function openBundleFile(file, status) {

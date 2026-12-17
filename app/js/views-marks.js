@@ -330,7 +330,7 @@ export function enhanceChapter(ctx) {
 
   async function loadTerms() {
     if (!ctx.novel.glossary) return;
-    const res = await getFile(new URL(ctx.novel.glossary, ctx.fetchedAddress).href);
+    const res = await getFile(new URL(ctx.novel.glossary, ctx.fetchedAddress).href, { keep: { novel: address } });
     const g = res.ok ? parseJson(res.text) : null;
     if (!g || !Array.isArray(g.terms)) return;
     const f = findFollow(state.lib, address);

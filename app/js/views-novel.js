@@ -12,6 +12,7 @@ import { buildText } from './text-view.js';
 import { shareLink } from './lib/share.js';
 import { moveBanner, handleMove, coverTile } from './views-library.js';
 import { bundleSection, isUnchecked, UNCHECKED_WARNING } from './bundle-view.js';
+import { offlinePanel } from './views-storage.js';
 import { formatDate } from './money.js';
 
 const resolve = (l, base) => {
@@ -159,6 +160,7 @@ export async function renderNovel(root, params) {
       { class: 'novel-extras' },
       shelfPicker(address, root, () => renderNovel(root, params)),
       marksCount(address) ? h('a', { class: 'button', href: link('marks', { a: address }) }, `Your highlights and notes (${marksCount(address)})`) : null,
+      offlinePanel(address, loaded, words),
     ),
     newsSection(loaded, words),
     chapterList(address, loaded, words, follow, isNew, params),
@@ -336,7 +338,7 @@ function glossarySection(address, d, base, loaded, follow) {
   details.addEventListener(
     'toggle',
     async () => {
-      const res = await getFile(resolve(d.glossary, base));
+      const res = await getFile(resolve(d.glossary, base), { keep: { novel: address } });
       const g = res.ok ? parseJson(res.text) : null;
       if (!g || !Array.isArray(g.terms)) return clear(body, h('p', { class: 'muted' }, "The glossary couldn't be loaded."));
       const order = loaded.entries.chapters.map((c) => c.id);

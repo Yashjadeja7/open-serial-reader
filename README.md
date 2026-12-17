@@ -44,7 +44,7 @@ Then open **http://localhost:8080/**. (Different port: `PORT=8090 npm start`. Sp
 npm test
 ```
 
-218 automated tests, no packages needed:
+232 automated tests, no packages needed:
 
 | File | What it checks |
 |---|---|
@@ -55,6 +55,7 @@ npm test
 | `tests/permanence.test.js` | Hashes, signatures and key pinning, the `signature` hint, "no going back in time", polite checking (15 minutes, Retry-After, back-off, 30 days), ZIP bundles, permanent copies (including copies that can't be checked, and checking offline with the author file inside the copy). |
 | `tests/marks.test.js` | Bookmarks, highlights and notes (finding a passage again after an edit with the spec's `findQuote`, "the passage changed"), shelves and sharing a shelf as a reading list, export/import and merging of both (checked against the spec's schemas), the chapter text map matching the reference plain text for every vector, spoiler-safe glossary names, "Previously…" recaps, and licences in plain words. |
 | `tests/discovery.test.js` | Catalogs added by link: key pinned from the link, signature checked against the maintainer, changed, re-keyed, unsigned-when-promised and older catalogs refused, parts checked by hash; searching on the device with no network at all; filters, sorts and the standard lists; directories; reviews, chapter reviews and author replies (only from the novel's own host). |
+| `tests/storage.test.js` | Offline copies on the device: read straight after saving, the one-time move out of localStorage, making room when the device is full, memory when there's no database, sizes per novel, what "Free up space" removes and keeps, saving a whole novel for offline. |
 | `tests/novel-cache.test.js` | A novel the reader opens again is fetched fresh after a minute (the 15-minute rule is only for automatic checks). |
 
 ## A five-minute tour (for testers)
@@ -66,8 +67,9 @@ npm test
 5. In **Settings**, press **Save my Library**, then **Add a saved Library** with that file: nothing is lost or doubled.
 6. In a chapter, press **▶ Read aloud**, and try **Aa** for text size and light or dark. Select some words to highlight them (pick a colour, add a note), press **🔖 Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **My highlights and notes** in the Library.
 7. On a novel page, use **Add to a shelf**; open the shelf from the Library and try **Share this shelf**. Open *Alice* chapter 5 after a long break to see **Previously…**.
-8. On *The Salt Lantern* page, open **Read offline or share** and **Save a copy**. Then open http://localhost:8080/dev-sites/down/saltlantern.example to pretend the author's site is down, and reload the novel: it still works from the saved copy, and **Get a backup copy** fetches a checked copy from another site. Bring it back with `/dev-sites/up/saltlantern.example`.
-9. Unusual and hostile novels: open the *edge-case list* link on the Open screen and paste any of its links.
+8. On *Pride and Prejudice*, press **Save for offline**: all 61 chapters are saved on the device. **Settings → Storage on this device** shows the space used per novel, with **Free up space** (finished chapters and novels you don't follow) and **Remove**.
+9. On *The Salt Lantern* page, open **Read offline or share** and **Save a copy**. Then open http://localhost:8080/dev-sites/down/saltlantern.example to pretend the author's site is down, and reload the novel: it still works from the saved copy, and **Get a backup copy** fetches a checked copy from another site. Bring it back with `/dev-sites/up/saltlantern.example`.
+10. Unusual and hostile novels: open the *edge-case list* link on the Open screen and paste any of its links.
 
 ## Test novels
 
@@ -100,6 +102,10 @@ app/                 the app (served at /)
   js/novel.js        steps 2–3: novel details, unknown values, chapter list, moves
   js/library.js      the Library: follows, places, read marks, sections, export/import
   js/service.js      loading novels and chapters with offline copies and checks
+  js/store.js        the Library and settings (localStorage); offline copies through file-store.js
+  js/file-store.js   offline copies in IndexedDB (memory if unavailable), moved once from older localStorage copies
+  js/offline.js      saving a whole novel for offline, and what "Free up space" removes
+  js/views-storage.js  "Save for offline" on novel pages and the storage card in Settings
   js/permanence.js   hashes, signatures, key pinning
   js/copies.js       permanent copies (bundles, mirrors)
   js/zip.js          reading and writing ZIP files

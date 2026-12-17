@@ -17,13 +17,14 @@ const resolve = (link, base) => {
 };
 
 // Fetch a file; on failure fall back to the offline copy. Successful downloads update the copy.
-export async function getFile(address, { cache = true } = {}) {
+// keep: what the copy belongs to ({ novel, entry, owned }), so Settings can show and free space per novel.
+export async function getFile(address, { cache = true, keep = {} } = {}) {
   const res = await fetchFile(address);
   if (res.ok) {
-    if (cache) cacheFile(address, res.text);
+    if (cache) cacheFile(address, res.text, keep);
     return { ...res, fromCache: false };
   }
-  const copy = cache ? cachedFile(address) : null;
+  const copy = cache ? await cachedFile(address) : null;
   if (copy && res.status !== 410) return { ok: true, status: 200, address, text: copy.text, bytes: encoder.encode(copy.text), fromCache: true, failedStatus: res.status };
   return { ...res, fromCache: false };
 }
@@ -56,7 +57,7 @@ async function checkSignature(address, bytes, data, local) {
 // Load a novel: main file, then (optionally) archives and the reader's private copy.
 // Returns { address, data, entries, signature, privateCopy, problems, fromCache, moved, gone } or { error }.
 export async function loadNovel(address, { local, follow, withArchives = false, verify = true } = {}) {
-  const res = await getFile(address);
+  const res = await getFile(address, { keep: { novel: address } });
   if (!res.ok) return { error: res.status === 410 ? 'gone' : res.status === 404 ? 'not-found' : 'fetch-failed', status: res.status };
   let data = parseJson(res.text);
   if (!data) return { error: 'unreadable' };
@@ -78,7 +79,7 @@ export async function loadNovel(address, { local, follow, withArchives = false, 
     if (m.address !== address && !m.problem) {
       const confirmed = await moveConfirmedByProfile(address, m.address, m.data, { fetchFile });
       moved = { from: address, to: m.address, confirmed, title: m.data.title };
-      const again = await getFile(m.address);
+      const again = await getFile(m.address, { keep: { novel: address } });
       if (again.ok) {
         data = m.data;
         fetchedAddress = m.address;
@@ -104,7 +105,7 @@ export async function loadNovel(address, { local, follow, withArchives = false, 
     for (const a of data.archives) {
       const aAddress = a && a.url && resolve(a.url, fetchedAddress);
       if (!aAddress) continue;
-      const cached = cachedFile(aAddress);
+      const cached = await cachedFile(aAddress);
       const fresh = cached && cached.updated === a.updated && cached.hash === a.hash;
       let text = fresh ? cached.text : null;
       if (!text) {
@@ -123,7 +124,7 @@ export async function loadNovel(address, { local, follow, withArchives = false, 
             continue;
           }
           text = ar.text;
-          cacheFile(aAddress, text, { updated: a.updated, hash: a.hash });
+          cacheFile(aAddress, text, { updated: a.updated, hash: a.hash, novel: address });
         }
       }
       const archive = parseJson(text);
@@ -149,20 +150,21 @@ export async function loadPrivateCopy(privateAddress, publicAddress, followAddre
   if (!res.ok) {
     // 401/403/410: the link stopped working (leaked or replaced). 404: maybe temporary (monetization 9.1).
     if ([401, 403, 410].includes(res.status)) return { problem: 'private-stopped' };
-    const copy = cachedFile(privateAddress);
+    const copy = await cachedFile(privateAddress);
     return copy ? { address: privateAddress, data: parseJson(copy.text), fromCache: true } : { problem: 'private-unavailable' };
   }
   const data = parseJson(res.text);
   if (!data || data.private !== true) return { problem: 'private-unreadable' };
-  cacheFile(privateAddress, res.text);
+  cacheFile(privateAddress, res.text, { novel: followAddress, owned: true });
   return { address: res.address, data: { entries: data.entries, reader: data.reader } };
 }
 
 // Load one chapter's text. Public chapters with a content_hash must match it (permanence 3.1);
 // private copies may differ per reader, so their text isn't hash-checked (3.2).
-export async function loadChapterText(entry) {
+// novel: the followed address, so the offline copy is listed under its novel in Settings.
+export async function loadChapterText(entry, { novel } = {}) {
   if (!entry.contentAddress) return { error: 'locked' };
-  const res = await getFile(entry.contentAddress);
+  const res = await getFile(entry.contentAddress, { keep: { novel, entry: entry.id, owned: entry.fromPrivate || undefined } });
   if (!res.ok) return { error: res.status === 404 ? 'not-found' : 'fetch-failed' };
   if (!entry.fromPrivate && entry.content_hash) {
     const ok = await checkHash(res.bytes, entry.content_hash);
@@ -171,6 +173,6 @@ export async function loadChapterText(entry) {
   return { text: res.text, fromCache: res.fromCache };
 }
 
-export async function loadNotice(entry) {
-  return loadChapterText(entry);
+export async function loadNotice(entry, opts) {
+  return loadChapterText(entry, opts);
 }
