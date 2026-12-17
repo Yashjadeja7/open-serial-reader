@@ -3,10 +3,12 @@
 // sideways by one column. Right-to-left novels turn the other way.
 //
 // Taps: left part of the screen = back, right part = forward, middle = show or hide the bars.
-// Swipes and the mouse wheel turn pages too. Keys are handled by the reading view (reader-keys.js).
+// Swipes (gestures.js) and the mouse wheel turn pages too. Keys are handled by the reading view
+// (reader-keys.js).
+
+import { swipeWay } from './gestures.js';
 
 const TAP_EDGE = 0.3; // the outer 30% on each side turns pages
-const SWIPE = 50; // px
 
 export function createPager(flow, { dir = 'ltr', onChange = () => {}, onEdge = () => {}, onMiddleTap = () => {}, shouldIgnoreTap = () => false } = {}) {
   const rtl = dir === 'rtl';
@@ -110,15 +112,13 @@ export function createPager(flow, { dir = 'ltr', onChange = () => {}, onEdge = (
   const onTouchEnd = (ev) => {
     if (!touch) return;
     const t = ev.changedTouches[0];
-    const dx = t.clientX - touch.x;
-    const dy = t.clientY - touch.y;
-    const quick = Date.now() - touch.at < 700;
+    const way = swipeWay({ dx: t.clientX - touch.x, dy: t.clientY - touch.y, ms: Date.now() - touch.at }, { rtl, min: 50, ratio: 2 });
     touch = null;
     const sel = getSelection();
-    if (!quick || Math.abs(dx) < SWIPE || Math.abs(dx) < 2 * Math.abs(dy) || (sel && !sel.isCollapsed)) return;
+    if (!way || (sel && !sel.isCollapsed)) return;
     swiped = true;
     setTimeout(() => (swiped = false), 400);
-    if ((dx < 0) !== rtl) next();
+    if (way === 'next') next();
     else prev();
   };
   const onClick = (ev) => {
