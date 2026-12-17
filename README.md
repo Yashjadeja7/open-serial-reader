@@ -12,6 +12,7 @@ It is a plain web app (HTML, CSS and JavaScript, no packages) built to **prove t
 - **Reads offline.** Chapters you open are kept on the device; **Save for offline** keeps a whole novel. Storage is shown per novel in Settings, with **Free up space**.
 - **Installs like an app** (its own icon and window), starts without internet, and offers **Reload** when a new version is ready. Links shared from other apps open in it.
 - **Your way of reading:** five themes (device, light, sepia, dark, true black), four device fonts including an easy-to-read one, text size, line spacing, width, indented or spaced paragraphs, justified text, and **scroll or turn pages** (tap the sides, swipe, or use the mouse wheel; "3 of 12" at the bottom). Changes show live while you read.
+- **Hands-free and keyboard reading:** arrow keys and Space turn pages or chapters, letters for bookmark, listen, contents and full screen (`?` lists them); swipe sideways for the next chapter; **Auto** scrolls by itself at a speed you set (a finger on the screen holds it); the screen stays on while you read; full screen where the browser allows.
 - **Highlights, notes, bookmarks and shelves**, saved in your Library file so they move with you.
 - **Read aloud** with the device's voices; recorded readings and voice notes when the author provides them.
 - **Discover** stories in signed catalogs, searched on the device.
@@ -96,7 +97,7 @@ npm test
 
 After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the list of files the installed app keeps for offline use, and its version, so installed copies offer "Reload" for the new version. (A test reminds you if you forget.)
 
-265 automated tests, no packages needed:
+274 automated tests, no packages needed:
 
 | File | What it checks |
 |---|---|
@@ -110,6 +111,7 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 | `tests/storage.test.js` | Offline copies on the device: read straight after saving, the one-time move out of localStorage, making room when the device is full, memory when there's no database, sizes per novel, what "Free up space" removes and keeps, saving a whole novel for offline. |
 | `tests/pwa.test.js` | Installing and starting offline: the service worker's file list and version match the app, every module is saved, the manifest (icons, shortcuts, share target), no inline scripts or styles; in a sandbox, the service worker answers the app's own files from its save, never touches authors' files, takes over only after "Reload", and puts the network first on localhost; links shared in from other apps. |
 | `tests/reading-settings.test.js` | How chapters look: defaults, five themes (each with a matching bar colour in the stylesheet), device fonts only, limits and steps for size and spacing, settings from older versions made valid, CSS variables and page attributes, "Reset to defaults". |
+| `tests/reader-nav.test.js` | Moving around while reading: every keyboard shortcut (and when they stay out of the way: typing, panels, Ctrl/Alt/Cmd, a focused button), right-to-left arrows, swipes versus scrolling, scrolling by itself (speed limits, whole pixels, page turns when due, pause and go on, stop at the end), and keeping the screen on (idle limit, busy, hidden tab, asked again). |
 | `tests/preview.test.js` | "Preview in Serial Reader": only the window that opened the app counts, previews that can't be used are refused in plain words, the writing desk from the settings opens straight away and any other is asked about, "Write your own story" hidden without a desk, a novel being previewed reads from the device even where an older version is online, and pictures from novel files kept on the device. |
 | `tests/hosting.test.js` | Hosting anywhere: settings from environment variables (defaults, lists, "none", typos stop the build), the GitHub Pages workflow reproducing the live demo, one header policy carried by `vercel.json` and `app/_headers` and matching the page's own, Vercel and Netlify set-up, the Docker image using the production server, and that server sending only the app's files with the headers. |
 | `tests/novel-cache.test.js` | A novel the reader opens again is fetched fresh after a minute (the 15-minute rule is only for automatic checks). |
@@ -122,11 +124,12 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 4. Go to **Open a link**, open *For testers: sample links*, and tap **An unlock link**. Chapter 4 now opens, and appears under **Unlocked** in your Library.
 5. In **Settings**, press **Save my Library**, then **Add a saved Library** with that file: nothing is lost or doubled.
 6. In a chapter, press **▶ Read aloud**, and try **Aa**: change the colours, font, size and spacing and watch the chapter change behind the panel; choose **Turn pages** and tap the right side of the screen. Select some words to highlight them (pick a colour, add a note), press **🔖 Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **My highlights and notes** in the Library.
-7. On a novel page, use **Add to a shelf**; open the shelf from the Library and try **Share this shelf**. Open *Alice* chapter 5 after a long break to see **Previously…**.
-8. On *Pride and Prejudice*, press **Save for offline**: all 61 chapters are saved on the device. **Settings → Storage on this device** shows the space used per novel, with **Free up space** (finished chapters and novels you don't follow) and **Remove**.
-9. On *The Salt Lantern* page, open **Read offline or share** and **Save a copy**. Then open http://localhost:8080/dev-sites/down/saltlantern.example to pretend the author's site is down, and reload the novel: it still works from the saved copy, and **Get a backup copy** fetches a checked copy from another site. Bring it back with `/dev-sites/up/saltlantern.example`.
-10. Unusual and hostile novels: open the *edge-case list* link on the Open screen and paste any of its links.
-11. With the [author app](https://github.com/Yashjadeja7/open-serial-author) running and its `READER_APP_URL` pointing here, press **Preview in Serial Reader** on a novel: this app opens in a new window, checks the copy, and shows it with a "Preview from your writing desk" banner. A desk other than the one in the settings is asked about first.
+7. Still in a chapter, press **⇣ Auto**: the text scrolls by itself (− and + change the speed; touch the screen to hold it). On a computer, press `?` for the keyboard shortcuts, then try → and Space. On a phone, swipe sideways for the next chapter.
+8. On a novel page, use **Add to a shelf**; open the shelf from the Library and try **Share this shelf**. Open *Alice* chapter 5 after a long break to see **Previously…**.
+9. On *Pride and Prejudice*, press **Save for offline**: all 61 chapters are saved on the device. **Settings → Storage on this device** shows the space used per novel, with **Free up space** (finished chapters and novels you don't follow) and **Remove**.
+10. On *The Salt Lantern* page, open **Read offline or share** and **Save a copy**. Then open http://localhost:8080/dev-sites/down/saltlantern.example to pretend the author's site is down, and reload the novel: it still works from the saved copy, and **Get a backup copy** fetches a checked copy from another site. Bring it back with `/dev-sites/up/saltlantern.example`.
+11. Unusual and hostile novels: open the *edge-case list* link on the Open screen and paste any of its links.
+12. With the [author app](https://github.com/Yashjadeja7/open-serial-author) running and its `READER_APP_URL` pointing here, press **Preview in Serial Reader** on a novel: this app opens in a new window, checks the copy, and shows it with a "Preview from your writing desk" banner. A desk other than the one in the settings is asked about first.
 
 ## Test novels
 
@@ -179,6 +182,10 @@ app/                 the app (served at /): upload this folder to host it
   js/reading-settings.js  themes, fonts, sizes, spacing, scroll or pages: rules and CSS variables
   js/views-display.js     the "Aa" controls (reading sheet and Settings)
   js/pager.js        turning pages: the chapter in screen-wide columns, taps, swipes, wheel
+  js/reader-keys.js  keyboard shortcuts while reading, and the "?" list
+  js/gestures.js     sideways swipes for chapters (and the rule page turns share)
+  js/autoscroll.js   scrolling by itself, in lines a minute, or turning pages when due
+  js/screen.js       full screen, and keeping the screen on while reading
   js/sheet.js        the bottom sheet used for Aa, notes and highlights
   js/marks.js        bookmarks, highlights, notes and shelves (readers §11–12)
   js/text-map.js     links the chapter on screen to its plain text, so highlights can be saved and found again

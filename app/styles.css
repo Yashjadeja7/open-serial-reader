@@ -699,3 +699,19 @@ body.paged .reader-bottom { z-index: 40; }
 .preview-banner { background: var(--accent-soft); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
 .preview-banner p { margin: 0; flex: 1 1 16rem; }
 .write-own.small { margin: 0.75rem 0 0; }
+
+/* Scrolling by itself (autoscroll.js): a small pill that stays while the bars hide */
+.autoscroll-bar { position: fixed; z-index: 45; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 0.75rem); transform: translateX(-50%); transition: bottom 0.25s ease; display: flex; align-items: center; gap: 0.15rem; padding: 0.25rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 6px 24px rgb(0 0 0 / 0.18); }
+.autoscroll-bar[hidden] { display: none; }
+body:not(.bars-hidden) .autoscroll-bar { bottom: calc(env(safe-area-inset-bottom) + 4.5rem); }
+.autoscroll-bar button { min-width: 44px; min-height: 44px; border-radius: 999px; border-color: transparent; background: transparent; font-size: 1.1rem; padding: 0.25rem 0.6rem; }
+.autoscroll-bar button:hover { background: var(--surface-2); }
+.auto-speed { font-size: 0.85rem; color: var(--muted); white-space: nowrap; padding: 0 0.35rem; font-variant-numeric: tabular-nums; }
+.auto-button[aria-pressed='true'] { color: var(--accent); }
+.full-toggle[aria-pressed='true'] { color: var(--accent); }
+
+/* The "?" list of keyboard shortcuts */
+kbd { font: 600 0.8rem/1 var(--ui); padding: 0.2rem 0.45rem; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: var(--surface-2); color: var(--text); }
+.shortcut-list { display: grid; grid-template-columns: max-content 1fr; gap: 0.6rem 1rem; margin: 0; align-items: baseline; }
+.shortcut-list dt { display: flex; gap: 0.3rem; }
+.shortcut-list dd { margin: 0; }

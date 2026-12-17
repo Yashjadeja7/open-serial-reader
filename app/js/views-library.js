@@ -15,6 +15,7 @@ import { storageSection } from './views-storage.js';
 import { readingSettingsCard } from './views-display.js';
 import { canInstall, install, isInstalled, installsFromShareMenu, onInstallChange } from './pwa.js';
 import { writingDesk } from './preview.js';
+import { canKeepScreenOn } from './screen.js';
 
 const SAMPLES = [
   ['The Salt Lantern (author web page)', 'https://saltlantern.example/'],
@@ -462,6 +463,8 @@ export function renderSettings(root) {
       h('h2', {}, 'Reading'),
       check('Show pictures in chapters', 'pictures'),
       check('Show novels for adults (18+) and novels with an unknown rating', 'showAdult'),
+      canKeepScreenOn() ? [check('Keep the screen on while reading', 'keepScreenOn'), h('p', { class: 'muted small' }, 'It can still sleep after 10 minutes without a touch, unless the chapter is being read aloud or is scrolling by itself.')] : null,
+      matchMedia('(hover: hover) and (pointer: fine)').matches ? h('p', { class: 'muted small' }, 'While reading, press ', h('kbd', {}, '?'), ' to see the keyboard shortcuts.') : null,
       h('label', {}, 'Show prices in ', select('currency', s.currency, [['', 'My region'], ['INR', 'Indian rupees'], ['USD', 'US dollars'], ['EUR', 'Euros'], ['GBP', 'British pounds']], (v) => updateSettings({ currency: v }))),
     ),
     h(

@@ -2,7 +2,7 @@
 // read-aloud, reading position, "read" marks, share links, and every unlock option for locked chapters.
 
 import { h, clear } from './dom.js';
-import { state, now, link, go, message, updateLibrary, saveLocalState, getNovel } from './app.js';
+import { state, now, link, go, message, updateLibrary, updateSettings, saveLocalState, getNovel } from './app.js';
 import * as L from './library.js';
 import { kindWords, ratingInfo, textDirection, entryLabel, neighbours, nextAfterDeleted, isLocked, unknownAccess, notePosition, recapFor } from './novel.js';
 import { enhanceChapter } from './views-marks.js';
@@ -20,6 +20,10 @@ import { openSheet, sheetOptions, sheetOpen } from './sheet.js';
 import { readingControls } from './views-display.js';
 import { createPager } from './pager.js';
 import { isUnchecked, UNCHECKED_WARNING } from './bundle-view.js';
+import { keyAction, shortcutList } from './reader-keys.js';
+import { watchSwipes } from './gestures.js';
+import { createAutoScroll, scrollMover, pageTurner, fasterSpeed, slowerSpeed, msPerPage } from './autoscroll.js';
+import { canFullScreen, isFullScreen, toggleFullScreen, canKeepScreenOn, keepScreenOn } from './screen.js';
 
 let active = null; // cleanup for the chapter on screen
 
@@ -121,13 +125,33 @@ export async function renderReader(root, params) {
   const voiceBox = (pos) => voiceNotes.filter((v) => notePosition(v.position) === pos).map((v) => audioPlayer(v.url, entry.source, `${v.title || 'Voice note'}${v.by ? ' · ' + v.by : ''}`));
 
   // Read-aloud keeps going paragraph by paragraph to the end of the chapter (speech.js).
-  const speaker = new Reader({ onState: (s) => (speechBar.dataset.state = s), reveal: (el) => reveal(el) });
-  const speechBar = speechControls(speaker, () => speakItems(), d.language);
+  let auto = null; // scrolling by itself (set up once the text is on screen)
+  const speaker = new Reader({
+    onState: (s) => {
+      speechBar.dataset.state = s;
+      if (s === 'playing' && auto) auto.stop(); // one hands-free mode at a time
+    },
+    reveal: (el) => reveal(el),
+  });
   function speakItems() {
     const els = [...page.querySelectorAll('.chapter-text > [data-paragraph]')];
     if (!state.settings.readNotesAloud) return els;
     return [...page.querySelectorAll('.notes-before .note-text > *')].concat(els, [...page.querySelectorAll('.notes-after .note-text > *')]);
   }
+  // Starts at the paragraph at the top of the screen and keeps going to the end of the chapter.
+  function startListening() {
+    const list = speakItems();
+    const from = Math.max(0, list.findIndex((el) => el.getBoundingClientRect().bottom > topOffset()));
+    speaker.start(list, { from, voiceName: state.settings.voice, lang: d.language, rate: state.settings.rate });
+  }
+  function toggleListening() {
+    if (!speechAvailable()) return;
+    const st = speechBar.dataset.state;
+    if (st === 'playing') speaker.pause();
+    else if (st === 'paused') speaker.resume();
+    else startListening();
+  }
+  const speechBar = speechControls(speaker, startListening);
 
   const narration = entry.extras && entry.extras.narration;
   const end = h('div', { class: 'end-marker', 'aria-hidden': 'true' });
@@ -162,7 +186,8 @@ export async function renderReader(root, params) {
     h('p', { class: 'muted small select-hint' }, 'Tip: select words to highlight them. Underlined names show who or what they are.'),
     navRow(address, prev, next, words),
   );
-  shell.fillBottom(speechBar, () => marks && marks.addBookmark(), () => marks && marks.addNote());
+  const autoButton = h('button', { type: 'button', class: 'auto-button', 'aria-pressed': 'false', 'aria-label': 'Scroll by itself', title: 'Scroll by itself (A)', onclick: () => toggleAuto() }, '⇣', h('span', { class: 'label' }, 'Auto'));
+  shell.fillBottom(speechBar, () => marks && marks.addBookmark(), () => marks && marks.addNote(), autoButton);
   marks = enhanceChapter({ textEl: text, address, entry, novel: d, fetchedAddress: loaded.fetchedAddress, chapters: loaded.entries.chapters, changedBox, onChange: () => shell.drawMarks(() => marks), reveal, topParagraph: () => topSpot().paragraph, position: () => fraction() });
 
   // Page-turn mode (Aa → Reading → Turn pages): pager.js lays the chapter out as pages.
@@ -197,6 +222,110 @@ export async function renderReader(root, params) {
       return el && { el, within: current.within };
     });
   }
+
+  // ---------- hands-free and keys: scrolling by itself, swipes, shortcuts, screen on ----------
+  const linePx = () => parseFloat(getComputedStyle(text).lineHeight) || 28;
+  const speed = () => state.settings.autoScrollSpeed;
+  const speedWords = () => (pager ? `A page every ${Math.round(msPerPage(speed(), page.clientHeight / linePx()) / 1000)} s` : `${speed()} lines a minute`);
+  const speedText = h('span', { class: 'auto-speed', 'aria-live': 'polite' });
+  const pauseButton = h('button', { type: 'button', class: 'auto-pause', onclick: () => (auto.state === 'running' ? auto.pause() : auto.resume()) });
+  const autoBar = h(
+    'div',
+    { class: 'autoscroll-bar', role: 'group', 'aria-label': 'Scrolling by itself', hidden: true, 'data-ui': '' },
+    h('button', { type: 'button', 'aria-label': 'Slower', title: 'Slower (−)', onclick: () => changeSpeed(slowerSpeed) }, '−'),
+    speedText,
+    h('button', { type: 'button', 'aria-label': 'Faster', title: 'Faster (+)', onclick: () => changeSpeed(fasterSpeed) }, '+'),
+    pauseButton,
+    h('button', { type: 'button', 'aria-label': 'Stop scrolling by itself', title: 'Stop', onclick: () => auto.stop() }, '✕'),
+  );
+  root.append(autoBar);
+  auto = createAutoScroll({
+    tick: pager
+      ? pageTurner({ speed, pageLines: () => page.clientHeight / linePx(), turn: () => pager.page < pager.pages - 1 && pager.next() })
+      : scrollMover({ speed, linePx, atEnd: () => end.getBoundingClientRect().top < window.innerHeight - 48 || window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2 }),
+    onState: (s) => {
+      autoBar.hidden = s === 'stopped';
+      autoButton.setAttribute('aria-pressed', String(s !== 'stopped'));
+      pauseButton.textContent = s === 'paused' ? '▶' : '❚❚';
+      pauseButton.setAttribute('aria-label', s === 'paused' ? 'Go on' : 'Pause');
+      speedText.textContent = speedWords();
+      if (s === 'running') document.body.classList.add('bars-hidden');
+      if (s === 'stopped') document.body.classList.remove('bars-hidden');
+    },
+  });
+  function toggleAuto() {
+    if (auto.state === 'stopped') {
+      speaker.stop();
+      auto.start();
+    } else auto.stop();
+  }
+  function changeSpeed(change) {
+    updateSettings({ autoScrollSpeed: change(speed()) });
+    speedText.textContent = speedWords();
+  }
+  // A finger on the screen holds it still; it goes on a moment after the finger lifts.
+  let held = false;
+  let resumeTimer = null;
+  const hold = (ev) => {
+    if (ev.target.closest && ev.target.closest('.autoscroll-bar')) return;
+    clearTimeout(resumeTimer);
+    if (auto.state === 'running') {
+      auto.pause();
+      held = true;
+    }
+    if (ev.type === 'wheel') letGo();
+  };
+  const letGo = () => {
+    if (!held) return;
+    clearTimeout(resumeTimer);
+    resumeTimer = setTimeout(() => {
+      held = false;
+      auto.resume();
+    }, 1500);
+  };
+  window.addEventListener('touchstart', hold, { passive: true });
+  window.addEventListener('touchend', letGo, { passive: true });
+  window.addEventListener('wheel', hold, { passive: true });
+
+  // Scroll mode: a sideways swipe goes to the next or previous chapter (pages: pager.js turns pages).
+  const goNext = () => next && go('read', { a: address, e: next.id });
+  const goPrev = () => prev && go('read', { a: address, e: prev.id });
+  const stopSwipes = pager ? () => {} : watchSwipes(page, { rtl: dir === 'rtl', onSwipe: (way) => (way === 'next' ? goNext() : goPrev()) });
+
+  // Down (or up) a screen, keeping two lines from the last screen.
+  function scrollScreen(way) {
+    const bars = document.body.classList.contains('bars-hidden') ? 0 : (document.querySelector('.reader-bar')?.offsetHeight || 0) + (document.querySelector('.reader-bottom')?.offsetHeight || 0);
+    window.scrollBy({ top: way * Math.max(80, window.innerHeight - bars - 2 * linePx()), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  const ACTIONS = {
+    forward: () => (pager ? pager.next() : goNext()),
+    back: () => (pager ? pager.prev() : goPrev()),
+    'screen-forward': () => (pager ? pager.next() : scrollScreen(1)),
+    'screen-back': () => (pager ? pager.prev() : scrollScreen(-1)),
+    bookmark: () => marks.addBookmark(),
+    listen: speechAvailable() ? toggleListening : null,
+    autoscroll: toggleAuto,
+    faster: () => auto.state !== 'stopped' && changeSpeed(fasterSpeed),
+    slower: () => auto.state !== 'stopped' && changeSpeed(slowerSpeed),
+    fullscreen: canFullScreen() ? toggleFullScreen : null,
+    contents: () => shell.openContents(),
+    shortcuts: () => showShortcuts(words),
+  };
+  const onKey = (ev) => {
+    const run = ACTIONS[keyAction(ev, { rtl: dir === 'rtl' })];
+    if (!run) return;
+    ev.preventDefault();
+    run();
+  };
+  document.addEventListener('keydown', onKey);
+
+  // Keep the screen on while reading (Settings), longer while reading aloud or scrolling by itself.
+  let screenKeeper = null;
+  const keepScreen = () => {
+    if (screenKeeper) screenKeeper.stop();
+    screenKeeper = state.settings.keepScreenOn && canKeepScreenOn() ? keepScreenOn({ busy: () => auto.state === 'running' || speechBar.dataset.state === 'playing' }) : null;
+  };
+  keepScreen();
 
   // Pictures: keep a 4:3 space while loading, then take their real shape (no jumping text).
   let userMoved = false;
@@ -288,6 +417,7 @@ export async function renderReader(root, params) {
   // Changing the look keeps the same paragraph on screen; switching scroll and pages redraws the chapter.
   const LOOK = new Set(['font', 'textSize', 'lineHeight', 'width', 'paragraphs', 'justify']);
   const onSettings = (ev) => {
+    if (ev.detail.includes('keepScreenOn')) keepScreen();
     if (ev.detail.includes('layout')) {
       savePosition();
       renderReader(root, { a: address, e: entry.id, ok: params.ok });
@@ -348,6 +478,15 @@ export async function renderReader(root, params) {
 
   active = () => {
     clearTimeout(timer);
+    clearTimeout(resumeTimer);
+    auto.stop();
+    autoBar.remove();
+    if (screenKeeper) screenKeeper.stop();
+    stopSwipes();
+    document.removeEventListener('keydown', onKey);
+    window.removeEventListener('touchstart', hold);
+    window.removeEventListener('touchend', letGo);
+    window.removeEventListener('wheel', hold);
     window.removeEventListener('scroll', onScroll);
     window.removeEventListener('osr-settings', onSettings);
     for (const ev of ['wheel', 'touchmove', 'keydown']) window.removeEventListener(ev, markMoved);
@@ -410,18 +549,33 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
   const marksBody = h('div', {});
   const marksPanel = h('aside', { class: 'side-panel marks-panel', 'aria-label': 'Your highlights and notes' }, panelHead('Your marks'), marksBody);
 
+  let opener = null; // focus goes back here when a panel closes
   function openPanel(p) {
     closePanels();
+    opener = document.activeElement;
     p.classList.add('open');
     backdrop.hidden = false;
     document.body.classList.remove('bars-hidden');
     (p.querySelector('[aria-current="true"]') || p.querySelector('a, button')).focus({ preventScroll: false });
   }
   function closePanels() {
+    const inside = [toc, marksPanel].some((p) => p.contains(document.activeElement));
     toc.classList.remove('open');
     marksPanel.classList.remove('open');
     backdrop.hidden = true;
+    if (inside) (opener && opener.isConnected && opener !== document.body ? opener : document.getElementById('main')).focus({ preventScroll: true });
+    opener = null;
   }
+
+  // Full screen hides the browser's own bars too (where the browser allows it; not on iPhone).
+  const fullButton = canFullScreen() ? h('button', { type: 'button', class: 'icon-button full-toggle', title: 'Full screen (F)', onclick: () => toggleFullScreen() }, '⛶') : null;
+  const onFullScreen = () => {
+    if (!fullButton) return;
+    fullButton.setAttribute('aria-pressed', String(isFullScreen()));
+    fullButton.setAttribute('aria-label', isFullScreen() ? 'Leave full screen' : 'Full screen');
+  };
+  onFullScreen();
+  document.addEventListener('fullscreenchange', onFullScreen);
 
   const bar = h(
     'header',
@@ -429,7 +583,8 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
     h('a', { class: 'button icon-button', href: link('novel', { a: address }), 'aria-label': `Back to ${d.title}` }, '←'),
     h('a', { class: 'bar-title', href: link('novel', { a: address }) }, h('strong', {}, d.title), h('span', {}, `${entryLabel(entry, words)} · ${entry.title}`)),
     minutesEl,
-    h('button', { type: 'button', class: 'icon-button panel-toggle', 'aria-label': words.Many, title: words.Many, onclick: () => openPanel(toc) }, '☰'),
+    fullButton,
+    h('button', { type: 'button', class: 'icon-button panel-toggle', 'aria-label': words.Many, title: `${words.Many} (T)`, onclick: () => openPanel(toc) }, '☰'),
     h('button', { type: 'button', class: 'icon-button panel-toggle', 'aria-label': 'Your highlights and notes', title: 'Your highlights and notes', onclick: () => openPanel(marksPanel) }, '🖍'),
   );
 
@@ -455,7 +610,8 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
     setPageNumber(n, of) {
       pageFoot.textContent = of > 1 ? `${n} of ${of}` : '';
     },
-    fillBottom(speechBar, addBookmark, addNote) {
+    openContents: () => openPanel(toc),
+    fillBottom(speechBar, addBookmark, addNote, autoButton) {
       clear(
         bottom,
         navLink(prev, 'Previous', '‹', 'nav-prev'),
@@ -464,7 +620,8 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
           { class: 'bottom-group' },
           display,
           speechBar,
-          h('button', { type: 'button', onclick: addBookmark, 'aria-label': 'Bookmark this spot', title: 'Bookmark this spot' }, '🔖', h('span', { class: 'label' }, 'Bookmark')),
+          autoButton,
+          h('button', { type: 'button', onclick: addBookmark, 'aria-label': 'Bookmark this spot', title: 'Bookmark this spot (B)' }, '🔖', h('span', { class: 'label' }, 'Bookmark')),
           h('button', { type: 'button', onclick: addNote, 'aria-label': 'Add a note', title: 'Add a note' }, '✎', h('span', { class: 'label' }, 'Note')),
         ),
         navLink(next, 'Next', '›', 'nav-next'),
@@ -506,6 +663,7 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
     keepBars: () => sheetOpen() || toc.classList.contains('open') || marksPanel.classList.contains('open'),
     cleanup() {
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('fullscreenchange', onFullScreen);
       document.body.classList.remove('reading', 'bars-hidden', 'paged');
       document.documentElement.classList.remove('paged');
     },
@@ -525,14 +683,8 @@ function audioPlayer(url, base, label) {
   return h('div', { class: 'audio' }, h('p', { class: 'small' }, label), audio, status);
 }
 
-function speechControls(speaker, items, lang) {
+function speechControls(speaker, start) {
   if (!speechAvailable()) return h('button', { type: 'button', disabled: true, title: "This browser can't read aloud", 'aria-label': "This browser can't read aloud" }, '▶');
-  // Starts at the paragraph at the top of the screen and keeps going to the end of the chapter.
-  const start = () => {
-    const list = items();
-    const from = Math.max(0, list.findIndex((el) => el.getBoundingClientRect().bottom > topOffset()));
-    speaker.start(list, { from, voiceName: state.settings.voice, lang, rate: state.settings.rate });
-  };
   const btn = (cls, onclick, glyph, label) => h('button', { type: 'button', class: cls, onclick, 'aria-label': label, title: label }, glyph, h('span', { class: 'label' }, label));
   return h(
     'div',
@@ -541,6 +693,14 @@ function speechControls(speaker, items, lang) {
     btn('when-playing', () => speaker.pause(), '❚❚', 'Pause'),
     btn('when-paused', () => speaker.resume(), '▶', 'Resume'),
     btn('when-active', () => speaker.stop(), '■', 'Stop'),
+  );
+}
+
+// The "?" sheet: every keyboard shortcut.
+function showShortcuts(words) {
+  openSheet(
+    'Keyboard shortcuts',
+    h('dl', { class: 'shortcut-list' }, shortcutList(words).map(([keys, what]) => [h('dt', {}, keys.split(' ').map((k) => h('kbd', {}, k))), h('dd', {}, what)])),
   );
 }
 

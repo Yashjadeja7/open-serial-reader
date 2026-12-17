@@ -9,6 +9,7 @@
 import { emptyLibrary } from './library.js';
 import { createFileStore, openDeviceBackend } from './file-store.js';
 import { READING_DEFAULTS, normalizeReading } from './reading-settings.js';
+import { SPEED, normalizeSpeed } from './autoscroll.js';
 
 const memory = new Map();
 const KEY = { library: 'osr.library', local: 'osr.local', settings: 'osr.settings' };
@@ -41,6 +42,8 @@ export const DEFAULT_SETTINGS = {
   voice: '',
   rate: 1,
   currency: '',
+  keepScreenOn: true, // while reading, where the browser can (screen.js)
+  autoScrollSpeed: SPEED.start, // lines a minute (autoscroll.js)
 };
 
 export const loadLibrary = () => read(KEY.library, emptyLibrary());
@@ -52,7 +55,7 @@ export const saveLocal = (local) => write(KEY.local, local);
 
 export function loadSettings() {
   const s = { ...DEFAULT_SETTINGS, ...read(KEY.settings, {}) };
-  return { ...s, ...normalizeReading(s) };
+  return { ...s, ...normalizeReading(s), autoScrollSpeed: normalizeSpeed(s.autoScrollSpeed), keepScreenOn: s.keepScreenOn !== false };
 }
 export const saveSettings = (s) => write(KEY.settings, s);
 

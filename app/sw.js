@@ -10,7 +10,7 @@
 //
 // VERSION and FILES are written by tools/stamp-sw.mjs; a test checks they match the files in app/.
 
-const VERSION = 'eda19b64620c';
+const VERSION = '2acfdd149a9f';
 const FILES = [
   'icon.svg',
   'icons/apple-touch-icon.png',
