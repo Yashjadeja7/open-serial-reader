@@ -1,0 +1,130 @@
+// Serial Reader's service worker: lets the app open and work without internet, and be installed.
+//
+// - The app's own files (the "shell": pages, styles, code, icons) are saved when a version installs
+//   and served from that save, so the app starts instantly, even offline.
+// - A new version waits until the reader chooses "Reload" (the app shows the prompt), so a chapter is
+//   never swapped out from under them.
+// - Novel files, chapters and pictures from authors' sites are never touched here. The app fetches them
+//   itself, asking the host "has this changed?" each time (core 12.3.1), and keeps its own offline copies.
+// - On this computer (localhost) the network comes first, so changes show up while developing.
+//
+// VERSION and FILES are written by tools/stamp-sw.mjs; a test checks they match the files in app/.
+
+const VERSION = 'e174e1e1e63b';
+const FILES = [
+  'icon.svg',
+  'icons/apple-touch-icon.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/maskable-192.png',
+  'icons/maskable-512.png',
+  'index.html',
+  'js/app.js',
+  'js/bundle-view.js',
+  'js/catalogs.js',
+  'js/checker.js',
+  'js/copies.js',
+  'js/dom.js',
+  'js/file-store.js',
+  'js/lib/directory.js',
+  'js/lib/library-merge.js',
+  'js/lib/offers.js',
+  'js/lib/serial-markdown.js',
+  'js/lib/share.js',
+  'js/library.js',
+  'js/main.js',
+  'js/marks.js',
+  'js/money.js',
+  'js/net.js',
+  'js/novel-cache.js',
+  'js/novel.js',
+  'js/offline.js',
+  'js/open-link.js',
+  'js/permanence.js',
+  'js/pwa.js',
+  'js/reviews.js',
+  'js/service.js',
+  'js/speech.js',
+  'js/store.js',
+  'js/text-map.js',
+  'js/text-view.js',
+  'js/views-discover.js',
+  'js/views-library.js',
+  'js/views-marks.js',
+  'js/views-novel.js',
+  'js/views-reader.js',
+  'js/views-reviews.js',
+  'js/views-storage.js',
+  'js/zip.js',
+  'manifest.webmanifest',
+  'styles.css',
+];
+
+const SHELL = `shell-${VERSION}`;
+const RUNTIME = 'runtime'; // the host's config.json: newest when online, last copy when offline
+const SCOPE = new URL(self.registration ? self.registration.scope : './', self.location.href);
+const DEV = ['localhost', '127.0.0.1', '[::1]'].includes(self.location.hostname);
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(SHELL).then((cache) => cache.addAll(FILES.map((f) => new Request(new URL(f, SCOPE), { cache: 'reload' })))));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      for (const key of await caches.keys()) if (key.startsWith('shell-') && key !== SHELL) await caches.delete(key);
+      await self.clients.claim();
+    })(),
+  );
+});
+
+// The page says when the reader pressed "Reload" on the update prompt.
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'skip-waiting') self.skipWaiting();
+});
+
+// The shell file a request is for ('index.html', 'js/app.js', …), 'config.json', or null for anything else.
+function shellFileFor(request) {
+  const url = new URL(request.url);
+  if (url.origin !== SCOPE.origin || !url.pathname.startsWith(SCOPE.pathname)) return null;
+  const rel = url.pathname.slice(SCOPE.pathname.length);
+  if (request.mode === 'navigate') return rel === '' || rel === 'index.html' ? 'index.html' : null;
+  if (rel === 'config.json') return rel;
+  return FILES.includes(rel) ? rel : null;
+}
+
+async function fromShell(file, request) {
+  const key = new URL(file, SCOPE).href;
+  if (DEV) {
+    try {
+      const fresh = await fetch(request.mode === 'navigate' ? key : request, { cache: 'no-cache' });
+      if (fresh.ok) {
+        (await caches.open(SHELL)).put(key, fresh.clone());
+        return fresh;
+      }
+    } catch {
+      /* offline: use the saved copy */
+    }
+  }
+  const saved = await caches.match(key, { cacheName: SHELL, ignoreSearch: true });
+  return saved || fetch(request);
+}
+
+async function networkFirst(request) {
+  try {
+    const fresh = await fetch(request);
+    if (fresh.ok) (await caches.open(RUNTIME)).put(request.url, fresh.clone());
+    return fresh;
+  } catch {
+    const saved = await caches.match(request.url, { cacheName: RUNTIME });
+    return saved || Response.error();
+  }
+}
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const file = shellFileFor(request);
+  if (!file) return; // authors' sites, the dev server's test hosts, everything else: untouched
+  event.respondWith(file === 'config.json' ? networkFirst(request) : fromShell(file, request));
+});

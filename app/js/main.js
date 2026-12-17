@@ -3,6 +3,7 @@
 import { state, applySettings, currentRoute, updateSettings } from './app.js';
 import { loadTestHosts } from './net.js';
 import { prepareFiles } from './store.js';
+import { startPwa, sharedLink, install, canInstall, onInstallChange } from './pwa.js';
 import { renderLibrary, renderOpen, renderSettings, renderList } from './views-library.js';
 import { renderNovel, renderAuthor } from './views-novel.js';
 import { renderReader, leaveReader } from './views-reader.js';
@@ -41,6 +42,13 @@ async function show() {
 }
 
 async function start() {
+  // A link shared into the app from another app (share_target) opens like a pasted link.
+  const shared = sharedLink(location.search);
+  if (location.search) history.replaceState(null, '', location.pathname + (shared ? `#/open?link=${encodeURIComponent(shared)}` : location.hash));
+  const installButton = document.getElementById('install-app');
+  installButton.addEventListener('click', () => install());
+  onInstallChange(() => (installButton.hidden = !canInstall()));
+  startPwa();
   applySettings();
   prepareFiles(); // opens saved copies (and moves any an older version kept in localStorage)
   // Optional settings from whoever hosts this copy of the app (for example a live demo): config.json next to index.html.

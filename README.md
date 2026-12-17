@@ -6,6 +6,16 @@ It is a plain web app (HTML, CSS and JavaScript, no packages) built to **prove t
 
 > **Try it live:** https://yashjadeja7.github.io/open-serial-reader/ (opens with example novels published by the author app).
 
+## What it does
+
+- **Follow novels from any author's site** and see them together in a Library: Continue reading, New chapters, Unlocked.
+- **Reads offline.** Chapters you open are kept on the device; **Save for offline** keeps a whole novel. Storage is shown per novel in Settings, with **Free up space**.
+- **Installs like an app** (its own icon and window), starts without internet, and offers **Reload** when a new version is ready. Links shared from other apps open in it.
+- **Highlights, notes, bookmarks and shelves**, saved in your Library file so they move with you.
+- **Read aloud** with the device's voices; recorded readings and voice notes when the author provides them.
+- **Discover** stories in signed catalogs, searched on the device.
+- **Private by design:** no account, no analytics; nothing leaves the device except requests to authors' own sites.
+
 ## Why this exists
 
 This project is my way of giving back to the web novel community.
@@ -44,7 +54,9 @@ Then open **http://localhost:8080/**. (Different port: `PORT=8090 npm start`. Sp
 npm test
 ```
 
-232 automated tests, no packages needed:
+After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the list of files the installed app keeps for offline use, and its version, so installed copies offer "Reload" for the new version. (A test reminds you if you forget.)
+
+242 automated tests, no packages needed:
 
 | File | What it checks |
 |---|---|
@@ -56,11 +68,12 @@ npm test
 | `tests/marks.test.js` | Bookmarks, highlights and notes (finding a passage again after an edit with the spec's `findQuote`, "the passage changed"), shelves and sharing a shelf as a reading list, export/import and merging of both (checked against the spec's schemas), the chapter text map matching the reference plain text for every vector, spoiler-safe glossary names, "Previously…" recaps, and licences in plain words. |
 | `tests/discovery.test.js` | Catalogs added by link: key pinned from the link, signature checked against the maintainer, changed, re-keyed, unsigned-when-promised and older catalogs refused, parts checked by hash; searching on the device with no network at all; filters, sorts and the standard lists; directories; reviews, chapter reviews and author replies (only from the novel's own host). |
 | `tests/storage.test.js` | Offline copies on the device: read straight after saving, the one-time move out of localStorage, making room when the device is full, memory when there's no database, sizes per novel, what "Free up space" removes and keeps, saving a whole novel for offline. |
+| `tests/pwa.test.js` | Installing and starting offline: the service worker's file list and version match the app, every module is saved, the manifest (icons, shortcuts, share target), no inline scripts or styles; in a sandbox, the service worker answers the app's own files from its save, never touches authors' files, takes over only after "Reload", and puts the network first on localhost; links shared in from other apps. |
 | `tests/novel-cache.test.js` | A novel the reader opens again is fetched fresh after a minute (the 15-minute rule is only for automatic checks). |
 
 ## A five-minute tour (for testers)
 
-1. Open the app. The empty Library shows **Stories to try**. Tap *The Salt Lantern*.
+1. Open the app. In Chrome or Edge, **Install app** appears in the top bar (on iPhone: Share → Add to Home Screen). Once installed or visited, the app opens without internet. The empty Library shows **Stories to try**. Tap *The Salt Lantern*.
 2. Press **Follow**, then **Start reading**. Chapter 1 has a picture. Scroll halfway, go back to **Library**: *Continue reading* remembers your place.
 3. Open chapter 4: it's locked and lists all eight ways to get it.
 4. Go to **Open a link**, open *For testers: sample links*, and tap **An unlock link**. Chapter 4 now opens, and appears under **Unlocked** in your Library.
@@ -95,7 +108,9 @@ The classics are in the public domain. They were converted with `node tools/make
 
 ```
 app/                 the app (served at /)
-  index.html, styles.css
+  index.html, styles.css, manifest.webmanifest, icon.svg, icons/
+  sw.js              service worker: the app's own files for offline start; never authors' files
+  js/pwa.js          installing ("Install app"), "A new version is ready: Reload", links shared in from other apps
   js/lib/            the spec repo's reference code, unchanged except module lines
   js/net.js          fetching files (and mapping test hosts)
   js/open-link.js    step 1: open any link

@@ -12,6 +12,7 @@ import { voices, speechAvailable, onVoicesChanged } from './speech.js';
 import { openBundleFile } from './bundle-view.js';
 import { shelvesSection, marksCount } from './views-marks.js';
 import { storageSection } from './views-storage.js';
+import { canInstall, install, isInstalled, installsFromShareMenu, onInstallChange } from './pwa.js';
 
 const SAMPLES = [
   ['The Salt Lantern (author web page)', 'https://saltlantern.example/'],
@@ -456,6 +457,7 @@ export function renderSettings(root) {
       h('label', {}, 'Speed ', h('input', { type: 'range', min: '0.6', max: '1.8', step: '0.1', value: s.rate, oninput: (ev) => updateSettings({ rate: Number(ev.target.value) }) })),
       check("Also read the author's notes", 'readNotesAloud'),
     ),
+    installSection(),
     h(
       'section',
       { class: 'card form' },
@@ -467,6 +469,24 @@ export function renderSettings(root) {
     storageSection(),
     backupSection(() => renderSettings(root)),
   );
+}
+
+// Installing gives the app its own icon and window, and makes it open without internet.
+function installSection() {
+  if (isInstalled()) return null;
+  const body = h('div', {});
+  const draw = () =>
+    clear(
+      body,
+      canInstall()
+        ? h('button', { type: 'button', class: 'primary', onclick: () => install() }, 'Install app')
+        : installsFromShareMenu()
+          ? h('p', {}, 'On iPhone or iPad: in Safari, tap ', h('strong', {}, 'Share'), ', then ', h('strong', {}, 'Add to Home Screen'), '.')
+          : h('p', { class: 'muted small' }, "If your browser offers it, use its menu: Install app, or Add to Home screen. Some browsers can't install apps."),
+    );
+  draw();
+  const stop = onInstallChange(() => (body.isConnected ? draw() : stop()));
+  return h('section', { class: 'card' }, h('h2', {}, 'Install the app'), h('p', {}, 'Get Serial Reader on your home screen or desktop, in its own window. It opens even without internet.'), body);
 }
 
 function registerFollowLinks(status) {

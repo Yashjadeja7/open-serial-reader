@@ -194,6 +194,20 @@ body.reading .toast { bottom: calc(5rem + env(safe-area-inset-bottom)); }
 .app-nav a[aria-current='page'] { color: var(--accent); background: var(--accent-soft); }
 .app-nav svg { width: 20px; height: 20px; flex: none; }
 #theme-toggle { margin-left: auto; }
+.install-button { margin-left: auto; min-height: 36px; padding: 0.35rem 0.85rem; font-size: 0.88rem; background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.install-button[hidden] { display: none; }
+.install-button:not([hidden]) + #theme-toggle { margin-left: 0; }
+.update-bar {
+  position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 70;
+  display: flex; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; justify-content: center;
+  width: max-content; max-width: calc(100vw - 1.5rem); padding: 0.5rem 0.5rem 0.5rem 1.1rem;
+  background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-lift);
+  animation: toast-in 0.2s ease-out;
+}
+.update-bar .primary { min-height: 40px; }
+@media (max-width: 40rem) { .install-button { min-height: 44px; } }
+@media (max-width: 40rem) { .update-bar { bottom: calc(var(--nav-h) + 1rem + env(safe-area-inset-bottom)); } }
+body.reading .update-bar { bottom: calc(5rem + env(safe-area-inset-bottom)); }
 
 main { max-width: 72rem; margin: 0 auto; padding: 1rem max(1rem, env(safe-area-inset-left)) 4rem; outline: none; }
 
