@@ -30,6 +30,7 @@ jobs:
           FEATURED_LIST: 'https://yashjadeja7.github.io/open-serial/demo/featured.json'
           CATALOGS: 'https://yashjadeja7.github.io/open-serial/demo/catalog.json#key=icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8'
           AUTHOR_APP_URL: 'https://yashjadeja7.github.io/open-serial-author/'
+          APP_URL: 'https://yashjadeja7.github.io/open-serial-reader/'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

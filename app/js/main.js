@@ -12,6 +12,7 @@ import { closeSheet } from './sheet.js';
 import { shownTheme, isDarkTheme } from './reading-settings.js';
 import { renderDiscover } from './views-discover.js';
 import { renderPreview } from './views-preview.js';
+import { renderConnected, takeReturn } from './views-connect.js';
 import { withDefaults } from './config.js';
 import { showKeptPictures } from './pictures.js';
 
@@ -29,6 +30,7 @@ const ROUTES = {
   discover: renderDiscover,
   shelf: renderShelf,
   preview: renderPreview,
+  connected: renderConnected,
 };
 
 async function show() {
@@ -48,9 +50,12 @@ async function show() {
 }
 
 async function start() {
-  // A link shared into the app from another app (share_target) opens like a pasted link.
-  const shared = sharedLink(location.search);
-  if (location.search) history.replaceState(null, '', location.pathname + (shared ? `#/open?link=${encodeURIComponent(shared)}` : location.hash));
+  // Back from the author's site after buying, restoring or signing in (connect flow): the one-time
+  // code leaves the address bar at once. Otherwise a link shared into the app from another app
+  // (share_target) opens like a pasted link.
+  const returned = takeReturn(location.search);
+  const shared = returned ? null : sharedLink(location.search);
+  if (location.search) history.replaceState(null, '', location.pathname + (returned || (shared ? `#/open?link=${encodeURIComponent(shared)}` : location.hash)));
   const installButton = document.getElementById('install-app');
   installButton.addEventListener('click', () => install());
   onInstallChange(() => (installButton.hidden = !canInstall()));

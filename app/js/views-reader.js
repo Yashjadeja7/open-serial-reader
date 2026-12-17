@@ -1,7 +1,7 @@
 // Reading a chapter (app-maker steps 4–6): warnings first, safe text, author notes, audio extras,
 // read-aloud, reading position, "read" marks, share links, and every unlock option for locked chapters.
 
-import { h, clear } from './dom.js';
+import { h, clear, domainOf } from './dom.js';
 import { state, now, link, go, message, updateLibrary, updateSettings, saveLocalState, getNovel } from './app.js';
 import * as L from './library.js';
 import { kindWords, ratingInfo, textDirection, entryLabel, neighbours, nextAfterDeleted, isLocked, unknownAccess, notePosition, recapFor } from './novel.js';
@@ -23,6 +23,7 @@ import { isUnchecked, UNCHECKED_WARNING } from './bundle-view.js';
 import { keyAction, shortcutList } from './reader-keys.js';
 import { watchSwipes } from './gestures.js';
 import { createAutoScroll, scrollMover, pageTurner, fasterSpeed, slowerSpeed, msPerPage } from './autoscroll.js';
+import { canConnect, startTrip, restoreButton } from './views-connect.js';
 import { canFullScreen, isFullScreen, toggleFullScreen, canKeepScreenOn, keepScreenOn } from './screen.js';
 
 let active = null; // cleanup for the chapter on screen
@@ -714,12 +715,32 @@ function navRow(address, prev, next, words) {
   );
 }
 
+// What each way of unlocking does at the author's site (connect.js), and the words on its button.
+const TRIP = {
+  chapter: (entry) => ({ action: 'unlock', entry: entry.id, label: 'Buy' }),
+  subscription: (entry, o) => ({ action: 'unlock', entry: entry.id, offer: o.id, label: 'Join' }),
+  pass: (entry, o) => ({ action: 'unlock', entry: entry.id, offer: o.id, label: 'Get it' }),
+  bundle: (entry, o) => ({ action: 'unlock', entry: entry.id, offer: o.id, label: 'Buy' }),
+  book: (entry, o) => ({ action: 'unlock', entry: entry.id, offer: o.id, label: 'Buy' }),
+  wait: (entry) => ({ action: 'unlock', entry: entry.id, label: 'Start waiting' }),
+};
+
 function lockedPanel(address, d, entry, words) {
   const locale = navigator.language;
   const guess = guessCurrency(locale);
   const prefs = { locale, currency: state.settings.currency || guess.currency, region: guess.region };
-  const options = unknownAccess(entry) ? [] : unlockOptions(d, entry).map((o) => describeOption(o, prefs)).filter(Boolean);
-  const giftable = options.some((o) => o.gift);
+  const connect = canConnect(address, d);
+  const options = (unknownAccess(entry) ? [] : unlockOptions(d, entry))
+    .map((o) => ({ o, words: describeOption(o, prefs) }))
+    .filter((x) => x.words);
+  const buy = (o) => {
+    const make = connect && TRIP[o.route];
+    if (!make || (o.offer && !o.offer.id)) return null;
+    const { label, ...what } = make(entry, o.offer || {});
+    return h('button', { type: 'button', class: 'primary', onclick: () => startTrip(address, d, what) }, label);
+  };
+  const gift = (o) => (connect && o.offer && o.offer.giftable && o.offer.id ? h('button', { type: 'button', class: 'gift-button', onclick: () => startTrip(address, d, { action: 'gift', offer: o.offer.id }) }, '🎁 Give as a gift') : null);
+  const waits = options.some(({ o }) => o.route === 'wait');
   return h(
     'section',
     { class: 'card locked-panel' },
@@ -728,12 +749,32 @@ function lockedPanel(address, d, entry, words) {
     options.length
       ? [
           h('p', {}, 'Ways to read it:'),
-          h('ul', { class: 'unlock-options' }, options.map((o) => h('li', { class: 'option' }, h('span', { class: 'option-title' }, o.title), o.price ? h('span', { class: 'price' }, o.price) : null, o.detail ? h('span', { class: 'muted small option-detail' }, o.detail) : null, o.gift ? h('span', { class: 'tag' }, 'Can be a gift') : null))),
-          h('p', { class: 'muted small' }, "You'll unlock it on the author's own site. Unlocking from inside this app is coming soon."),
-          giftable ? h('p', { class: 'muted small' }, 'Someone can also give it to you as a gift.') : null,
+          h(
+            'ul',
+            { class: 'unlock-options' },
+            options.map(({ o, words: w }) =>
+              h(
+                'li',
+                { class: 'option' },
+                h('span', { class: 'option-title' }, w.title),
+                w.price ? h('span', { class: 'price' }, w.price) : null,
+                w.detail ? h('span', { class: 'muted small option-detail' }, w.detail) : null,
+                w.gift && !connect ? h('span', { class: 'tag' }, 'Can be a gift') : null,
+                buy(o) || gift(o) ? h('span', { class: 'option-actions' }, buy(o), gift(o)) : null,
+              ),
+            ),
+          ),
+          connect
+            ? h('p', { class: 'muted small' }, `You'll pay on the author's own site (${domainOf(address)}), then come straight back here.${waits ? ' To wait for it free, you sign in there.' : ''}`)
+            : h('p', { class: 'muted small' }, "You'll unlock it on the author's own site."),
         ]
       : h('p', {}, "This app can't unlock this one yet."),
-    h('p', { class: 'small' }, 'Already unlocked it? ', h('a', { href: link('open') }, 'Paste the unlock link you were given')),
+    h(
+      'p',
+      { class: 'small locked-more' },
+      connect ? [h('span', {}, 'Bought it before? '), restoreButton(address, d, 'Restore access'), h('span', {}, ' · ')] : 'Already unlocked it? ',
+      h('a', { href: link('open') }, connect ? 'Paste an unlock or gift link' : 'Paste the unlock link you were given'),
+    ),
   );
 }
 

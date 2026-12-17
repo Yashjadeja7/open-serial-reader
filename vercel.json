@@ -69,6 +69,15 @@
           "value": "no-cache"
         }
       ]
+    },
+    {
+      "source": "/openserial-client.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
     }
   ]
 }

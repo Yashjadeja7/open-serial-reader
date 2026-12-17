@@ -1,9 +1,11 @@
 // The Library home (readers 3.2), the "Open a link" screen, and Settings (with Library export/import).
 
-import { h, clear, toast } from './dom.js';
+import { h, clear, toast, domainOf } from './dom.js';
 import { state, now, link, go, message, updateLibrary, updateSettings, saveLocalState, getNovel, metaEntries } from './app.js';
 import * as L from './library.js';
 import { openLink } from './open-link.js';
+import { parseGiftLink, connectAddresses } from './connect.js';
+import { startTrip } from './views-connect.js';
 import { canCheck, afterCheck } from './checker.js';
 import { fetchFile, parseJson, toNetwork } from './net.js';
 import { getProfile, getFile } from './service.js';
@@ -29,6 +31,9 @@ const SAMPLES = [
 
 export async function openAndGo(input, statusEl) {
   if (statusEl) clear(statusEl, h('span', { class: 'muted' }, 'Opening…'));
+  // A gift link someone sent: the author's connect page with a gift code (monetization 7.7).
+  const gift = parseGiftLink(input);
+  if (gift) return offerGift(gift, statusEl);
   const result = await openLink(input);
   if (result.error) {
     if (statusEl) clear(statusEl, h('p', { class: 'problem', role: 'alert' }, message(result.error)));
@@ -49,6 +54,25 @@ export async function openAndGo(input, statusEl) {
   state.novels.delete(result.address);
   if (result.entry) return go('read', { a: result.address, e: result.entry, p: result.paragraph });
   return go('novel', { a: result.address });
+}
+
+async function offerGift(gift, statusEl) {
+  const say = (...c) => (statusEl ? clear(statusEl, ...c) : null);
+  const loaded = await getNovel(gift.novel);
+  if (loaded.error) return say(h('p', { class: 'problem', role: 'alert' }, message(loaded.error)));
+  const d = loaded.data;
+  const connect = connectAddresses(d, loaded.address);
+  // The gift must come from the novel's own connect page, or it isn't the author's gift.
+  if (!connect || connect.page !== gift.page) return say(h('p', { class: 'problem', role: 'alert' }, "This gift link isn't from the novel's own site, so it can't be trusted."));
+  say(
+    h(
+      'div',
+      { class: 'card gift-card' },
+      h('h2', {}, '🎁 A gift for you'),
+      h('p', {}, `Someone gave you ${d.title ? `“${d.title}”` : 'a novel'}. Accept it on the author's site (${domainOf(loaded.address)}); you won't pay anything.`),
+      h('p', { class: 'button-row' }, h('button', { type: 'button', class: 'primary', onclick: () => startTrip(loaded.address, d, { action: 'unlock', gift: gift.gift, back: link('novel', { a: loaded.address }) }) }, 'Accept the gift'), h('a', { class: 'button', href: link('novel', { a: loaded.address }) }, 'See the novel first')),
+    ),
+  );
 }
 
 function openBox({ autofocus } = {}) {

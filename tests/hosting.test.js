@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { configFromEnv, SETTINGS } from '../tools/write-config.mjs';
+import { configFromEnv, clientFromEnv, SETTINGS } from '../tools/write-config.mjs';
 import { vercelConfig, headersFile, readPolicy } from '../tools/hosting-files.mjs';
 import { createStaticServer } from '../server/static-server.js';
 import { shellFiles } from '../tools/stamp-sw.mjs';
@@ -63,7 +63,9 @@ test('the GitHub Pages workflow writes exactly the live demo settings with the s
   assert.match(yml, /path: app\n/);
   const env = Object.fromEntries([...yml.matchAll(/^\s+([A-Z_]+): '([^']*)'$/gm)].map((m) => [m[1], m[2]]));
   assert.deepEqual(configFromEnv(env), { ...DEFAULT_CONFIG, featured: DEMO.featured, catalogs: [DEMO.catalog], authorApp: DEMO.desk });
-  assert.deepEqual(Object.keys(env).sort(), ['AUTHOR_APP_URL', 'CATALOGS', 'FEATURED_LIST']);
+  assert.deepEqual(Object.keys(env).sort(), ['APP_URL', 'AUTHOR_APP_URL', 'CATALOGS', 'FEATURED_LIST']);
+  // The live demo publishes its client info, so readers come back to it after buying.
+  assert.equal(clientFromEnv(env).client_id, 'https://yashjadeja7.github.io/open-serial-reader/openserial-client.json');
 });
 
 test('the header policy is the page policy, plus what only a header can say', () => {
@@ -72,7 +74,7 @@ test('the header policy is the page policy, plus what only a header can say', ()
   assert.equal(policy.headers['X-Content-Type-Options'], 'nosniff');
   assert.equal(policy.headers['Referrer-Policy'], 'no-referrer');
   assert.match(policy.headers['Permissions-Policy'], /camera=\(\)/);
-  assert.deepEqual(policy.noCache, ['/', '/index.html', '/sw.js', '/config.json', '/manifest.webmanifest']);
+  assert.deepEqual(policy.noCache, ['/', '/index.html', '/sw.js', '/config.json', '/manifest.webmanifest', '/openserial-client.json']);
   // Cutting the opener would break "Preview in Serial Reader" from the writing desk.
   assert.ok(!Object.keys(policy.headers).some((k) => /cross-origin-opener/i.test(k)));
 });

@@ -360,6 +360,16 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem max(1rem, env(safe-area-i
 .option-title { font-weight: 600; }
 .option .price { font-weight: 700; text-align: right; white-space: nowrap; color: var(--accent); }
 .option-detail, .option .tag { grid-column: 1 / -1; justify-self: start; margin: 0; }
+.option-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
+.option-actions button { min-height: 44px; }
+.locked-more { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.4rem; }
+.support { margin-top: 2rem; }
+.connect-card { max-width: 36rem; margin: 2rem auto; }
+.button-row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.gift-link { width: 100%; font: inherit; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); margin: 0.25rem 0 0.75rem; }
+.gifts { margin-top: 1rem; }
+.gifts .link-button { min-height: 44px; }
+.gift-card h2 { margin-top: 0; }
 .summary-teaser { font: italic 1.05rem/1.5 var(--serif); color: var(--muted); }
 
 /* ---------- storage: save for offline, Settings card ---------- */

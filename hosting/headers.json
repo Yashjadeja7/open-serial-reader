@@ -11,6 +11,7 @@
     "/index.html",
     "/sw.js",
     "/config.json",
-    "/manifest.webmanifest"
+    "/manifest.webmanifest",
+    "/openserial-client.json"
   ]
 }

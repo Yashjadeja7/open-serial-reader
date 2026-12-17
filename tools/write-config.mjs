@@ -9,6 +9,11 @@
 //   AUTHOR_APP_URL   the writing desk ("Write your own story"; its previews open) -> authorApp
 //   AUTHOR_APPS      other writing desks whose previews open without asking      -> authorApps
 //
+//   APP_URL          where this copy of the app lives, like https://reader.example/ (more than one:
+//                    separate them; the first is the main one). Writes app/openserial-client.json, so
+//                    readers can buy, restore and sign in on authors' sites and come straight back.
+//                    Vercel and Netlify give it themselves; on other hosts set it.
+//
 // Unset or empty: the default. "none": turned off. Addresses must start with https:// (http:// only on
 // this computer); anything else stops the build with a message, so a typo can't go live.
 //
@@ -18,8 +23,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_CONFIG } from '../app/js/config.js';
+import { clientInfoFor, appBase, CLIENT_FILE } from '../app/js/connect.js';
 
-const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'app', 'config.json');
+const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'app');
+const OUT = path.join(APP, 'config.json');
+const CLIENT_OUT = path.join(APP, CLIENT_FILE);
 
 // [config key, environment variable, one address or a list]
 export const SETTINGS = [
@@ -57,13 +65,52 @@ export function configFromEnv(env = {}) {
   return config;
 }
 
+// Where this copy of the app lives: APP_URL, else what the host tells the build. Returns a list of
+// addresses ending in "/" (the first is the main one), or [] when nobody said.
+export function appAddresses(env = {}) {
+  const raw = String(env.APP_URL ?? '').trim();
+  let list = raw ? raw.split(/[\s,]+/).filter(Boolean) : [];
+  if (!list.length) {
+    // Vercel: the production address for production builds, else this deployment's own address.
+    const vercel = env.VERCEL_ENV === 'production' ? env.VERCEL_PROJECT_PRODUCTION_URL : env.VERCEL_URL;
+    // Netlify: the main address for production, else this deploy's own address.
+    const netlify = env.NETLIFY ? (env.CONTEXT === 'production' ? env.URL : env.DEPLOY_PRIME_URL || env.URL) : null;
+    const found = vercel || netlify || env.CF_PAGES_URL;
+    if (found) list = [/^https?:\/\//.test(found) ? found : `https://${found}`];
+  }
+  return [...new Set(list.map(folderOf))];
+}
+
+// https://x.example/reader and https://x.example/reader/index.html both mean https://x.example/reader/
+function folderOf(value) {
+  const u = new URL(address(value, 'APP_URL'));
+  if (!u.pathname.endsWith('/') && !/\.[a-z0-9]+$/i.test(u.pathname)) u.pathname += '/';
+  return appBase(u.href);
+}
+
+// The client info file (schema client) for these addresses, or null.
+export function clientFromEnv(env = {}) {
+  const homes = appAddresses(env);
+  if (!homes.length) return null;
+  return { ...clientInfoFor(homes[0]), return_to: homes };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const text = JSON.stringify(configFromEnv(process.env), null, 2) + '\n';
-    if (process.argv.includes('--print')) process.stdout.write(text);
+    const client = clientFromEnv(process.env);
+    const clientText = client ? JSON.stringify(client, null, 2) + '\n' : null;
+    if (process.argv.includes('--print')) process.stdout.write(text + (clientText ? `\n${CLIENT_FILE}:\n${clientText}` : ''));
     else {
       fs.writeFileSync(OUT, text);
       console.log(`Wrote ${path.relative(process.cwd(), OUT) || OUT}:\n${text}`);
+      if (clientText) {
+        fs.writeFileSync(CLIENT_OUT, clientText);
+        console.log(`Wrote ${path.relative(process.cwd(), CLIENT_OUT) || CLIENT_OUT}:\n${clientText}`);
+      } else {
+        fs.rmSync(CLIENT_OUT, { force: true });
+        console.log(`No APP_URL: readers buy on authors' sites and paste their unlock link (set APP_URL to bring them straight back).`);
+      }
     }
   } catch (e) {
     console.error(`Settings problem: ${e.message}`);

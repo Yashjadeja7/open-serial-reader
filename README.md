@@ -13,6 +13,7 @@ It is a plain web app (HTML, CSS and JavaScript, no packages) built to **prove t
 - **Installs like an app** (its own icon and window), starts without internet, and offers **Reload** when a new version is ready. Links shared from other apps open in it.
 - **Your way of reading:** five themes (device, light, sepia, dark, true black), four device fonts including an easy-to-read one, text size, line spacing, width, indented or spaced paragraphs, justified text, and **scroll or turn pages** (tap the sides, swipe, or use the mouse wheel; "3 of 12" at the bottom). Changes show live while you read.
 - **Hands-free and keyboard reading:** arrow keys and Space turn pages or chapters, letters for bookmark, listen, contents and full screen (`?` lists them); swipe sideways for the next chapter; **Auto** scrolls by itself at a speed you set (a finger on the screen holds it); the screen stays on while you read; full screen where the browser allows.
+- **Buy, gift and restore on the author's own site:** every way to unlock a chapter has its own button (buy the chapter, join a membership, wait for it free, the whole book); the reader pays on the author's site and comes straight back to the chapter, unlocked. Give a novel as a gift and send the link; open a gift link to accept one. **Restore access** brings purchases back on a new phone, or when an unlock link stops working. The app never sees a card.
 - **Highlights, notes, bookmarks and shelves**, saved in your Library file so they move with you.
 - **Read aloud** with the device's voices; recorded readings and voice notes when the author provides them.
 - **Discover** stories in signed catalogs, searched on the device.
@@ -80,10 +81,23 @@ Every setting is optional: with none at all, the app shows the live demo's stori
 | `PROVIDERS` | `providers` | Reader-account services whose reviews are shown |
 | `AUTHOR_APP_URL` | `authorApp` | The writing desk: **Write your own story** links to it, and its previews open without asking |
 | `AUTHOR_APPS` | `authorApps` | Other writing desks whose previews open without asking |
+| `APP_URL` | (writes `openserial-client.json`) | Where this copy lives, like `https://reader.example/` or `https://you.github.io/open-serial-reader/`. Vercel and Netlify fill it in themselves; set it on other hosts. See below |
 
 Empty means the default; `none` turns a setting off (`null` or `[]` in `config.json`). Addresses must start with `https://` (`http://` only on this computer). Locally, `dev-sites.json` supplies the settings, unless you've written an `app/config.json` (delete it to go back).
 
 **Headers.** `hosting/headers.json` is the one policy: the page's content security policy (plus `frame-ancestors 'none'`), `nosniff`, no referrer, a small permissions policy, and "check for a newer copy every time" for `index.html`, `sw.js`, `config.json` and the manifest. `node tools/hosting-files.mjs` writes it into `vercel.json` and `app/_headers`; the Docker server and the dev server read it directly. A test checks they all match. Screens are `#/` addresses, so no host needs rewrites, and changing `config.json` never upsets installed copies (it's fetched fresh, not saved with the app).
+
+### Buying and signing in on authors' sites
+
+To buy, restore, accept a gift or sign in, readers go to the author's own site and come back with the result (the connect flow, monetization §7). Authors' sites need to know which app is asking and where they may send readers back, so each copy of the app publishes a small file next to `index.html`: `openserial-client.json`, with the app's name and its own address. `tools/write-config.mjs` writes it from `APP_URL` (or the address Vercel or Netlify gives the build; several addresses can be listed, the first is the main one). The local dev server makes one for whatever address you use.
+
+Without that file (an upload to a plain web server with no build step, or a test copy at another address), buying still works: the author's site opens in a new tab and shows the reader's unlock link to copy, which they paste under **Open a link**. To add the file by hand, copy this with your own address:
+
+```json
+{ "spec": "1.0", "kind": "client", "client_id": "https://reader.example/openserial-client.json", "name": "Serial Reader", "website": "https://reader.example/", "return_to": ["https://reader.example/"] }
+```
+
+How it stays safe: a fresh secret and a random check value for every trip (PKCE S256 and `state`), kept only in that browser tab; the one-time code leaves the address bar at once and is swapped within minutes; the connect page and token address must be on the novel's own site; the reader's existing unlock link is sent only to its own site; sign-in tokens are kept per site and only ever sent back to that site.
 
 ### Connecting the writing desk
 
@@ -97,7 +111,7 @@ npm test
 
 After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the list of files the installed app keeps for offline use, and its version, so installed copies offer "Reload" for the new version. (A test reminds you if you forget.)
 
-274 automated tests, no packages needed:
+292 automated tests, no packages needed:
 
 | File | What it checks |
 |---|---|
@@ -114,13 +128,14 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 | `tests/reader-nav.test.js` | Moving around while reading: every keyboard shortcut (and when they stay out of the way: typing, panels, Ctrl/Alt/Cmd, a focused button), right-to-left arrows, swipes versus scrolling, scrolling by itself (speed limits, whole pixels, page turns when due, pause and go on, stop at the end), and keeping the screen on (idle limit, busy, hidden tab, asked again). |
 | `tests/preview.test.js` | "Preview in Serial Reader": only the window that opened the app counts, previews that can't be used are refused in plain words, the writing desk from the settings opens straight away and any other is asked about, "Write your own story" hidden without a desk, a novel being previewed reads from the device even where an older version is online, and pictures from novel files kept on the device. |
 | `tests/hosting.test.js` | Hosting anywhere: settings from environment variables (defaults, lists, "none", typos stop the build), the GitHub Pages workflow reproducing the live demo, one header policy carried by `vercel.json` and `app/_headers` and matching the page's own, Vercel and Netlify set-up, the Docker image using the production server, and that server sending only the app's files with the headers. |
+| `tests/connect.test.js` | Buying, gifts, restoring and signing in on authors' sites: this copy's address and client info (any folder, a second address), the connect page only on the novel's own site, gift links, PKCE against the RFC example, every parameter of the trip and the secret kept in the tab, matching the return by `state`, old trips forgotten, the code swap's exact fields, personal links only sent to and accepted from their own site, sign-in tokens per site, plain words for every problem, client info from `APP_URL`/Vercel/Netlify, and the reference host accepting it. |
 | `tests/novel-cache.test.js` | A novel the reader opens again is fetched fresh after a minute (the 15-minute rule is only for automatic checks). |
 
 ## A five-minute tour (for testers)
 
 1. Open the app. In Chrome or Edge, **Install app** appears in the top bar (on iPhone: Share → Add to Home Screen). Once installed or visited, the app opens without internet. The empty Library shows **Stories to try**. Tap *The Salt Lantern*.
 2. Press **Follow**, then **Start reading**. Chapter 1 has a picture. Scroll halfway, go back to **Library**: *Continue reading* remembers your place.
-3. Open chapter 4: it's locked and lists all eight ways to get it.
+3. Open chapter 4: it's locked and lists all eight ways to get it, each with a button. (To try buying for real in test mode, run the spec repo's host with a novel that has locked chapters and start this app with `DEV_HOSTS`; see `server/dev-server.js`. Pay with the test card, and you come back to the chapter, unlocked. Try **Give as a gift**, open the gift link in another browser, and **Restore access** in a third.)
 4. Go to **Open a link**, open *For testers: sample links*, and tap **An unlock link**. Chapter 4 now opens, and appears under **Unlocked** in your Library.
 5. In **Settings**, press **Save my Library**, then **Add a saved Library** with that file: nothing is lost or doubled.
 6. In a chapter, press **▶ Read aloud**, and try **Aa**: change the colours, font, size and spacing and watch the chapter change behind the panel; choose **Turn pages** and tap the right side of the screen. Select some words to highlight them (pick a colour, add a note), press **🔖 Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **My highlights and notes** in the Library.
@@ -163,6 +178,8 @@ app/                 the app (served at /): upload this folder to host it
   js/config.js       the host's settings (config.json) and their defaults
   js/preview.js      "Preview in Serial Reader": the messages with the writing desk, checked
   js/views-preview.js  the #/preview screen
+  js/connect.js      buying, gifts, restoring and signing in on authors' sites: PKCE, state, the code swap, tokens per site
+  js/views-connect.js  the buttons, the screen readers come back to, gift links, "Support the author"
   js/pictures.js     pictures from novel files and previews, kept on the device and shown when the site has none
   js/net.js          fetching files (and mapping test hosts, only on this computer)
   js/open-link.js    step 1: open any link
@@ -194,7 +211,7 @@ app/                 the app (served at /): upload this folder to host it
 server/dev-server.js tiny local server for the app and the test hosts
 server/static-server.js  the production server (Docker): the app's files with the headers, nothing else
 hosting/headers.json the one header policy for every host
-tools/write-config.mjs   environment variables -> app/config.json
+tools/write-config.mjs   environment variables -> app/config.json (and app/openserial-client.json from APP_URL)
 tools/hosting-files.mjs  hosting/headers.json -> vercel.json and app/_headers
 vercel.json, netlify.toml, Dockerfile, .github/workflows/pages.yml   each host's own file
 test-sites/          test novels
@@ -233,4 +250,4 @@ The app's code is under the **Apache License 2.0**, the same as the code in the 
 
 ## Not done yet
 
-Buying and unlocking (the connect flow), accounts and Library sync, comments and reviews, music for moods, real network peer-to-peer (the app can save and open copies as files, but can't download magnet or similar links), confirming moves by signing key, and re-finding a novel through its author profile when the old host disappears. See the checklist for details.
+Accounts and Library sync, comments, writing reviews, music for moods, real network peer-to-peer (the app can save and open copies as files, but can't download magnet or similar links), confirming moves by signing key, and re-finding a novel through its author profile when the old host disappears. See the checklist for details.

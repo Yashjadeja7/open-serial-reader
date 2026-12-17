@@ -1,5 +1,5 @@
 // Showing prices and every way to unlock a locked chapter (monetization §3–§4).
-// This app can't take payments yet: it only describes the options.
+// Buying happens on the author's own site, through the connect flow (connect.js, views-connect.js).
 
 import { pickPrice, onSale } from './lib/offers.js';
 
@@ -59,6 +59,8 @@ export function describeOption(option, prefs = {}, now = new Date().toISOString(
       return { title: `In ${o.title || 'a bundle'}`, detail: o.description, price: priceText(o.price, prefs, now), gift };
     case 'book':
       return { title: `In ${o.title || 'the whole book'}${by}`, detail: o.description, price: priceText(o.price, prefs, now), gift };
+    case 'tip':
+      return { title: o.title || 'Send a tip', detail: o.description || 'Unlocks nothing: just a thank-you to the author.', price: o.price ? priceText(o.price, prefs, now) : 'Any amount', gift: false };
     case 'wait':
       return { title: o.title || 'Free if you wait', detail: o.description || (o.interval ? `One free unlock every ${formatDuration(o.interval)}` : ''), price: 'Free', gift: false };
     case 'free_on': {

@@ -15,6 +15,7 @@ import { bundleSection, isUnchecked, UNCHECKED_WARNING } from './bundle-view.js'
 import { offlinePanel } from './views-storage.js';
 import { removeFiles } from './store.js';
 import { formatDate } from './money.js';
+import { supportSection, restoreButton } from './views-connect.js';
 
 const resolve = (l, base) => {
   try {
@@ -166,6 +167,7 @@ export async function renderNovel(root, params) {
     ),
     newsSection(loaded, words),
     chapterList(address, loaded, words, follow, isNew, params),
+    loaded.preview ? null : supportSection(address, d, { owned: Boolean(follow && follow.private) }),
     reviewsSection(d, base, loaded.entries.chapters, words),
     glossarySection(address, d, base, loaded, follow),
     connectedNovels(address, d, base),
@@ -235,7 +237,14 @@ function problemsBox(loaded) {
   if (loaded.fromCache && isUnchecked(loaded.address)) items.unshift('unchecked');
   if (!items.length) return null;
   const text = (p) => (p === 'unchecked' ? h('strong', {}, UNCHECKED_WARNING) : p === 'offline' ? "Showing the copy saved on this device. The author's site couldn't be reached." : message(p));
-  return h('div', { class: 'banner' }, items.map((p) => h('p', {}, text(p))), items.includes('private-stopped') ? h('p', {}, h('button', { type: 'button', disabled: true, title: 'Coming later' }, 'Restore access'), h('span', { class: 'muted small' }, ' Restoring access needs the author\'s site; this app can\'t do that yet.')) : null);
+  return h('div', { class: 'banner' }, items.map((p) => h('p', {}, text(p))), items.includes('private-stopped') ? restoreRow(loaded) : null);
+}
+
+// 410 link_stopped (monetization 9.1): get a new personal link through the author's site (7.6).
+function restoreRow(loaded) {
+  const button = loaded.data && restoreButton(loaded.address, loaded.data);
+  if (button) return h('p', {}, button, h('span', { class: 'muted small' }, " Meanwhile you can still read the free chapters."));
+  return h('p', { class: 'muted small' }, "This novel's site can't restore access from an app. Ask the author, or paste a new unlock link under Open a link.");
 }
 
 function signatureNote(sig) {

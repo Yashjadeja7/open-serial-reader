@@ -10,7 +10,7 @@
 //
 // VERSION and FILES are written by tools/stamp-sw.mjs; a test checks they match the files in app/.
 
-const VERSION = '2acfdd149a9f';
+const VERSION = '7a458b273fa8';
 const FILES = [
   'icon.svg',
   'icons/apple-touch-icon.png',
@@ -25,6 +25,7 @@ const FILES = [
   'js/catalogs.js',
   'js/checker.js',
   'js/config.js',
+  'js/connect.js',
   'js/copies.js',
   'js/dom.js',
   'js/file-store.js',
@@ -58,6 +59,7 @@ const FILES = [
   'js/store.js',
   'js/text-map.js',
   'js/text-view.js',
+  'js/views-connect.js',
   'js/views-discover.js',
   'js/views-display.js',
   'js/views-library.js',

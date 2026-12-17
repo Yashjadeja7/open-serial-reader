@@ -14,3 +14,5 @@
   Cache-Control: no-cache
 /manifest.webmanifest
   Cache-Control: no-cache
+/openserial-client.json
+  Cache-Control: no-cache

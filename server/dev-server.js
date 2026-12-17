@@ -3,6 +3,13 @@
 //   /                      the reader app (the app/ folder)
 //   /dev-sites             which pretend hosts exist (the app reads this at start)
 //   /sites/<host>/<path>   files for a pretend host, e.g. /sites/saltlantern.example/novel.json
+//   /openserial-client.json this copy's client info (for buying and signing in on authors' sites),
+//                          made from the address the browser used, unless app/ has its own
+//
+// DEV_HOSTS="vell.example=http://127.0.0.1:7310" passes /sites/vell.example/… (every method) on to a
+// running Open Serial host in test mode (the spec repo's host/, with "dev": {}), so buying, gifts,
+// comments and sign-in can be tried end to end. Give that host "outbound": { "localhost:8080":
+// "http://localhost:8080" } so it can read this app's client info (the address must match exactly).
 //
 // Real author hosts are just static file servers too; this one adds the headers the spec asks for
 // (core 13.1: CORS on every file, the right content types) and answers "not changed" (304) when the
@@ -12,11 +19,20 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { clientInfoFor } from '../app/js/connect.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SPEC_REPO = path.resolve(ROOT, process.env.SPEC_REPO || '../Web novel');
 const PORT = Number(process.env.PORT || 8080);
 const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'dev-sites.json'), 'utf8'));
+const PROXIES = new Map(
+  String(process.env.DEV_HOSTS || '')
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .map((pair) => pair.split('='))
+    .filter(([host, target]) => /^[a-z0-9.-]+$/.test(host || '') && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(target || ''))
+    .map(([host, target]) => [host, target.replace(/\/$/, '')]),
+);
 // The app's own files get the same security headers as on a real host (hosting/headers.json).
 const APP_HEADERS = JSON.parse(fs.readFileSync(path.join(ROOT, 'hosting', 'headers.json'), 'utf8')).headers;
 
@@ -96,9 +112,24 @@ function notFound(res) {
 
 const down = new Set(); // hosts pretending to be offline
 
+// Hand a request for a pretend host to the real test host running it (DEV_HOSTS).
+function passOn(req, res, target) {
+  const out = http.request(target + req.url, { method: req.method, headers: { ...req.headers } }, (answer) => {
+    res.writeHead(answer.statusCode, answer.headers);
+    answer.pipe(res);
+  });
+  out.on('error', () => {
+    res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+    res.end('The test host is not running');
+  });
+  req.pipe(out);
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const pathname = decodeURIComponent(url.pathname);
+  const proxied = /^\/sites\/([a-z0-9.-]+)(\/|$)/.exec(url.pathname);
+  if (proxied && PROXIES.has(proxied[1])) return passOn(req, res, PROXIES.get(proxied[1]));
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405);
     return res.end();
@@ -109,9 +140,15 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(JSON.stringify(config));
   }
+  // Client info for this copy, at the address the browser used (http://localhost:8080/).
+  if (pathname === '/openserial-client.json' && !fs.existsSync(path.join(ROOT, 'app', 'openserial-client.json'))) {
+    const base = `http://${/^[a-z0-9.[\]:-]+$/i.test(req.headers.host || '') ? req.headers.host : `localhost:${PORT}`}/`;
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end(JSON.stringify(clientInfoFor(base), null, 2));
+  }
   if (pathname === '/dev-sites') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
-    return res.end(JSON.stringify({ hosts: Object.keys(CONFIG.sites), down: [...down] }));
+    return res.end(JSON.stringify({ hosts: [...new Set([...Object.keys(CONFIG.sites), ...PROXIES.keys()])], down: [...down] }));
   }
   // Testing helper: make a pretend host act as if it's offline (503), or bring it back.
   const toggle = /^\/dev-sites\/(down|up)\/([a-z0-9.-]+)$/.exec(pathname);
@@ -138,4 +175,5 @@ if (!fs.existsSync(SPEC_REPO)) console.warn(`Warning: spec repo not found at ${S
 server.listen(PORT, () => {
   console.log(`Reader app:  http://localhost:${PORT}/`);
   console.log(`Test hosts:  ${Object.keys(CONFIG.sites).join(', ')} (served from /sites/<host>/)`);
+  for (const [host, target] of PROXIES) console.log(`Passed on:   ${host} -> ${target}/sites/${host}/`);
 });

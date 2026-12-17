@@ -4,6 +4,7 @@
 #   docker build -t serial-reader .
 #   docker run -p 8080:8080 serial-reader
 #   docker run -p 8080:8080 -e AUTHOR_APP_URL=https://desk.example.org/ serial-reader
+#   docker run -p 8080:8080 -e APP_URL=https://reader.example/ serial-reader   (buying brings readers back here)
 #
 # Settings come from the same environment variables as every host (tools/write-config.mjs), read when
 # the container starts.

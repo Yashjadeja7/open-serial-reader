@@ -13,7 +13,7 @@ const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'ap
 const SW = path.join(APP, 'sw.js');
 // Not part of the shell: the service worker itself, the host's own settings (fetched fresh each time,
 // and different on every host), and the header rules Netlify and Cloudflare Pages read (never served).
-const SKIP = new Set(['sw.js', 'config.json', '_headers']);
+const SKIP = new Set(['sw.js', 'config.json', 'openserial-client.json', '_headers']);
 
 export function shellFiles(dir = APP) {
   const out = [];
