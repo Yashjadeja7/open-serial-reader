@@ -1,0 +1,267 @@
+// Offline copies of downloaded files (novel files, chapters, older-chapter files, catalogs), kept on
+// this device so reading works without internet (readers 4.1).
+//
+// Copies live in IndexedDB, which holds hundreds of megabytes; the Library and settings stay in
+// localStorage (store.js), which only holds about 5 MB. Older versions of the app kept copies in
+// localStorage too: they are moved here once, the first time the app starts.
+// Where IndexedDB is missing or refuses to open (some private windows, tests), copies are kept in
+// memory for this visit only, and everything still works.
+//
+// Each copy: { address, text, at (saved, ms), size (bytes), novel? (the followed address it belongs to),
+//              entry? (chapter id), ...extra (e.g. updated and hash for older-chapter files) }
+
+export const LEGACY_PREFIX = 'osr.file:';
+const DB_NAME = 'serial-reader';
+const DB_VERSION = 1;
+const encoder = new TextEncoder();
+export const byteSize = (text) => encoder.encode(text).length;
+
+const isQuotaError = (e) => Boolean(e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22));
+
+// ---------- backends: get / put / remove / infos ----------
+
+export function memoryBackend() {
+  const map = new Map();
+  return {
+    kind: 'memory',
+    async get(address) {
+      return map.get(address);
+    },
+    async put(record) {
+      map.set(record.address, record);
+    },
+    async remove(addresses) {
+      for (const a of addresses) map.delete(a);
+    },
+    async infos() {
+      return [...map.values()].map(({ text, ...info }) => info);
+    },
+  };
+}
+
+// Texts and their small descriptions are kept apart, so listing what's saved never reads every text.
+function idbBackend(db) {
+  const done = (tx) =>
+    new Promise((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  return {
+    kind: 'device',
+    async get(address) {
+      const tx = db.transaction(['texts', 'info'], 'readonly');
+      const t = tx.objectStore('texts').get(address);
+      const i = tx.objectStore('info').get(address);
+      await done(tx);
+      return t.result && i.result ? { ...i.result, text: t.result.text } : undefined;
+    },
+    async put(record) {
+      const { text, ...info } = record;
+      const tx = db.transaction(['texts', 'info'], 'readwrite');
+      tx.objectStore('texts').put({ address: record.address, text });
+      tx.objectStore('info').put(info);
+      await done(tx);
+    },
+    async remove(addresses) {
+      const tx = db.transaction(['texts', 'info'], 'readwrite');
+      for (const a of addresses) {
+        tx.objectStore('texts').delete(a);
+        tx.objectStore('info').delete(a);
+      }
+      await done(tx);
+    },
+    async infos() {
+      const tx = db.transaction('info', 'readonly');
+      const all = tx.objectStore('info').getAll();
+      await done(tx);
+      return all.result || [];
+    },
+  };
+}
+
+// Opens the device's database, or gives up after a few seconds (some browsers never answer in private windows).
+export function openDeviceBackend({ idb = typeof indexedDB !== 'undefined' ? indexedDB : null, timeout = 4000 } = {}) {
+  if (!idb) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), timeout);
+    const finish = (v) => {
+      clearTimeout(timer);
+      resolve(v);
+    };
+    let req;
+    try {
+      req = idb.open(DB_NAME, DB_VERSION);
+    } catch {
+      return finish(null);
+    }
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('texts')) db.createObjectStore('texts', { keyPath: 'address' });
+      if (!db.objectStoreNames.contains('info')) db.createObjectStore('info', { keyPath: 'address' });
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => db.close(); // let a newer version of the app in another tab upgrade
+      finish(idbBackend(db));
+    };
+    req.onerror = () => finish(null);
+    req.onblocked = () => finish(null);
+  });
+}
+
+// ---------- the store ----------
+
+// backend: a promise of a backend (or null for memory). legacy: localStorage-like, for the one-time move.
+export function createFileStore({ backend, legacy = null, now = () => Date.now() } = {}) {
+  const pending = new Map(); // saved but not yet written: reads see them straight away
+  const overflow = new Map(); // couldn't be written at all (device full): kept for this visit
+  const ready = Promise.resolve(backend)
+    .catch(() => null)
+    .then(async (b) => {
+      const use = b || memoryBackend();
+      if (legacy) await moveFromLegacy(use, legacy);
+      return use;
+    });
+
+  async function putWithRoom(b, record) {
+    try {
+      await b.put(record);
+      return true;
+    } catch (e) {
+      if (!isQuotaError(e)) return false;
+    }
+    // Device full: drop the oldest third of the copies (never this one) and try once more.
+    const infos = (await b.infos()).filter((i) => i.address !== record.address).sort((x, y) => (x.at || 0) - (y.at || 0));
+    await b.remove(infos.slice(0, Math.ceil(infos.length / 3)).map((i) => i.address));
+    try {
+      await b.put(record);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  const store = {
+    ready,
+    async kind() {
+      return (await ready).kind;
+    },
+
+    // Never throws. Resolves once the copy is written (callers may ignore it: reads see it at once).
+    async save(address, text, extra = {}) {
+      const record = { ...extra, address, text, at: now(), size: byteSize(text) };
+      pending.set(address, record);
+      const b = await ready;
+      const ok = await putWithRoom(b, record);
+      if (pending.get(address) === record) pending.delete(address);
+      if (ok) overflow.delete(address);
+      else overflow.set(address, record);
+      return ok;
+    },
+
+    async load(address) {
+      if (pending.has(address)) return pending.get(address);
+      if (overflow.has(address)) return overflow.get(address);
+      const b = await ready;
+      try {
+        return (await b.get(address)) || null;
+      } catch {
+        return null;
+      }
+    },
+
+    async forget(addresses) {
+      const list = [].concat(addresses);
+      for (const a of list) {
+        pending.delete(a);
+        overflow.delete(a);
+      }
+      const b = await ready;
+      try {
+        await b.remove(list);
+      } catch {
+        /* nothing to do */
+      }
+    },
+
+    // Descriptions of every copy (no texts).
+    async list() {
+      const b = await ready;
+      let infos = [];
+      try {
+        infos = await b.infos();
+      } catch {
+        /* treat as empty */
+      }
+      const seen = new Set(infos.map((i) => i.address));
+      for (const m of [pending, overflow]) for (const [a, { text, ...info }] of m) if (!seen.has(a)) infos.push(info);
+      return infos;
+    },
+
+    // Remove every copy whose description matches; returns { count, bytes } freed.
+    async removeWhere(match) {
+      const gone = (await store.list()).filter(match);
+      if (gone.length) await store.forget(gone.map((i) => i.address));
+      return { count: gone.length, bytes: gone.reduce((n, i) => n + (i.size || 0), 0) };
+    },
+  };
+  return store;
+}
+
+// The one-time move of copies an older version kept in localStorage. Each copy is removed from
+// localStorage only after it is safely written here.
+async function moveFromLegacy(backend, legacy) {
+  let keys;
+  try {
+    keys = [];
+    for (let i = 0; i < legacy.length; i++) {
+      const k = legacy.key(i);
+      if (k && k.startsWith(LEGACY_PREFIX)) keys.push(k);
+    }
+  } catch {
+    return;
+  }
+  for (const k of keys) {
+    try {
+      const value = JSON.parse(legacy.getItem(k));
+      if (value && typeof value.text === 'string') {
+        const { text, at, ...extra } = value;
+        await backend.put({ ...extra, address: k.slice(LEGACY_PREFIX.length), text, at: at || 0, size: byteSize(text) });
+      }
+      legacy.removeItem(k);
+    } catch {
+      /* leave it where it is; try again next time */
+    }
+  }
+}
+
+// ---------- summaries for Settings ----------
+
+// infos: from store.list(). Groups copies by the novel they belong to (others: catalogs, lists, profiles).
+export function usageSummary(infos) {
+  const byNovel = new Map();
+  let bytes = 0;
+  for (const i of infos) {
+    bytes += i.size || 0;
+    const key = i.novel || '';
+    const g = byNovel.get(key) || { novel: key || null, count: 0, bytes: 0 };
+    g.count++;
+    g.bytes += i.size || 0;
+    byNovel.set(key, g);
+  }
+  return { count: infos.length, bytes, novels: [...byNovel.values()].sort((a, b) => b.bytes - a.bytes) };
+}
+
+// Sizes in plain words: "850 KB", "12.4 MB".
+export function formatBytes(n) {
+  if (!n || n < 1000) return n ? `${n} bytes` : 'nothing';
+  const units = ['KB', 'MB', 'GB'];
+  let v = n / 1000;
+  let u = 0;
+  while (v >= 1000 && u < units.length - 1) {
+    v /= 1000;
+    u++;
+  }
+  return `${v >= 100 || u === 0 ? Math.round(v) : Math.round(v * 10) / 10} ${units[u]}`;
+}

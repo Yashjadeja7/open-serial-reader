@@ -13,13 +13,21 @@ export function setTestHosts(hosts, base) {
   if (base) networkBase = base;
 }
 
+// Only a copy of the app running on this computer asks for pretend hosts: a copy on the web never
+// does, so they can't be switched on there. Returns the pretend hosts ([] for none).
 export async function loadTestHosts() {
+  if (typeof location === 'undefined' || !isLocalHost(location.hostname)) return [];
   try {
     const res = await fetch('/dev-sites', { cache: 'no-store' });
-    if (res.ok) setTestHosts((await res.json()).hosts);
+    const hosts = res.ok ? (await res.json()).hosts : null;
+    if (Array.isArray(hosts)) {
+      setTestHosts(hosts);
+      return hosts;
+    }
   } catch {
     /* no dev server: real hosts only */
   }
+  return [];
 }
 
 export function toNetwork(address) {

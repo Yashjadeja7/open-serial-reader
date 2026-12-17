@@ -2,14 +2,16 @@
 //   library   the reader's Library, in library.json format
 //   local     app notes: seen entries, places in unfollowed novels, check schedule, pinned keys
 //   settings  look and feel
-//   files     copies of downloaded files, for offline reading
+//   files     copies of downloaded files, for offline reading: in IndexedDB (file-store.js), which
+//             holds far more than localStorage's 5 MB
 // Browser storage can be missing or full (private windows); the app then keeps working in memory.
 
 import { emptyLibrary } from './library.js';
+import { createFileStore, openDeviceBackend } from './file-store.js';
+import { READING_DEFAULTS, normalizeReading } from './reading-settings.js';
 
 const memory = new Map();
 const KEY = { library: 'osr.library', local: 'osr.local', settings: 'osr.settings' };
-const FILE_PREFIX = 'osr.file:';
 
 function read(key, fallback) {
   try {
@@ -32,8 +34,7 @@ function write(key, value) {
 }
 
 export const DEFAULT_SETTINGS = {
-  theme: 'system', // system | light | dark
-  textSize: 1, // multiplier
+  ...READING_DEFAULTS, // theme, font, textSize, lineHeight, width, paragraphs, justify, layout
   showAdult: false,
   pictures: true,
   readNotesAloud: false,
@@ -49,36 +50,32 @@ const emptyLocal = () => ({ seen: {}, places: {}, checks: {}, pins: {}, newest: 
 export const loadLocal = () => ({ ...emptyLocal(), ...read(KEY.local, {}) });
 export const saveLocal = (local) => write(KEY.local, local);
 
-export const loadSettings = () => ({ ...DEFAULT_SETTINGS, ...read(KEY.settings, {}) });
+export function loadSettings() {
+  const s = { ...DEFAULT_SETTINGS, ...read(KEY.settings, {}) };
+  return { ...s, ...normalizeReading(s) };
+}
 export const saveSettings = (s) => write(KEY.settings, s);
 
-// ---------- offline copies of files ----------
+// ---------- offline copies of files (file-store.js: IndexedDB, or memory) ----------
 
-export function cacheFile(address, text, extra = {}) {
-  const value = { text, at: Date.now(), ...extra };
-  if (write(FILE_PREFIX + address, value)) return;
-  // Storage full: drop the oldest copies and try once more.
-  try {
-    const items = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k.startsWith(FILE_PREFIX)) items.push([k, JSON.parse(localStorage.getItem(k)).at || 0]);
-    }
-    items.sort((a, b) => a[1] - b[1]);
-    for (const [k] of items.slice(0, Math.ceil(items.length / 3))) localStorage.removeItem(k);
-    localStorage.setItem(FILE_PREFIX + address, JSON.stringify(value));
-  } catch {
-    /* keep it in memory only */
-  }
-}
+let files = null;
+const fileStore = () =>
+  (files =
+    files ||
+    createFileStore({
+      backend: openDeviceBackend(),
+      legacy: typeof localStorage !== 'undefined' ? localStorage : null,
+    }));
 
-export const cachedFile = (address) => read(FILE_PREFIX + address, null);
+// Starts opening the device's storage (and moves copies an older version kept in localStorage).
+export const prepareFiles = () => fileStore().ready;
 
-export function forgetFile(address) {
-  memory.delete(FILE_PREFIX + address);
-  try {
-    localStorage.removeItem(FILE_PREFIX + address);
-  } catch {
-    /* ignore */
-  }
-}
+// Keep a copy. Resolves when written; callers don't need to wait, because reads see it at once.
+// extra: { novel, entry, owned, updated, hash } (what it belongs to, for "Free up space").
+export const cacheFile = (address, text, extra = {}) => fileStore().save(address, text, extra);
+// The copy, or null: { text, at, ...extra }.
+export const cachedFile = (address) => fileStore().load(address);
+export const forgetFile = (address) => fileStore().forget(address);
+export const savedFiles = () => fileStore().list();
+export const removeFiles = (match) => fileStore().removeWhere(match);
+export const filesKeptIn = () => fileStore().kind();

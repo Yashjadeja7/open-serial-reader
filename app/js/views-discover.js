@@ -40,13 +40,13 @@ async function addCatalog(linkText) {
 }
 
 // Catalogs from this device's copies, so searching works offline (8-discovery 2.3).
-function catalogsOnDevice() {
+async function catalogsOnDevice() {
   const out = [];
   for (const address of Object.keys(saved())) {
-    const copy = cachedFile(address);
+    const copy = await cachedFile(address);
     const catalog = copy && parseJson(copy.text);
     if (!catalog) continue;
-    const stored = parseJson((cachedFile(address + '#parts') || { text: '{}' }).text);
+    const stored = parseJson(((await cachedFile(address + '#parts')) || { text: '{}' }).text);
     out.push({ address, catalog, parts: (stored && Array.isArray(stored.parts) && stored.parts) || [] });
   }
   return out;
@@ -145,7 +145,7 @@ export async function renderDiscover(root, params) {
   clear(root, h('h1', {}, 'Discover'), h('div', { class: 'skeleton' }, h('div', { class: 'sk sk-line' }), h('div', { class: 'rail' }, Array.from({ length: 5 }, () => h('div', { class: 'sk sk-cover' })))));
   if (!seeding) seeding = seedCatalogs();
   await seeding;
-  draw(root, params);
+  await draw(root, params);
   // Fresh copies in the background; redraw if anything changed.
   const before = JSON.stringify(saved());
   refreshAll(false).then(() => {
@@ -153,8 +153,8 @@ export async function renderDiscover(root, params) {
   });
 }
 
-function draw(root, params) {
-  const catalogs = catalogsOnDevice();
+async function draw(root, params) {
+  const catalogs = await catalogsOnDevice();
   const index = indexFrom(catalogs);
   const form = formFromParams(params);
   const p = searchParams(form, { showAdult: state.settings.showAdult });

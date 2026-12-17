@@ -1,0 +1,8 @@
+.git
+.github
+node_modules
+tests
+test-sites
+docs
+app/config.json
+*.log

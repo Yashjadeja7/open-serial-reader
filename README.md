@@ -6,6 +6,19 @@ It is a plain web app (HTML, CSS and JavaScript, no packages) built to **prove t
 
 > **Try it live:** https://yashjadeja7.github.io/open-serial-reader/ (opens with example novels published by the author app).
 
+## What it does
+
+- **Follow novels from any author's site** and see them together in a Library: Continue reading, New chapters, Unlocked.
+- **Reads offline.** Chapters you open are kept on the device; **Save for offline** keeps a whole novel. Storage is shown per novel in Settings, with **Free up space**.
+- **Installs like an app** (its own icon and window), starts without internet, and offers **Reload** when a new version is ready. Links shared from other apps open in it.
+- **Your way of reading:** five themes (device, light, sepia, dark, true black), four device fonts including an easy-to-read one, text size, line spacing, width, indented or spaced paragraphs, justified text, and **scroll or turn pages** (tap the sides, swipe, or use the mouse wheel; "3 of 12" at the bottom). Changes show live while you read.
+- **Highlights, notes, bookmarks and shelves**, saved in your Library file so they move with you.
+- **Read aloud** with the device's voices; recorded readings and voice notes when the author provides them.
+- **Discover** stories in signed catalogs, searched on the device.
+- **Connected to the writing desk:** authors press *Preview in Serial Reader* in the [author app](https://github.com/Yashjadeja7/open-serial-author) to see their novel here, as readers will, before uploading anything. Readers who'd like to write find **Write your own story** in the Library and Settings.
+- **Host it anywhere:** one plain folder, set up with environment variables or a small settings file: Vercel, Netlify, Cloudflare Pages, GitHub Pages, Docker or any web server (see [Host it anywhere](#host-it-anywhere)).
+- **Private by design:** no account, no analytics; nothing leaves the device except requests to authors' own sites.
+
 ## Why this exists
 
 This project is my way of giving back to the web novel community.
@@ -38,13 +51,52 @@ npm start
 
 Then open **http://localhost:8080/**. (Different port: `PORT=8090 npm start`. Spec repo somewhere else: `SPEC_REPO=/path/to/spec npm start`.)
 
+## Host it anywhere
+
+The app is the `app/` folder: plain files, no build. Any host that serves files can run it, and every host gets the same settings and the same security headers.
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FYashjadeja7%2Fopen-serial-reader&env=AUTHOR_APP_URL&envDescription=The%20address%20of%20your%20writing%20desk%20(the%20author%20app)%2C%20or%20%22none%22.%20Leave%20the%20suggested%20one%20to%20use%20the%20public%20desk.&envDefaults=%7B%22AUTHOR_APP_URL%22%3A%22https%3A%2F%2Fyashjadeja7.github.io%2Fopen-serial-author%2F%22%7D&envLink=https%3A%2F%2Fgithub.com%2FYashjadeja7%2Fopen-serial-reader%23settings)
+[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/Yashjadeja7/open-serial-reader)
+
+| Host | How | Settings and headers |
+|---|---|---|
+| **Vercel** | Import the repo (or press *Deploy*). Nothing to choose: `vercel.json` says "no framework", runs `node tools/write-config.mjs` and serves `app/`. | Environment variables in the project settings; headers from `vercel.json` |
+| **Netlify** | Import the repo (or press *Deploy*). `netlify.toml` runs the same step and publishes `app/`. | Environment variables in the site settings; headers from `app/_headers` |
+| **Cloudflare Pages** | Connect the repo. Build command `node tools/write-config.mjs`, output folder `app`. | Environment variables in the project settings; headers from `app/_headers` |
+| **GitHub Pages** | `.github/workflows/pages.yml` runs the same step and publishes `app/` (this is the live demo). | Environment variables in the workflow. GitHub Pages can't send headers; the page's own security policy still applies |
+| **Docker** | `docker build -t serial-reader .` then `docker run -p 8080:8080 -e AUTHOR_APP_URL=https://… serial-reader` | Environment variables at `docker run`; headers from `server/static-server.js` (no packages, no test hosts) |
+| **Any web server** | Upload `app/`. Add a `config.json` next to `index.html` if you want other settings. | Send the headers in `hosting/headers.json` if your server lets you |
+
+### Settings
+
+Every setting is optional: with none at all, the app shows the live demo's stories and catalog and links to the public writing desk. On hosts with a build step, set environment variables; `tools/write-config.mjs` turns them into `app/config.json` (and stops the build with a message if an address is mistyped). Anywhere else, write `app/config.json` yourself. The defaults are in `app/js/config.js`.
+
+| Environment variable | `config.json` key | Meaning |
+|---|---|---|
+| `FEATURED_LIST` | `featured` | A reading list shown as "Stories to try" |
+| `CATALOGS` | `catalogs` | Catalog links added the first time Discover opens (`…/catalog.json#key=…` pins the maintainer's key); separate several with commas or spaces |
+| `DIRECTORIES` | `directories` | Directory info addresses whose online search and lists are shown too |
+| `PROVIDERS` | `providers` | Reader-account services whose reviews are shown |
+| `AUTHOR_APP_URL` | `authorApp` | The writing desk: **Write your own story** links to it, and its previews open without asking |
+| `AUTHOR_APPS` | `authorApps` | Other writing desks whose previews open without asking |
+
+Empty means the default; `none` turns a setting off (`null` or `[]` in `config.json`). Addresses must start with `https://` (`http://` only on this computer). Locally, `dev-sites.json` supplies the settings, unless you've written an `app/config.json` (delete it to go back).
+
+**Headers.** `hosting/headers.json` is the one policy: the page's content security policy (plus `frame-ancestors 'none'`), `nosniff`, no referrer, a small permissions policy, and "check for a newer copy every time" for `index.html`, `sw.js`, `config.json` and the manifest. `node tools/hosting-files.mjs` writes it into `vercel.json` and `app/_headers`; the Docker server and the dev server read it directly. A test checks they all match. Screens are `#/` addresses, so no host needs rewrites, and changing `config.json` never upsets installed copies (it's fetched fresh, not saved with the app).
+
+### Connecting the writing desk
+
+The writing desk's **Preview in Serial Reader** opens this app's `#/preview` screen in a new window and hands it the novel's download copy, with no upload. This app answers only the window that opened it, opens previews straight away from the desk named in `authorApp` (or `authorApps`), and asks first for any other desk. The copy goes through the same checks as any novel file; a banner says it's a preview until the author presses **Stop previewing**, and it joins the Library only if they press Follow. The messages are described at the top of `app/js/preview.js`. Point the desk back at this app with its own `READER_APP_URL` setting.
+
 ## Test it
 
 ```
 npm test
 ```
 
-218 automated tests, no packages needed:
+After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the list of files the installed app keeps for offline use, and its version, so installed copies offer "Reload" for the new version. (A test reminds you if you forget.)
+
+265 automated tests, no packages needed:
 
 | File | What it checks |
 |---|---|
@@ -55,19 +107,26 @@ npm test
 | `tests/permanence.test.js` | Hashes, signatures and key pinning, the `signature` hint, "no going back in time", polite checking (15 minutes, Retry-After, back-off, 30 days), ZIP bundles, permanent copies (including copies that can't be checked, and checking offline with the author file inside the copy). |
 | `tests/marks.test.js` | Bookmarks, highlights and notes (finding a passage again after an edit with the spec's `findQuote`, "the passage changed"), shelves and sharing a shelf as a reading list, export/import and merging of both (checked against the spec's schemas), the chapter text map matching the reference plain text for every vector, spoiler-safe glossary names, "Previously…" recaps, and licences in plain words. |
 | `tests/discovery.test.js` | Catalogs added by link: key pinned from the link, signature checked against the maintainer, changed, re-keyed, unsigned-when-promised and older catalogs refused, parts checked by hash; searching on the device with no network at all; filters, sorts and the standard lists; directories; reviews, chapter reviews and author replies (only from the novel's own host). |
+| `tests/storage.test.js` | Offline copies on the device: read straight after saving, the one-time move out of localStorage, making room when the device is full, memory when there's no database, sizes per novel, what "Free up space" removes and keeps, saving a whole novel for offline. |
+| `tests/pwa.test.js` | Installing and starting offline: the service worker's file list and version match the app, every module is saved, the manifest (icons, shortcuts, share target), no inline scripts or styles; in a sandbox, the service worker answers the app's own files from its save, never touches authors' files, takes over only after "Reload", and puts the network first on localhost; links shared in from other apps. |
+| `tests/reading-settings.test.js` | How chapters look: defaults, five themes (each with a matching bar colour in the stylesheet), device fonts only, limits and steps for size and spacing, settings from older versions made valid, CSS variables and page attributes, "Reset to defaults". |
+| `tests/preview.test.js` | "Preview in Serial Reader": only the window that opened the app counts, previews that can't be used are refused in plain words, the writing desk from the settings opens straight away and any other is asked about, "Write your own story" hidden without a desk, a novel being previewed reads from the device even where an older version is online, and pictures from novel files kept on the device. |
+| `tests/hosting.test.js` | Hosting anywhere: settings from environment variables (defaults, lists, "none", typos stop the build), the GitHub Pages workflow reproducing the live demo, one header policy carried by `vercel.json` and `app/_headers` and matching the page's own, Vercel and Netlify set-up, the Docker image using the production server, and that server sending only the app's files with the headers. |
 | `tests/novel-cache.test.js` | A novel the reader opens again is fetched fresh after a minute (the 15-minute rule is only for automatic checks). |
 
 ## A five-minute tour (for testers)
 
-1. Open the app. The empty Library shows **Stories to try**. Tap *The Salt Lantern*.
+1. Open the app. In Chrome or Edge, **Install app** appears in the top bar (on iPhone: Share → Add to Home Screen). Once installed or visited, the app opens without internet. The empty Library shows **Stories to try**. Tap *The Salt Lantern*.
 2. Press **Follow**, then **Start reading**. Chapter 1 has a picture. Scroll halfway, go back to **Library**: *Continue reading* remembers your place.
 3. Open chapter 4: it's locked and lists all eight ways to get it.
 4. Go to **Open a link**, open *For testers: sample links*, and tap **An unlock link**. Chapter 4 now opens, and appears under **Unlocked** in your Library.
 5. In **Settings**, press **Save my Library**, then **Add a saved Library** with that file: nothing is lost or doubled.
-6. In a chapter, press **▶ Read aloud**, and try **Aa** for text size and light or dark. Select some words to highlight them (pick a colour, add a note), press **🔖 Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **My highlights and notes** in the Library.
+6. In a chapter, press **▶ Read aloud**, and try **Aa**: change the colours, font, size and spacing and watch the chapter change behind the panel; choose **Turn pages** and tap the right side of the screen. Select some words to highlight them (pick a colour, add a note), press **🔖 Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **My highlights and notes** in the Library.
 7. On a novel page, use **Add to a shelf**; open the shelf from the Library and try **Share this shelf**. Open *Alice* chapter 5 after a long break to see **Previously…**.
-8. On *The Salt Lantern* page, open **Read offline or share** and **Save a copy**. Then open http://localhost:8080/dev-sites/down/saltlantern.example to pretend the author's site is down, and reload the novel: it still works from the saved copy, and **Get a backup copy** fetches a checked copy from another site. Bring it back with `/dev-sites/up/saltlantern.example`.
-9. Unusual and hostile novels: open the *edge-case list* link on the Open screen and paste any of its links.
+8. On *Pride and Prejudice*, press **Save for offline**: all 61 chapters are saved on the device. **Settings → Storage on this device** shows the space used per novel, with **Free up space** (finished chapters and novels you don't follow) and **Remove**.
+9. On *The Salt Lantern* page, open **Read offline or share** and **Save a copy**. Then open http://localhost:8080/dev-sites/down/saltlantern.example to pretend the author's site is down, and reload the novel: it still works from the saved copy, and **Get a backup copy** fetches a checked copy from another site. Bring it back with `/dev-sites/up/saltlantern.example`.
+10. Unusual and hostile novels: open the *edge-case list* link on the Open screen and paste any of its links.
+11. With the [author app](https://github.com/Yashjadeja7/open-serial-author) running and its `READER_APP_URL` pointing here, press **Preview in Serial Reader** on a novel: this app opens in a new window, checks the copy, and shows it with a "Preview from your writing desk" banner. A desk other than the one in the settings is asked about first.
 
 ## Test novels
 
@@ -92,25 +151,45 @@ The classics are in the public domain. They were converted with `node tools/make
 ## How it's built
 
 ```
-app/                 the app (served at /)
-  index.html, styles.css
+app/                 the app (served at /): upload this folder to host it
+  index.html, styles.css, manifest.webmanifest, icon.svg, icons/
+  _headers           security headers for Netlify and Cloudflare Pages (made from hosting/headers.json)
+  sw.js              service worker: the app's own files for offline start; never authors' files
+  js/pwa.js          installing ("Install app"), "A new version is ready: Reload", links shared in from other apps
   js/lib/            the spec repo's reference code, unchanged except module lines
-  js/net.js          fetching files (and mapping test hosts)
+  js/config.js       the host's settings (config.json) and their defaults
+  js/preview.js      "Preview in Serial Reader": the messages with the writing desk, checked
+  js/views-preview.js  the #/preview screen
+  js/pictures.js     pictures from novel files and previews, kept on the device and shown when the site has none
+  js/net.js          fetching files (and mapping test hosts, only on this computer)
   js/open-link.js    step 1: open any link
   js/novel.js        steps 2–3: novel details, unknown values, chapter list, moves
   js/library.js      the Library: follows, places, read marks, sections, export/import
   js/service.js      loading novels and chapters with offline copies and checks
+  js/store.js        the Library and settings (localStorage); offline copies through file-store.js
+  js/file-store.js   offline copies in IndexedDB (memory if unavailable), moved once from older localStorage copies
+  js/offline.js      saving a whole novel for offline, and what "Free up space" removes
+  js/views-storage.js  "Save for offline" on novel pages and the storage card in Settings
   js/permanence.js   hashes, signatures, key pinning
   js/copies.js       permanent copies (bundles, mirrors)
   js/zip.js          reading and writing ZIP files
   js/checker.js      polite update checks
   js/text-view.js    safe chapter text: builds the page from the parsed text, never inserts HTML
   js/speech.js       read-aloud with the device's voices
+  js/reading-settings.js  themes, fonts, sizes, spacing, scroll or pages: rules and CSS variables
+  js/views-display.js     the "Aa" controls (reading sheet and Settings)
+  js/pager.js        turning pages: the chapter in screen-wide columns, taps, swipes, wheel
+  js/sheet.js        the bottom sheet used for Aa, notes and highlights
   js/marks.js        bookmarks, highlights, notes and shelves (readers §11–12)
   js/text-map.js     links the chapter on screen to its plain text, so highlights can be saved and found again
   js/novel-cache.js  how long a downloaded novel is reused when the reader opens it again
   js/views-*.js      the screens
 server/dev-server.js tiny local server for the app and the test hosts
+server/static-server.js  the production server (Docker): the app's files with the headers, nothing else
+hosting/headers.json the one header policy for every host
+tools/write-config.mjs   environment variables -> app/config.json
+tools/hosting-files.mjs  hosting/headers.json -> vercel.json and app/_headers
+vercel.json, netlify.toml, Dockerfile, .github/workflows/pages.yml   each host's own file
 test-sites/          test novels
 tests/               automated tests
 docs/                edge-case checklist and what building this taught us
@@ -118,20 +197,11 @@ docs/                edge-case checklist and what building this taught us
 
 Safety, in short: chapter text is never inserted as HTML; pictures must be on the chapter's own host and are shown with `<img>`; the page has a strict content security policy; personal links are never shown or shared; share links always use the public page.
 
-## Discover and settings file
+## Discover
 
 The **Discover** tab searches the catalogs you add (signed lists of stories, spec section 8) on your device, so it's private and works offline. It shows the standard lists (New, Recently updated, Popular, Rising, Completed, Free to start), genre chips, and a search box with filters and sorts.
 
-The app reads an optional `config.json` next to `index.html`:
-
-| Key | Meaning |
-|---|---|
-| `featured` | A reading list shown as "Stories to try" |
-| `catalogs` | Catalog links added the first time Discover opens (`…/catalog.json#key=…` pins the maintainer's key) |
-| `directories` | Directory info addresses whose online search and lists are shown too |
-| `providers` | Reader-account services whose reviews are shown |
-
-The live site's `config.json` is written by `.github/workflows/pages.yml`; locally, `dev-sites.json` supplies one.
+Which catalogs, reading list, directories and review services the app starts with is up to whoever hosts it: see [Settings](#settings).
 
 ## Docs
 
@@ -140,7 +210,7 @@ The live site's `config.json` is written by `.github/workflows/pages.yml`; local
 
 ## Design
 
-One stylesheet (`app/styles.css`), no outside fonts or scripts. Its colours are CSS variables shared with the Open Serial author app and website, in light and dark (or "same as my device"). The interface uses the device's own font; chapters use a book serif in a comfortable reading column (about 38rem).
+One stylesheet (`app/styles.css`), no outside fonts or scripts. Its colours are CSS variables shared with the Open Serial author app and website, in light, sepia, dark and true black (or "same as my device"). The interface uses the device's own font; chapters use the reader's choice of device font (a book serif by default) in a comfortable reading column (narrow, medium about 38rem, or wide).
 
 | Width | Layout |
 |---|---|

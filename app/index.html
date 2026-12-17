@@ -6,11 +6,16 @@
   <title>Serial Reader</title>
   <meta name="description" content="Read and follow web novels from any author's site. Your Library stays yours.">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Reader">
   <!-- Chapter text is never inserted as HTML; this policy is a second safety net:
        no scripts or styles from anywhere else, no plugins, pictures and audio from any https site. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: blob: data:; media-src 'self' https: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="styles.css">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
@@ -35,6 +40,10 @@
         <span>Settings</span>
       </a>
     </nav>
+    <button type="button" id="install-app" class="install-button" hidden>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>
+      <span>Install app</span>
+    </button>
     <button type="button" id="theme-toggle" class="icon-button" aria-label="Switch between light and dark">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
     </button>

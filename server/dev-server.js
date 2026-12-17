@@ -17,6 +17,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SPEC_REPO = path.resolve(ROOT, process.env.SPEC_REPO || '../Web novel');
 const PORT = Number(process.env.PORT || 8080);
 const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'dev-sites.json'), 'utf8'));
+// The app's own files get the same security headers as on a real host (hosting/headers.json).
+const APP_HEADERS = JSON.parse(fs.readFileSync(path.join(ROOT, 'hosting', 'headers.json'), 'utf8')).headers;
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -67,10 +69,11 @@ function siteFile(host, rel) {
   return null;
 }
 
-function send(req, res, file) {
+function send(req, res, file, extra = {}) {
   const stat = fs.statSync(file);
   const etag = `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
   const headers = {
+    ...extra,
     'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Expose-Headers': 'ETag, Last-Modified, Retry-After',
@@ -128,7 +131,7 @@ const server = http.createServer((req, res) => {
     return file ? send(req, res, file) : notFound(res);
   }
   const file = findIn(path.join(ROOT, 'app'), pathname.replace(/^\/+/, ''));
-  return file ? send(req, res, file) : notFound(res);
+  return file ? send(req, res, file, APP_HEADERS) : notFound(res);
 });
 
 if (!fs.existsSync(SPEC_REPO)) console.warn(`Warning: spec repo not found at ${SPEC_REPO}. Set SPEC_REPO to its folder.`);

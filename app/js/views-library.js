@@ -11,6 +11,10 @@ import { ratingInfo } from './novel.js';
 import { voices, speechAvailable, onVoicesChanged } from './speech.js';
 import { openBundleFile } from './bundle-view.js';
 import { shelvesSection, marksCount } from './views-marks.js';
+import { storageSection } from './views-storage.js';
+import { readingSettingsCard } from './views-display.js';
+import { canInstall, install, isInstalled, installsFromShareMenu, onInstallChange } from './pwa.js';
+import { writingDesk } from './preview.js';
 
 const SAMPLES = [
   ['The Salt Lantern (author web page)', 'https://saltlantern.example/'],
@@ -77,10 +81,6 @@ export function renderOpen(root, params) {
   if (params.link) openAndGo(params.link, root.querySelector('.open-status'));
 }
 
-// "Stories to try": a reading list chosen by whoever runs this app: config.json { "featured": "<list address>" }, else FEATURED_LIST below.
-// Locally it's the test list of public-domain classics; a real app would point at its own list.
-export const FEATURED_LIST = 'https://library.example/featured.json';
-
 async function loadList(address) {
   const res = await getFile(address);
   const list = res.ok ? parseJson(res.text) : null;
@@ -106,12 +106,30 @@ function listItems(list) {
   );
 }
 
+// "Stories to try": a reading list chosen by whoever runs this app (config.json "featured", config.js).
+// Locally it's the test list of public-domain classics.
 function discover() {
   const box = h('section', { class: 'discover' });
-  loadList((state.config && state.config.featured) || FEATURED_LIST).then((list) => {
+  if (!state.config.featured) return box;
+  loadList(state.config.featured).then((list) => {
     if (list && list.items.length) clear(box, h('h2', {}, list.title || 'Stories to try'), list.description ? h('p', { class: 'muted' }, list.description) : null, listItems(list));
   });
   return box;
+}
+
+// The sister app for writers, if this copy of the app points to one (config.json "authorApp").
+function writeYourOwn(long = false) {
+  const desk = writingDesk(state.config);
+  if (!desk) return null;
+  const open = (words, cls) => h('a', { class: cls, href: desk, target: '_blank', rel: 'noopener' }, words);
+  if (!long) return h('p', { class: 'write-own small' }, 'Like writing? ', open('Write your own story ↗'));
+  return h(
+    'section',
+    { class: 'card write-own' },
+    h('h2', {}, 'Write your own story'),
+    h('p', { class: 'muted' }, "The writing desk is Serial Reader's sister app for writers. Write your chapters, see them here as readers will, then put your novel online on your own website. It's free and needs no account."),
+    open('Open the writing desk ↗', 'button'),
+  );
 }
 
 export async function renderList(root, params) {
@@ -260,6 +278,7 @@ function draw(root) {
           h('ol', { class: 'steps' }, h('li', {}, 'Find a story you like on its author\'s website.'), h('li', {}, 'Copy the page\'s link and paste it below.'), h('li', {}, 'Press ', h('strong', {}, 'Follow'), '. New chapters will show up here.')),
           openBox(),
           h('p', { class: 'muted small' }, 'No account needed. Everything stays on this device unless you save it.'),
+          writeYourOwn(),
           discover(),
         )
       : null,
@@ -436,12 +455,11 @@ export function renderSettings(root) {
   clear(
     root,
     h('h1', {}, 'Settings'),
+    readingSettingsCard(),
     h(
       'section',
       { class: 'card form' },
       h('h2', {}, 'Reading'),
-      h('label', {}, 'Theme ', select('theme', s.theme, [['system', 'Same as my device'], ['light', 'Light'], ['dark', 'Dark']], (v) => updateSettings({ theme: v }))),
-      h('label', {}, 'Text size ', h('input', { type: 'range', min: '0.8', max: '1.6', step: '0.1', value: s.textSize, oninput: (ev) => updateSettings({ textSize: Number(ev.target.value) }) })),
       check('Show pictures in chapters', 'pictures'),
       check('Show novels for adults (18+) and novels with an unknown rating', 'showAdult'),
       h('label', {}, 'Show prices in ', select('currency', s.currency, [['', 'My region'], ['INR', 'Indian rupees'], ['USD', 'US dollars'], ['EUR', 'Euros'], ['GBP', 'British pounds']], (v) => updateSettings({ currency: v }))),
@@ -455,6 +473,7 @@ export function renderSettings(root) {
       h('label', {}, 'Speed ', h('input', { type: 'range', min: '0.6', max: '1.8', step: '0.1', value: s.rate, oninput: (ev) => updateSettings({ rate: Number(ev.target.value) }) })),
       check("Also read the author's notes", 'readNotesAloud'),
     ),
+    installSection(),
     h(
       'section',
       { class: 'card form' },
@@ -463,8 +482,28 @@ export function renderSettings(root) {
       h('button', { type: 'button', onclick: () => registerFollowLinks(status) }, 'Open Follow buttons with this app'),
       status,
     ),
+    storageSection(),
     backupSection(() => renderSettings(root)),
+    writeYourOwn(true),
   );
+}
+
+// Installing gives the app its own icon and window, and makes it open without internet.
+function installSection() {
+  if (isInstalled()) return null;
+  const body = h('div', {});
+  const draw = () =>
+    clear(
+      body,
+      canInstall()
+        ? h('button', { type: 'button', class: 'primary', onclick: () => install() }, 'Install app')
+        : installsFromShareMenu()
+          ? h('p', {}, 'On iPhone or iPad: in Safari, tap ', h('strong', {}, 'Share'), ', then ', h('strong', {}, 'Add to Home Screen'), '.')
+          : h('p', { class: 'muted small' }, "If your browser offers it, use its menu: Install app, or Add to Home screen. Some browsers can't install apps."),
+    );
+  draw();
+  const stop = onInstallChange(() => (body.isConnected ? draw() : stop()));
+  return h('section', { class: 'card' }, h('h2', {}, 'Install the app'), h('p', {}, 'Get Serial Reader on your home screen or desktop, in its own window. It opens even without internet.'), body);
 }
 
 function registerFollowLinks(status) {

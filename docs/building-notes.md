@@ -12,6 +12,10 @@ Notes from building the first Open Serial reader app, from the app maker's point
 6. **"New chapters" needs memory of every id ever seen,** not just the last list, because entries move into archives that you don't always download.
 7. **Think about the novel page as the full chapter list.** Readers expect it to start at chapter 1, which for a long novel lives in an archive.
 8. **Plain words matter.** Readers never see "signature", "bundle", "personal link" or "mirror" in this app: they see "Genuine: really from the author", "Save a copy", "unlock link" and "a backup copy".
+9. **Keep chapter copies in IndexedDB, not localStorage.** localStorage holds about 5 MB, which is a few long novels. IndexedDB holds hundreds of megabytes. Keep a small description of each copy (size, which novel, which chapter) apart from its text, so a "storage used" screen never has to read every chapter. Reads must see a copy the moment it's saved, before the database has finished writing it.
+
+10. **Make one folder that runs anywhere.** Put the host's choices (which catalogs, which writing desk) in a settings file the app reads at start, with defaults in the code, so the same folder works with or without a build step. Keep one list of security headers and write each host's own file from it; a test that compares them stops them drifting apart. Hash-based screens (`#/novel?...`) mean no host needs rewrite rules.
+11. **A preview handoff needs `window.opener`.** The writing desk opens the reader in a new window and passes the novel file with `postMessage`. Accept only messages from the window that opened you, answer only to the origin that sent them, and never send `Cross-Origin-Opener-Policy: same-origin` from either app: it silently cuts the link.
 
 ## Problems and suggestions for the standard
 
@@ -75,6 +79,10 @@ The public file can say a wait offer exists, but not when *this* reader can next
 
 ### 15. The discovery type is still a placeholder (README decision 1)
 Everything works with `application/vnd.openserial+json`, but every app and author page will hard-code it. The name should be settled before 1.0 final.
+
+### 16. "Preview before publishing" isn't described (readers, author tools)
+This reader and the Open Serial author app agree on a small message exchange (`open-serial/preview-ready`, `-bundle`, `-opened`, `-failed`, version 1; see `app/js/preview.js`) so an author can see an unpublished novel in a reader app. Other reader and author apps would have to copy it from the code.
+**Suggest:** describe it next to bundles (permanence §5), as optional, with the safety rules: only the opening window, answer only its origin, the same checks as any copy, and never added to the Library on its own.
 
 ## What the standard adopted
 
