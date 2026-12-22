@@ -37,5 +37,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app
+      # GitHub can take a few seconds to list a new upload; without this the next step may not find it.
+      - run: sleep 20
       - id: deployment
         uses: actions/deploy-pages@v4
