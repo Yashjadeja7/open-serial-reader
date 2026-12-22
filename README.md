@@ -134,7 +134,7 @@ npm test
 
 After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the list of files the installed app keeps for offline use, and its version, so installed copies offer "Reload" for the new version. (A test reminds you if you forget.)
 
-320 automated tests, no packages needed:
+325 automated tests, no packages needed:
 
 | File | What it checks |
 |---|---|
@@ -153,6 +153,7 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 | `tests/hosting.test.js` | Hosting anywhere: settings from environment variables (defaults, lists, "none", typos stop the build), the GitHub Pages workflow reproducing the live demo, one header policy carried by `vercel.json` and `app/_headers` and matching the page's own, Vercel and Netlify set-up, the Docker image using the production server, and that server sending only the app's files with the headers. |
 | `tests/connect.test.js` | Buying, gifts, restoring and signing in on authors' sites: this copy's address and client info (any folder, a second address), the connect page only on the novel's own site, gift links, PKCE against the RFC example, every parameter of the trip and the secret kept in the tab, matching the return by `state`, old trips forgotten, the code swap's exact fields, personal links only sent to and accepted from their own site, sign-in tokens per site, plain words for every problem, client info from `APP_URL`/Vercel/Netlify, and the reference host accepting it. |
 | `tests/account.test.js` | Reader accounts: the address typed, finding the service (every address on its own site), signing in (PKCE, state, nonce, the granted permissions read back), the sign-in checked with real ES256, RS256 and EdDSA keys and every way it can be wrong (another service or app, old, replayed, an algorithm the key doesn't have), refresh tokens rotating, signing out, Library sync against a pretend service (first save, nothing to send, 304, another device saving in between, unlock links never sent or wiped without permission), review requests only to the service, plain words. |
+| `tests/account-provider.test.js` | The same code against the spec repo's reference account provider, running for real: this app's client info accepted, signing up, cancelling and signing in through its pages, the sign-in's signature checked, two devices syncing (one without permission for unlock links, which keeps them safe), a save refused as out of date then merged and saved, refresh rotation, writing, changing and deleting a review, and signing out. |
 | `tests/comments.test.js` | Comments: a chapter's own comments before the novel's, none means no section, posting only where the sign-in counts, page and item addresses, the spec's example page, careful reading (broken, repeated, oversized and removed comments), two-level threads (and loops), counts beside paragraphs only for the current version, the text rules (matching the reference host), reading without a token, posting/liking/deleting/reporting with the token only on the comments site, and comment text shown with inline styles only. |
 | `tests/novel-cache.test.js` | A novel the reader opens again is fetched fresh after a minute (the 15-minute rule is only for automatic checks). |
 
