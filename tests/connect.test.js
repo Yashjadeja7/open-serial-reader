@@ -138,8 +138,9 @@ test('coming back: the code or error is matched to the trip by state', async () 
   assert.equal(C.readReturn(''), null);
   assert.equal(C.readReturn('?link=https://x.example/'), null, 'a shared link is not a return');
   assert.equal(C.readReturn('?state=abc'), null);
-  assert.deepEqual(C.readReturn('?state=abc&code=xyz'), { state: 'abc', code: 'xyz', error: '' });
-  assert.deepEqual(C.readReturn('?state=abc&error=cancelled'), { state: 'abc', code: '', error: 'cancelled' });
+  assert.deepEqual(C.readReturn('?state=abc&code=xyz'), { state: 'abc', code: 'xyz', error: '', iss: null });
+  assert.equal(C.readReturn('?state=abc&code=xyz&iss=https%3A%2F%2Fid.example').iss, 'https://id.example');
+  assert.deepEqual(C.readReturn('?state=abc&error=cancelled'), { state: 'abc', code: '', error: 'cancelled', iss: null });
 
   const storage = memoryStorage();
   const { state } = await C.beginConnect({ action: 'unlock', novel: NOVEL, entry: 'ch-7' }, CONNECT, CLIENT, { storage });

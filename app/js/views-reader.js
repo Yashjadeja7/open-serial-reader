@@ -444,7 +444,7 @@ export async function renderReader(root, params) {
     if (!items.some((i) => i.isIntersecting)) return;
     if (followed()) {
       const f = L.findFollow(state.lib, address);
-      if (!L.isRead(f, entry)) updateLibrary((lib) => L.markRead(lib, address, entry, loaded.entries.chapters, { now: now() }));
+      if (!L.isRead(f, entry)) updateLibrary((lib) => L.markRead(lib, address, entry, loaded.entries.chapters, { now: now() }), { reason: 'finished' });
     }
   });
 

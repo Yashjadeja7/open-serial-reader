@@ -32,9 +32,13 @@ export function setPreview(address, on) {
 }
 setPreviewNovels(Object.keys(state.local.previews || {}));
 
-export function updateLibrary(change) {
+// The account sync (views-account.js) listens for changes: fn(reason), reason 'finished' after a chapter.
+const libraryListeners = new Set();
+export const onLibraryChange = (fn) => libraryListeners.add(fn);
+export function updateLibrary(change, { reason = 'change', quiet = false } = {}) {
   state.lib = change(state.lib);
   saveLibrary(state.lib);
+  if (!quiet) for (const fn of libraryListeners) fn(reason);
 }
 export const saveLocalState = () => saveLocal(state.local);
 // Screens that care (the reading view, the Aa controls) listen for 'osr-settings' with the changed keys.

@@ -6,6 +6,7 @@ import * as L from './library.js';
 import { openLink } from './open-link.js';
 import { parseGiftLink, connectAddresses } from './connect.js';
 import { startTrip } from './views-connect.js';
+import { accountSection } from './views-account.js';
 import { canCheck, afterCheck } from './checker.js';
 import { fetchFile, parseJson, toNetwork } from './net.js';
 import { getProfile, getFile } from './service.js';
@@ -509,6 +510,7 @@ export function renderSettings(root) {
       h('button', { type: 'button', onclick: () => registerFollowLinks(status) }, 'Open Follow buttons with this app'),
       status,
     ),
+    accountSection(),
     storageSection(),
     backupSection(() => renderSettings(root)),
     writeYourOwn(true),

@@ -692,6 +692,21 @@ body.paged .reader-bottom { z-index: 40; }
 .stars.big { font-size: 1.4rem; font-weight: 700; }
 .review-title { display: block; font-family: var(--serif); font-size: 1.05rem; margin: 0.25rem 0; }
 .review-text p { margin: 0.35rem 0; }
+/* Writing a review (signed in to a reader account) */
+.my-review { margin: 0.5rem 0 1rem; }
+.my-review h3, .review-form h3 { font-size: 1rem; margin: 0 0 0.5rem; }
+.review-form { display: grid; gap: 0.6rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
+.review-form label:not(.check) { display: grid; gap: 0.3rem; }
+.review-form textarea { width: 100%; font: inherit; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); resize: vertical; min-height: 6rem; }
+.review-form p { margin: 0; }
+.star-pick { border: none; padding: 0; margin: 0; display: flex; gap: 0.1rem; }
+.star-pick legend { font-size: 0.9rem; margin-bottom: 0.25rem; }
+.star-pick label { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; border-radius: var(--radius-sm); }
+.star-pick span[aria-hidden] { font-size: 1.8rem; line-height: 1; color: var(--line); }
+.star-pick span.on { color: #c98a00; }
+:root:is([data-theme='dark'], [data-theme='black']) .star-pick span.on { color: var(--warn); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .star-pick span.on { color: var(--warn); } }
+.star-pick label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
 .author-reply { margin-top: 0.75rem; padding: 0.65rem 0.9rem; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 .card-site { font-size: 0.75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 
@@ -734,8 +749,8 @@ kbd { font: 600 0.8rem/1 var(--ui); padding: 0.2rem 0.45rem; border: 1px solid v
 .comment-form-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .comment-form-row label { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; }
 .comment-form .muted.small, .signin-box .muted.small { margin: 0; }
-.chip { display: inline-flex; align-items: center; gap: 0.25rem; justify-self: start; padding: 0 0 0 0.75rem; border-radius: 999px; background: var(--surface-2, var(--line)); font-size: 0.9rem; }
-.chip[hidden] { display: none; }
+.comment-form .chip { display: inline-flex; align-items: center; gap: 0.25rem; justify-self: start; min-height: 0; padding: 0 0 0 0.75rem; border: none; border-radius: 999px; background: var(--surface-2, var(--line)); font-size: 0.9rem; }
+.comment-form .chip[hidden] { display: none; }
 .chip-x { border: none; background: none; min-width: 44px; min-height: 44px; color: inherit; }
 .comment-list, .replies { list-style: none; margin: 0; padding: 0; }
 .comment-list > .thread { border-top: 1px solid var(--line); padding: 0.85rem 0; }
@@ -759,3 +774,10 @@ kbd { font: 600 0.8rem/1 var(--ui); padding: 0.2rem 0.45rem; border: 1px solid v
 .chapter-text .para-comments { display: inline-flex; align-items: center; margin-inline-start: 0.4em; padding: 0 0.55em; min-height: 1.9em; min-width: 44px; justify-content: center; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); font: 0.75em/1 system-ui, sans-serif; vertical-align: 0.15em; user-select: none; -webkit-user-select: none; text-indent: 0; }
 .chapter-text .para-comments:hover, .chapter-text .para-comments:focus-visible { color: var(--accent); border-color: var(--accent); }
 @media print { .para-comments, .comments { display: none; } }
+
+/* ---------- Sync your Library (reader account) ---------- */
+.account input[name='provider'] { width: 100%; }
+.chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.account .signed { font-weight: 700; }
+.account-more { margin-top: 0.75rem; }
+.account-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }

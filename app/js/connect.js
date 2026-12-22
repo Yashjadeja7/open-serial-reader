@@ -180,7 +180,8 @@ export function readReturn(search) {
   const code = p.get('code');
   const error = p.get('error');
   if (!state || (!code && !error)) return null;
-  return { state, code: code || '', error: code ? '' : error };
+  // iss: which account service answered (RFC 9207); author sites don't send it.
+  return { state, code: code || '', error: code ? '' : error, iss: p.has('iss') ? p.get('iss') : null };
 }
 
 // The trip this return belongs to, or null (never started here, from another tab, or too old).

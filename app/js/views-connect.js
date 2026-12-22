@@ -7,6 +7,7 @@ import * as L from './library.js';
 import { toNetwork } from './net.js';
 import { openSheet } from './sheet.js';
 import { describeOption, guessCurrency } from './money.js';
+import { noteSignIn } from './account.js';
 import { CLIENT_FILE, appBase, checkClientInfo, connectAddresses, novelSelf, beginConnect, readReturn, noteReturn, pendingFor, dropPending, swapCode, saveToken, tripProblem } from './connect.js';
 
 const tab = () => {
@@ -70,8 +71,10 @@ export async function startTrip(address, d, what) {
 export function takeReturn(search) {
   const ret = readReturn(search);
   if (!ret) return null;
-  const p = noteReturn(tab(), ret);
-  return link('connected', { s: p ? ret.state : 'unknown' });
+  if (noteReturn(tab(), ret)) return link('connected', { s: ret.state });
+  // Or back from signing in to a reader account (views-account.js).
+  if (noteSignIn(tab(), ret)) return link('signed-in', { s: ret.state });
+  return link('connected', { s: 'unknown' });
 }
 
 const WORKING = { unlock: 'Unlocking', gift: 'Getting your gift link', restore: 'Getting your chapters back', signin: 'Signing you in' };

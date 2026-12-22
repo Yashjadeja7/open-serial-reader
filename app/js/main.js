@@ -13,6 +13,7 @@ import { shownTheme, isDarkTheme } from './reading-settings.js';
 import { renderDiscover } from './views-discover.js';
 import { renderPreview } from './views-preview.js';
 import { renderConnected, takeReturn } from './views-connect.js';
+import { renderSignedIn, startAccount } from './views-account.js';
 import { withDefaults } from './config.js';
 import { showKeptPictures } from './pictures.js';
 
@@ -31,6 +32,7 @@ const ROUTES = {
   shelf: renderShelf,
   preview: renderPreview,
   connected: renderConnected,
+  'signed-in': renderSignedIn,
 };
 
 async function show() {
@@ -76,6 +78,12 @@ async function start() {
     if (changed.length) window.dispatchEvent(new CustomEvent('osr-settings', { detail: changed }));
   });
   window.addEventListener('hashchange', show);
+  // Library sync with the reader's account, if they signed in (readers §7). New things from other
+  // devices show on the Library at once; other screens pick them up next time they open.
+  startAccount();
+  window.addEventListener('osr-synced', () => {
+    if (['library', 'list'].includes(currentRoute().route)) show();
+  });
   // One tap to switch between light and dark (Settings also offers "same as my device").
   document.getElementById('theme-toggle').addEventListener('click', () => {
     const dark = isDarkTheme(shownTheme(state.settings.theme, matchMedia('(prefers-color-scheme: dark)').matches));
