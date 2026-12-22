@@ -38,6 +38,10 @@ Every row marked **"Spec only"** in the spec's `spec/edge-cases.md` that applies
 | Sync conflict `412` (readers §7) | Fetch, merge, try again | Fetch, merge with the reference merge, save again; gives up after five tries and says so | tests `account.test.js`, `account-provider.test.js` (a real race against the reference provider) |
 | App without the private scope (readers 7.3) | Never sees or wipes unlock links | Without the reader's permission, unlock links are never sent; the provider keeps the ones it has | tests `account.test.js`, `account-provider.test.js` + browser |
 | Provider token sent to an author host (readers 6.4–6.5) | Never | The account's token goes only to the account service; author sites get their own sign-in through their connect page | tests `account.test.js`, `account-provider.test.js` (every request checked) |
+| Quote from a locked chapter (readers 10.2) | At most 300 characters | The quote picture and the text share keep a locked chapter's quote to 300 characters (counted in characters, cut at a word); the picture carries the public share link, never a personal one | test `quote-card.test.js` + browser |
+| Searching a novel offline | Only what's on the device | "Find in this novel" searches only chapters saved on the device and says how many of the total it searched | test `find.test.js` + browser |
+| Machine translation shown as the author's words | Never | Translations are made on the device, labelled "Machine translation…, made on this device", with Show original; highlights can't be made on translated words | test `translate.test.js` + browser (with a stand-in translator) |
+| Notifications without asking (readers, privacy) | Only after the reader turns them on | Permission is asked only from **Turn on alerts** in Settings; background checks fetch only the followed novels' own files | test `alerts.test.js` + browser |
 
 ## Partly
 
