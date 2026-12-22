@@ -14,6 +14,7 @@ import { moveBanner, handleMove, coverTile } from './views-library.js';
 import { bundleSection, isUnchecked, UNCHECKED_WARNING } from './bundle-view.js';
 import { offlinePanel } from './views-storage.js';
 import { ebookPanel } from './views-ebook.js';
+import { findPanel } from './views-find.js';
 import { removeFiles } from './store.js';
 import { formatDate } from './money.js';
 import { supportSection, restoreButton } from './views-connect.js';
@@ -169,6 +170,7 @@ export async function renderNovel(root, params) {
       loaded.preview ? null : ebookPanel(address, loaded, words),
     ),
     newsSection(loaded, words),
+    loaded.preview ? null : findPanel(address, loaded, words),
     chapterList(address, loaded, words, follow, isNew, params),
     loaded.preview ? null : supportSection(address, d, { owned: Boolean(follow && follow.private) }),
     reviewsSection(d, base, loaded.entries.chapters, words),

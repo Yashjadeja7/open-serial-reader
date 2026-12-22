@@ -10,11 +10,12 @@ import { reviewsSection } from './views-reviews.js';
 import * as M from './marks.js';
 import { loadChapterText } from './service.js';
 import { toNetwork } from './net.js';
-import { buildText, buildNote } from './text-view.js';
+import { buildText, buildNote, speakableText } from './text-view.js';
 import { shareLink, quoteAllowed } from './lib/share.js';
 import { unlockOptions } from './lib/offers.js';
 import { describeOption, formatDate, guessCurrency } from './money.js';
-import { Reader, speechAvailable, textRange, hasSentences, markSentence, sleepState, setSleep, listenOnInto, takeListenOn, afterChapter } from './speech.js';
+import { Reader, speechAvailable, textRange, hasSentences, markSentence, sleepState, setSleep, listenOnInto, takeListenOn, afterChapter, canMarkSentences } from './speech.js';
+import { findAll } from './find.js';
 import { openListenSheet, mediaControls, mediaState } from './views-listen.js';
 import { startCounting } from './views-stats.js';
 import { loadingView, problemView, adultGate, share, REMOVED_WORDS } from './views-novel.js';
@@ -530,6 +531,12 @@ export async function renderReader(root, params) {
       // opened from "My highlights and notes": show that mark
     } else if (target) {
       target.classList.add('highlight');
+      // From "Find in this novel": mark the words found, too.
+      if (params.q && canMarkSentences()) {
+        const hit = findAll(speakableText(target), params.q)[0];
+        const range = hit && textRange(target, hit.start, hit.end);
+        if (range) CSS.highlights.set('osr-found', new Highlight(range));
+      }
       reveal(target);
     } else if (params.at === 'end') {
       if (pager) pager.last();
@@ -572,6 +579,7 @@ export async function renderReader(root, params) {
     observer.disconnect();
     counting.stop();
     speaker.stop();
+    if (canMarkSentences()) CSS.highlights.delete('osr-found');
     if (stopMedia) stopMedia();
     marks.cleanup();
     if (pager) pager.destroy();
