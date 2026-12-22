@@ -17,6 +17,12 @@ export function pictureData(name, bytes) {
   return `data:${type};base64,${btoa(binary)}`;
 }
 
+// This device's copy of a picture (a data: address), or null. address: the picture's public one.
+export async function keptPicture(address) {
+  const copy = await cachedFile(address);
+  return copy && copy.picture && typeof copy.text === 'string' && copy.text.startsWith('data:image/') ? copy.text : null;
+}
+
 // Any picture on the page that fails to load is tried once more from this device's copy.
 export function showKeptPictures(doc) {
   doc.addEventListener(
@@ -25,8 +31,8 @@ export function showKeptPictures(doc) {
       const img = ev.target;
       if (!img || img.tagName !== 'IMG' || img.dataset.triedCopy || !/^https?:/.test(img.src)) return;
       img.dataset.triedCopy = '';
-      const copy = await cachedFile(fromNetwork(img.src));
-      if (copy && copy.picture && typeof copy.text === 'string' && copy.text.startsWith('data:image/')) img.src = copy.text;
+      const copy = await keptPicture(fromNetwork(img.src));
+      if (copy) img.src = copy;
     },
     true,
   );

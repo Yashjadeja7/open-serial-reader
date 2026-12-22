@@ -117,6 +117,7 @@ function look(src) {
         g.drawImage(img, 0, 0, 28, 42);
         const colour = mainColour(g.getImageData(0, 0, 28, 42).data);
         if (!colour) return done(null);
+        if (src.startsWith('data:')) return done(colour); // this device's copy: too long to be a key
         const all = tones();
         all[src] = colour.map((x) => Math.round(x * 1000) / 1000);
         const keys = Object.keys(all);
@@ -143,10 +144,11 @@ const paint = (el, tone) => {
 };
 
 // Gives an element (class "tone") the story's colour. src: the cover as the page loads it, or null.
-export function applyTone(el, src, title) {
+// kept: finds this device's own copy of the picture, for when the author's site can't give it.
+export function applyTone(el, src, title, kept = async () => null) {
   const known = src && tones()[src];
   paint(el, known ? toneFrom(known) : toneFromTitle(title));
-  if (src && !known) look(src).then((c) => c && paint(el, toneFrom(c)));
+  if (src && !known) look(src).then(async (c) => { const copy = c ? null : await kept(); return c || (copy && look(copy)); }).then((c) => c && paint(el, toneFrom(c)));
   return el;
 }
 

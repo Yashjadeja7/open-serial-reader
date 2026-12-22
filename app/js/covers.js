@@ -5,6 +5,7 @@ import { h } from './dom.js';
 import { state, link, metaEntries } from './app.js';
 import * as L from './library.js';
 import { toNetwork } from './net.js';
+import { keptPicture } from './pictures.js';
 import { drawnCover, applyTone } from './art.js';
 
 export function coverImage(src, title, { alt = '', cls = 'cover', eager = false } = {}) {
@@ -19,7 +20,7 @@ export function coverImage(src, title, { alt = '', cls = 'cover', eager = false 
 }
 
 // Gives an element the story's own colour.
-export const tint = (el, src, title) => applyTone(el, src && state.settings.pictures ? toNetwork(src) : null, title);
+export const tint = (el, src, title) => applyTone(el, src && state.settings.pictures ? toNetwork(src) : null, title, () => keptPicture(src));
 
 export const novelTitle = (address) => (state.local.meta[address] || {}).title || (L.findFollow(state.lib, address) || {}).title || address;
 

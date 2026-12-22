@@ -4,7 +4,21 @@ The first reader app for the **Open Serial** standard: follow web novels from an
 
 It is a plain web app (HTML, CSS and JavaScript, no packages) built to **prove the standard works in a real app** before the standard is marked 1.0 final. It follows the "basic reader app" rules (readers §1) and the app-maker guide steps 1–6, plus the reader side of permanence (checking files are genuine, saving and sharing copies).
 
-> **Try it live:** https://yashjadeja7.github.io/open-serial-reader/ (opens with example novels published by the author app).
+> **Try it live:** https://serial-reader-woad.vercel.app/ (opens with example novels published by the author app).
+
+## The screens
+
+| Screen | What it's for |
+|---|---|
+| Front page | What the app is, shown with stories from the catalogs. Seen once; `#/about` opens it again |
+| **Home** | Carry on where you stopped, new chapters, then rows of stories by mood and genre |
+| **First lines** | One opening at a time with nothing to say whose it is. Swipe past it, or turn it over to meet the story |
+| **Discover** | Search, genres, filters, and the standard lists |
+| **Library** | Your stories, shelves, and what's new |
+| **You** | Time read, streak, goal, highlights, and settings |
+| Reading | Only the words. Tap for the bars; everything else is behind **Aa** and **More** |
+
+Every row, cover and line on them is read from the catalogs, the authors' files or your own Library when the screen opens. There is no list of novels in the code, and a section with nothing to show isn't drawn.
 
 ## What it does
 
@@ -18,11 +32,11 @@ It is a plain web app (HTML, CSS and JavaScript, no packages) built to **prove t
 - **Your way of reading:** five themes (device, light, sepia, dark, true black), four device fonts including an easy-to-read one, text size, line spacing, width, indented or spaced paragraphs, justified text, and **scroll or turn pages** (tap the sides, swipe, or use the mouse wheel; "3 of 12" at the bottom). Changes show live while you read.
 - **Hands-free and keyboard reading:** arrow keys and Space turn pages or chapters, letters for bookmark, listen, contents and full screen (`?` lists them); swipe sideways for the next chapter; **Auto** scrolls by itself at a speed you set (a finger on the screen holds it); the screen stays on while you read; full screen where the browser allows.
 - **Buy, gift and restore on the author's own site:** every way to unlock a chapter has its own button (buy the chapter, join a membership, wait for it free, the whole book); the reader pays on the author's site and comes straight back to the chapter, unlocked. Give a novel as a gift and send the link; open a gift link to accept one. **Restore access** brings purchases back on a new phone, or when an unlock link stops working. The app never sees a card.
-- **Comments, the author's own:** read and join the conversation under each chapter and on the novel page, with counts beside paragraphs (tap one to see what readers said there, or select words and press **💬 Comment**). Replies two levels deep, the author highlighted, supporter labels, spoilers hidden until tapped, likes, reporting, and deleting your own. You write first, then sign in on the author's site and come back to post. Novels without comments never get a comment section.
+- **Comments, the author's own:** read and join the conversation under each chapter and on the novel page, with counts beside paragraphs (tap one to see what readers said there, or select words and press **Comment**). Replies two levels deep, the author highlighted, supporter labels, spoilers hidden until tapped, likes, reporting, and deleting your own. You write first, then sign in on the author's site and come back to post. Novels without comments never get a comment section.
 - **Your Library on every device, if you like:** sign in to a reader account at a service you choose (like choosing an email service), and your Library, places, marks and shelves stay the same on all your devices and apps. Links to chapters you bought only sync if you tick a box. Signed-in readers can **write, change and delete reviews** of a story or a chapter.
 - **What you buy stays yours:** if an author later removes a chapter you bought, it stays in your list, labelled, and still opens.
 - **Up next** at the end of every chapter: the next title and how long it is, one tap to go on (or how to unlock it, if it's locked), and the chapter marked as read.
-- **Your reading:** time spent reading or listening, words read and chapters finished each day, a streak, and an optional daily goal shown as a ring on the Library. It stays on the device (and in your backup file).
+- **Your reading:** time spent reading or listening, words read and chapters finished each day, a streak, and an optional daily goal shown as a ring under You. It stays on the device (and in your backup file).
 - **Highlights, notes, bookmarks and shelves**, saved in your Library file so they move with you.
 - **Share a quote as a picture:** select words and press **Share** for a quote card in four looks, with the chapter, the novel, the author and a link back to the paragraph printed on it. Share it through the phone's share menu or save the picture. Drawn on the device; quotes from locked chapters stay under 300 characters.
 - **Read aloud** with the device's voices: the sentence being read is marked and kept in view, it goes on into the next chapter by itself (stopping at locked chapters and ones with warnings), with a sleep timer (end of chapter, 15, 30 or 60 minutes), voice and speed while listening, and lock-screen and headphone controls where the browser offers them. Recorded readings and voice notes when the author provides them.
@@ -50,7 +64,7 @@ It all comes from a place of love, and nothing else.
 |---|---|
 | [**Website**](https://yashjadeja7.github.io/open-serial/) | Start here: the idea, live demo novels, and where everything is |
 | [**open-serial**](https://github.com/Yashjadeja7/open-serial) | The standard itself: spec, schemas, validator, reference code, examples, end-to-end tests |
-| [**open-serial-reader**](https://github.com/Yashjadeja7/open-serial-reader) *(this repo)* | A reader web app: [try it live](https://yashjadeja7.github.io/open-serial-reader/) |
+| [**open-serial-reader**](https://github.com/Yashjadeja7/open-serial-reader) *(this repo)* | A reader web app: [try it live](https://serial-reader-woad.vercel.app/) |
 | [**open-serial-author**](https://github.com/Yashjadeja7/open-serial-author) | An author app ("writing desk") that publishes novels as files you own |
 
 ## Run it
@@ -133,6 +147,8 @@ DEV_PROVIDERS=http://localhost:7200 npm start
 
 The writing desk's **Preview in Serial Reader** opens this app's `#/preview` screen in a new window and hands it the novel's download copy, with no upload. This app answers only the window that opened it, opens previews straight away from the desk named in `authorApp` (or `authorApps`), and asks first for any other desk. The copy goes through the same checks as any novel file; a banner says it's a preview until the author presses **Stop previewing**, and it joins the Library only if they press Follow. The messages are described at the top of `app/js/preview.js`. Point the desk back at this app with its own `READER_APP_URL` setting.
 
+Everything the two apps share, and what they never do, is written up in the standard's repo: [How the reading app and the writing app work together](https://github.com/Yashjadeja7/open-serial/blob/main/docs/connected-apps.md).
+
 ## Test it
 
 ```
@@ -174,16 +190,16 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 
 ## A five-minute tour (for testers)
 
-1. Open the app. In Chrome or Edge, **Install app** appears in the top bar (on iPhone: Share → Add to Home Screen). Once installed or visited, the app opens without internet. The empty Library shows **Stories to try**. Tap *The Salt Lantern*.
-2. Press **Follow**, then **Start reading**. Chapter 1 has a picture. Scroll halfway, go back to **Library**: *Continue reading* remembers your place.
+1. Open the app. In Chrome or Edge, **Install app** appears in the top bar (on iPhone: Share → Add to Home Screen). Once installed or visited, the app opens without internet. Press **Start reading** on the front page, then tap *The Salt Lantern* on Home or find it in Discover.
+2. Press **Follow**, then **Start reading**. Chapter 1 has a picture. Scroll halfway and go **Home**: the story is at the top, at your place.
 3. Open chapter 4: it's locked and lists all eight ways to get it, each with a button. (To try buying for real in test mode, run the spec repo's host with a novel that has locked chapters and start this app with `DEV_HOSTS`; see `server/dev-server.js`. Pay with the test card, and you come back to the chapter, unlocked. Try **Give as a gift**, open the gift link in another browser, and **Restore access** in a third.)
-4. Go to **Open a link**, open *For testers: sample links*, and tap **An unlock link**. Chapter 4 now opens, and appears under **Unlocked** in your Library.
-5. In **Settings**, press **Save my Library**, then **Add a saved Library** with that file: nothing is lost or doubled.
-6. In a chapter, press **▶ Listen** (then **⋯** for the voice, speed and a sleep timer), and try **Aa**: change the colours, font, size and spacing and watch the chapter change behind the panel; choose **Turn pages** and tap the right side of the screen. Select some words to highlight them (pick a colour, add a note) or press **Share** for a quote picture, press **🔖 Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **My highlights and notes** in the Library.
-7. With the spec repo's provider running (see [Reader accounts](#reader-accounts-library-sync-and-reviews)), go to **Settings → Sync your Library**, pick it and sign in (create an account there). Open the app in a second browser and sign in again: your Library arrives. On a novel page, **Review this story**, then **Change it** or **Delete**.
-8. On *The Salt Lantern*, chapter 2 (*The Second Path*) has readers' comments at the end: the author's reply is highlighted, a spoiler waits for a tap, and paragraph 15 has a 💬 count beside it. With the spec repo's host running (see step 3), write a comment, press **Sign in and post**, and you come back with your words still there.
-9. Still in a chapter, press **⇣ Auto**: the text scrolls by itself (− and + change the speed; touch the screen to hold it). On a computer, press `?` for the keyboard shortcuts, then try → and Space. On a phone, swipe sideways for the next chapter.
-10. In the Library, search your novels, sort them, try the filters and switch between covers and a list. On a novel page, use **Add to a shelf**; open the shelf from the Library and try **Share this shelf**. Open *Alice* chapter 5 after a long break to see **Previously…**, and read to the end of a chapter for **Up next**. The Library now shows today's reading; tap it for **Your reading** and set a daily goal.
+4. In the Library, choose **Add a story from a link or file**, open *For testers: sample links*, and tap **An unlock link**. Chapter 4 now opens, and appears under **Unlocked** in your Library.
+5. In **You → Back up**, press **Save my Library**, then **Add a saved Library** with that file: nothing is lost or doubled.
+6. In a chapter, tap the page and press **Listen** (then **More** for the voice, speed and a sleep timer), and try **Aa**: change the colours, font, size and spacing and watch the chapter change behind the panel; choose **Turn pages** and tap the right side of the screen. Select some words to highlight them (pick a colour, add a note) or press **Share** for a quote picture, press **Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **You**.
+7. With the spec repo's provider running (see [Reader accounts](#reader-accounts-library-sync-and-reviews)), go to **You → Sync your Library**, pick it and sign in (create an account there). Open the app in a second browser and sign in again: your Library arrives. On a novel page, **Review this story**, then **Change it** or **Delete**.
+8. On *The Salt Lantern*, chapter 2 (*The Second Path*) has readers' comments at the end: the author's reply is highlighted, a spoiler waits for a tap, and paragraph 15 has a count beside it. With the spec repo's host running (see step 3), write a comment, press **Sign in and post**, and you come back with your words still there.
+9. Still in a chapter, open **More** and choose the automatic scroll: the text scrolls by itself (− and + change the speed; touch the screen to hold it). On a computer, press `?` for the keyboard shortcuts, then try → and Space. On a phone, swipe sideways for the next chapter.
+10. In the Library, search your novels, sort them, try the filters and switch between covers and a list. On a novel page, use **Add to a shelf**; open the shelf from the Library and try **Share this shelf**. Open *Alice* chapter 5 after a long break to see **Previously…**, and read to the end of a chapter for **Up next**. **You** now shows today's reading; set a daily goal there.
 11. On *Pride and Prejudice*, press **Save for offline**: all 61 chapters are saved on the device. **Download as e-book** makes one EPUB file of it for any e-reader, and **Find in this novel** searches all of it. **Settings → Storage on this device** shows the space used per novel, with **Free up space** (finished chapters and novels you don't follow) and **Remove**.
 12. On *The Salt Lantern* page, open **Read offline or share** and **Save a copy**. Then open http://localhost:8080/dev-sites/down/saltlantern.example to pretend the author's site is down, and reload the novel: it still works from the saved copy, and **Get a backup copy** fetches a checked copy from another site. Bring it back with `/dev-sites/up/saltlantern.example`.
 13. Unusual and hostile novels: open the *edge-case list* link on the Open screen and paste any of its links.
@@ -213,9 +229,15 @@ The classics are in the public domain. They were converted with `node tools/make
 
 ```
 app/                 the app (served at /): upload this folder to host it
-  index.html, styles.css, manifest.webmanifest, icon.svg, icons/
+  index.html         the front page and the app's frame; styles.css, welcome.css, fonts/, manifest.webmanifest, icon.svg, icons/
   _headers           security headers for Netlify and Cloudflare Pages (made from hosting/headers.json)
   sw.js              service worker: the app's own files for offline start; never authors' chapters (alerts only ask for novel files)
+  js/boot.js         front page or app: decided before anything is drawn
+  js/views-welcome.js  fills the front page from the catalogs
+  js/views-home.js, views-lines.js, views-discover.js, views-library.js, views-you.js   the main screens
+  js/stories.js      the stories the app knows right now, from every catalog, and the rows made from them
+  js/covers.js, js/art.js   covers, the colour taken from them, and a drawn cover when a novel has none
+  js/icons.js        the one icon set
   js/pwa.js          installing ("Install app"), "A new version is ready: Reload", links shared in from other apps
   js/lib/            the spec repo's reference code, unchanged except module lines
   js/config.js       the host's settings (config.json) and their defaults
@@ -297,13 +319,12 @@ Which catalogs, reading list, directories and review services the app starts wit
 
 ## Design
 
-One stylesheet (`app/styles.css`), no outside fonts or scripts. Its colours are CSS variables shared with the Open Serial author app and website, in light, sepia, dark and true black (or "same as my device"). The interface uses the device's own font; chapters use the reader's choice of device font (a book serif by default) in a comfortable reading column (narrow, medium about 38rem, or wide).
+White, ink and one highlighter yellow; the rest of the colour comes from the novels' covers. Text is short, icons come from one set, and nothing is boxed twice. Themes: light, sepia, dark and true black, or the same as the device. The fonts (Bricolage Grotesque, Figtree, Literata; Open Font License) are files in `app/fonts/`; nothing is loaded from anywhere else.
 
 | Width | Layout |
 |---|---|
-| Phone (under 640px) | Bottom navigation; full-width reading; 44px touch targets |
-| Tablet | Wider cards and grids; chapters and highlights open as side drawers while reading |
-| Desktop (1280px and up) | Several columns of covers; cover beside the novel details; while reading, a centred column with the chapter list on the left and your highlights and notes on the right |
+| Phone | A bar with four tabs at the bottom; covers in rows you swipe; sheets that rise from the bottom |
+| Tablet and desktop | The tabs move to the top; wider rows and grids; while reading, one centred column |
 
 The reading view hides its slim top and bottom bars while you scroll down (tap the text or scroll up to bring them back). It shows a progress line and "minutes left", restores your place to the exact paragraph, and keeps space for pictures while they load so the text doesn't jump.
 

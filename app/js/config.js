@@ -16,8 +16,8 @@ export const DEFAULT_CONFIG = {
   catalogs: ['https://yashjadeja7.github.io/open-serial/demo/catalog.json#key=icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8'],
   directories: [],
   providers: [],
-  authorApp: 'https://yashjadeja7.github.io/open-serial-author/',
-  authorApps: [],
+  authorApp: 'https://writing-desk-iota.vercel.app/',
+  authorApps: ['https://yashjadeja7.github.io/open-serial-author/'],
 };
 
 // config.json's contents (anything) -> the settings the app uses.
