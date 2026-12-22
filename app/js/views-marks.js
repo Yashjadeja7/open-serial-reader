@@ -15,6 +15,7 @@ import { getFile } from './service.js';
 import { parseJson } from './net.js';
 import { shareLink, quoteAllowed, LOCKED_QUOTE_LIMIT } from './lib/share.js';
 import { openSheet, closeSheet } from './sheet.js';
+import { openQuoteCard } from './views-quote.js';
 
 const COLOR_NAMES = { yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink', purple: 'Purple' };
 const canPaint = () => typeof Highlight !== 'undefined' && typeof CSS !== 'undefined' && CSS.highlights;
@@ -28,6 +29,21 @@ function share(url, text, title) {
 const quoteBox = (text) => h('blockquote', { class: 'sheet-quote' }, text.length > 400 ? text.slice(0, 400) + '…' : text);
 
 // ---------- marks inside a chapter ----------
+
+// A quote as a picture, with the share link to its paragraph (readers 10.2; locked chapters: 300
+// characters, kept by quote-card.js).
+function quotePicture(ctx, entry, words, paragraph) {
+  const d = ctx.novel;
+  openQuoteCard({
+    words,
+    entry,
+    source: [entryLabel(entry, kindWords(d.kind)), entry.title].filter(Boolean).join(': '),
+    novel: d.title || 'A novel',
+    by: (d.authors || []).map((a) => a && a.name).filter(Boolean).join(', '),
+    link: shareLink({ ...d, self: ctx.fetchedAddress }, paragraph ? { entry: entry.id, paragraph } : { entry: entry.id }),
+    rtl: ctx.rtl,
+  });
+}
 
 // Called by the reading screen once the chapter text is on the page.
 // ctx: { textEl, address, entry, novel (data), fetchedAddress, chapters, changedBox, onChange,
@@ -177,6 +193,19 @@ export function enhanceChapter(ctx) {
         openSheet('Highlight with a note', quoteBox(keep.exact), area, h('div', { class: 'actions' }, h('button', { type: 'button', class: 'primary', onclick: () => { pending = keep; highlightPending('yellow', area.value); closeSheet(); toast('Saved'); } }, 'Save')));
       },
     }, 'Add note'),
+    h('button', {
+      type: 'button',
+      onpointerdown: (ev) => ev.preventDefault(),
+      onclick: () => {
+        if (!pending) return;
+        const keep = pending;
+        const block = blockAt(map, keep.start);
+        pending = null;
+        hideBar();
+        getSelection().removeAllRanges();
+        quotePicture(ctx, entry, keep.exact, block && block.paragraph);
+      },
+    }, 'Share'),
     // Comment on the paragraph the words are in (community 2.4), where the novel takes comments.
     ctx.commentOn
       ? h('button', {
@@ -279,7 +308,8 @@ export function enhanceChapter(ctx) {
         'div',
         { class: 'actions' },
         as !== 'bookmark' ? h('button', { type: 'button', class: 'primary', onclick: saveNote }, 'Save') : null,
-        as !== 'note' ? h('button', { type: 'button', onclick: shareIt }, 'Share') : null,
+        as === 'highlight' && fresh.quote ? h('button', { type: 'button', onclick: () => quotePicture(ctx, entry, fresh.quote.exact, fresh.paragraph) }, 'Share as a picture') : null,
+        as !== 'note' ? h('button', { type: 'button', onclick: shareIt }, as === 'highlight' ? 'Share the link' : 'Share') : null,
         h('button', { type: 'button', onclick: del }, 'Remove'),
       ),
     );

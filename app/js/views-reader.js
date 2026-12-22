@@ -268,7 +268,7 @@ export async function renderReader(root, params) {
   );
   const autoButton = h('button', { type: 'button', class: 'auto-button', 'aria-pressed': 'false', 'aria-label': 'Scroll by itself', title: 'Scroll by itself (A)', onclick: () => toggleAuto() }, '⇣', h('span', { class: 'label' }, 'Auto'));
   shell.fillBottom(speechBar, () => marks && marks.addBookmark(), () => marks && marks.addNote(), autoButton);
-  marks = enhanceChapter({ textEl: text, address, entry, novel: d, fetchedAddress: loaded.fetchedAddress, chapters: loaded.entries.chapters, changedBox, onChange: () => shell.drawMarks(() => marks), reveal, topParagraph: () => topSpot().paragraph, position: () => fraction(), commentOn: comments && comments.openParagraph });
+  marks = enhanceChapter({ textEl: text, address, entry, novel: d, fetchedAddress: loaded.fetchedAddress, rtl: dir === 'rtl', chapters: loaded.entries.chapters, changedBox, onChange: () => shell.drawMarks(() => marks), reveal, topParagraph: () => topSpot().paragraph, position: () => fraction(), commentOn: comments && comments.openParagraph });
 
   // Page-turn mode (Aa → Reading → Turn pages): pager.js lays the chapter out as pages.
   let pager = null;

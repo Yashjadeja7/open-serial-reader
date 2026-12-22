@@ -12,7 +12,7 @@
 //
 // VERSION and FILES are written by tools/stamp-sw.mjs; a test checks they match the files in app/.
 
-const VERSION = 'ab3414afcc1c';
+const VERSION = '38abf8bdff3a';
 const FILES = [
   'alerts-sw.js',
   'icon.svg',
@@ -60,6 +60,7 @@ const FILES = [
   'js/pictures.js',
   'js/preview.js',
   'js/pwa.js',
+  'js/quote-card.js',
   'js/reader-keys.js',
   'js/reading-settings.js',
   'js/reviews.js',
@@ -84,6 +85,7 @@ const FILES = [
   'js/views-marks.js',
   'js/views-novel.js',
   'js/views-preview.js',
+  'js/views-quote.js',
   'js/views-reader.js',
   'js/views-reviews.js',
   'js/views-stats.js',

@@ -45,7 +45,8 @@ export const DEFAULT_SETTINGS = {
   libraryFilter: 'all',
   libraryView: 'grid',
   alerts: false, // new-chapter notifications, only after the reader turns them on (alerts.js)
-  alertsBadge: true, // the number of new chapters on the app icon
+  alertsBadge: true,
+  quoteStyle: 'paper', // the look of quote pictures (views-quote.js) // the number of new chapters on the app icon
   voice: '',
   rate: 1,
   currency: '',

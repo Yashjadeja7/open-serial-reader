@@ -24,6 +24,7 @@ It is a plain web app (HTML, CSS and JavaScript, no packages) built to **prove t
 - **Up next** at the end of every chapter: the next title and how long it is, one tap to go on (or how to unlock it, if it's locked), and the chapter marked as read.
 - **Your reading:** time spent reading or listening, words read and chapters finished each day, a streak, and an optional daily goal shown as a ring on the Library. It stays on the device (and in your backup file).
 - **Highlights, notes, bookmarks and shelves**, saved in your Library file so they move with you.
+- **Share a quote as a picture:** select words and press **Share** for a quote card in four looks, with the chapter, the novel, the author and a link back to the paragraph printed on it. Share it through the phone's share menu or save the picture. Drawn on the device; quotes from locked chapters stay under 300 characters.
 - **Read aloud** with the device's voices: the sentence being read is marked and kept in view, it goes on into the next chapter by itself (stopping at locked chapters and ones with warnings), with a sleep timer (end of chapter, 15, 30 or 60 minutes), voice and speed while listening, and lock-screen and headphone controls where the browser offers them. Recorded readings and voice notes when the author provides them.
 - **Discover** stories in signed catalogs, searched on the device.
 - **Connected to the writing desk:** authors press *Preview in Serial Reader* in the [author app](https://github.com/Yashjadeja7/open-serial-author) to see their novel here, as readers will, before uploading anything. Readers who'd like to write find **Write your own story** in the Library and Settings.
@@ -140,7 +141,7 @@ npm test
 
 After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the list of files the installed app keeps for offline use, and its version, so installed copies offer "Reload" for the new version. (A test reminds you if you forget.)
 
-366 automated tests, no packages needed:
+371 automated tests, no packages needed:
 
 | File | What it checks |
 |---|---|
@@ -161,6 +162,7 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 | `tests/library-tools.test.js` | Finding things in a big Library: what each novel shows (chapters read, new ones but never news, progress), search across title, authors and tags ignoring case and accents, the filters and their counts, and every sort (titles without a leading "The"). |
 | `tests/find.test.js` | Find in this novel: paragraph numbers that match the reader's (checked against the real page builder), case and accents that don't matter (also for accents written as two characters), snippets cut at whole words, and results across chapters in reading order with a limit. |
 | `tests/translate.test.js` | Translate on your device: which languages are offered (yours first, never the novel's own), hidden without a translator, the novel's language as written or detected on the device, ready versus needs a download, and paragraphs translated with the one on screen first, failures kept as written, and Stop. |
+| `tests/quote-card.test.js` | Quote pictures: at most 300 characters from a locked chapter (counted in characters, cut at a word), line breaking (also for writing without spaces), the biggest type that fits, the card's layout with the chapter, novel, author and share link inside the margins, and right-to-left drawing. |
 | `tests/alerts.test.js` | New chapter alerts: the watch list (every id the device has seen, where to fetch, nothing announced twice, off unless turned on), and the service worker's part run in a sandbox: what counts as new (not news or drafts), one notification per novel opening the chapter, a whole background check that asks only the listed sites and counts on the icon, nothing without permission, and taps that only ever open the app. |
 | `tests/stats.test.js` | Your reading: local calendar days, time and words adding up, each chapter once a day, streaks (today not read yet, gaps, the best), the daily goal and the last 7 days, merging two devices' numbers from a backup, cleaning what comes from storage or a file, counting only active time and words passed the first time, and the stats riding in the backup file as an extension without entering the Library. |
 | `tests/listen.test.js` | Read aloud: sentences (not split after Mr. or initials; long ones cut at a comma; Chinese and Japanese stops), the voice chosen for the novel's language, going on into the next chapter only when it can be read, and a pretend speech engine for pause and go on, skipping, a new speed, the sleep timer and a sentence that gets cut off. |
@@ -177,7 +179,7 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 3. Open chapter 4: it's locked and lists all eight ways to get it, each with a button. (To try buying for real in test mode, run the spec repo's host with a novel that has locked chapters and start this app with `DEV_HOSTS`; see `server/dev-server.js`. Pay with the test card, and you come back to the chapter, unlocked. Try **Give as a gift**, open the gift link in another browser, and **Restore access** in a third.)
 4. Go to **Open a link**, open *For testers: sample links*, and tap **An unlock link**. Chapter 4 now opens, and appears under **Unlocked** in your Library.
 5. In **Settings**, press **Save my Library**, then **Add a saved Library** with that file: nothing is lost or doubled.
-6. In a chapter, press **▶ Listen** (then **⋯** for the voice, speed and a sleep timer), and try **Aa**: change the colours, font, size and spacing and watch the chapter change behind the panel; choose **Turn pages** and tap the right side of the screen. Select some words to highlight them (pick a colour, add a note), press **🔖 Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **My highlights and notes** in the Library.
+6. In a chapter, press **▶ Listen** (then **⋯** for the voice, speed and a sleep timer), and try **Aa**: change the colours, font, size and spacing and watch the chapter change behind the panel; choose **Turn pages** and tap the right side of the screen. Select some words to highlight them (pick a colour, add a note) or press **Share** for a quote picture, press **🔖 Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **My highlights and notes** in the Library.
 7. With the spec repo's provider running (see [Reader accounts](#reader-accounts-library-sync-and-reviews)), go to **Settings → Sync your Library**, pick it and sign in (create an account there). Open the app in a second browser and sign in again: your Library arrives. On a novel page, **Review this story**, then **Change it** or **Delete**.
 8. On *The Salt Lantern*, chapter 2 (*The Second Path*) has readers' comments at the end: the author's reply is highlighted, a spoiler waits for a tap, and paragraph 15 has a 💬 count beside it. With the spec repo's host running (see step 3), write a comment, press **Sign in and post**, and you come back with your words still there.
 9. Still in a chapter, press **⇣ Auto**: the text scrolls by itself (− and + change the speed; touch the screen to hold it). On a computer, press `?` for the keyboard shortcuts, then try → and Space. On a phone, swipe sideways for the next chapter.
@@ -232,6 +234,8 @@ app/                 the app (served at /): upload this folder to host it
   js/views-find.js   the Find box on novel pages
   js/translate.js    the browser's own translator: languages, availability, translating paragraphs
   js/views-translate.js  Translate while reading, labelled as a machine translation
+  js/quote-card.js   quote pictures: what may be quoted, fitting the words, layout and drawing
+  js/views-quote.js  the Share as a picture sheet: preview, looks, share or save
   js/alerts.js       New chapter alerts: turning them on, background checks, the number on the icon
   js/alert-list.js   the list of novels the service worker checks
   alerts-sw.js       the service worker's part: checking in the background, notifications, taps

@@ -619,9 +619,10 @@ body.paged .reader-bottom { z-index: 40; }
 .panel-marks .mark-pink { border-left-color: var(--hl-pink); } .panel-marks .mark-purple { border-left-color: var(--hl-purple); }
 .swatches { display: flex; gap: 0.6rem; margin: 0.75rem 0; flex-wrap: wrap; }
 .select-bar {
-  position: fixed; left: 50%; bottom: calc(5rem + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 46;
+  /* Centred with margins, not translate(-50%), so on a phone it can use the whole width before wrapping. */
+  position: fixed; left: 0.5rem; right: 0.5rem; margin: 0 auto; width: fit-content; bottom: calc(5rem + env(safe-area-inset-bottom)); z-index: 46;
   display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; justify-content: center;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 0.4rem 0.6rem;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 0.4rem 0.6rem;
   box-shadow: var(--shadow-lift); max-width: calc(100vw - 1rem);
 }
 .select-bar .swatch { width: 36px; height: 36px; }
@@ -891,3 +892,16 @@ kbd { font: 600 0.8rem/1 var(--ui); padding: 0.2rem 0.45rem; border: 1px solid v
 .translate-label { font-weight: 600; }
 .translate-banner > span:empty { display: none; }
 .translate-button[hidden] { display: none; }
+
+/* Share as a picture (views-quote.js) */
+.quote-preview { display: flex; justify-content: center; margin: 0.25rem 0 0.75rem; }
+.quote-canvas { width: min(100%, 300px); height: auto; aspect-ratio: 1080 / 1350; border-radius: var(--radius-sm); box-shadow: 0 2px 14px rgb(0 0 0 / 0.18); }
+.quote-styles { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; }
+.quote-style { min-height: 44px; padding: 0 1rem; border-radius: 999px; border: 2px solid var(--line); }
+.quote-style[aria-pressed='true'] { border-color: var(--accent); font-weight: 600; }
+.quote-style-paper { background: #f6f0e2; color: #2a2119; }
+.quote-style-night { background: #16181d; color: #eee8dc; }
+.quote-style-sea { background: #0f3b3c; color: #f3efe6; }
+.quote-style-plain { background: #ffffff; color: #1c1c1f; }
+.quote-sheet .actions { flex-wrap: wrap; }
+@media (max-height: 700px) { .quote-canvas { width: min(100%, 220px); } }
