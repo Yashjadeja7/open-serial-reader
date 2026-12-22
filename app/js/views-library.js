@@ -499,8 +499,10 @@ export function renderSettings(root) {
       h('h2', {}, 'Read aloud'),
       speechAvailable() ? null : h('p', { class: 'problem' }, "This browser can't read aloud."),
       h('label', {}, 'Voice ', voiceSelect),
-      h('label', {}, 'Speed ', h('input', { type: 'range', min: '0.6', max: '1.8', step: '0.1', value: s.rate, oninput: (ev) => updateSettings({ rate: Number(ev.target.value) }) })),
+      h('label', {}, 'Speed ', h('input', { type: 'range', min: '0.6', max: '2', step: '0.1', value: s.rate, oninput: (ev) => updateSettings({ rate: Number(ev.target.value) }) })),
       check("Also read the author's notes", 'readNotesAloud'),
+      check('Keep going into the next chapter', 'listenContinue'),
+      h('p', { class: 'muted small' }, 'While listening, tap ⋯ for a sleep timer and the same choices.'),
     ),
     installSection(),
     h(

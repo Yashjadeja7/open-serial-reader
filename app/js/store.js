@@ -39,6 +39,7 @@ export const DEFAULT_SETTINGS = {
   showAdult: false,
   pictures: true,
   readNotesAloud: false,
+  listenContinue: true, // read-aloud goes on into the next chapter (views-listen.js)
   voice: '',
   rate: 1,
   currency: '',

@@ -19,7 +19,7 @@ It is a plain web app (HTML, CSS and JavaScript, no packages) built to **prove t
 - **Your Library on every device, if you like:** sign in to a reader account at a service you choose (like choosing an email service), and your Library, places, marks and shelves stay the same on all your devices and apps. Links to chapters you bought only sync if you tick a box. Signed-in readers can **write, change and delete reviews** of a story or a chapter.
 - **What you buy stays yours:** if an author later removes a chapter you bought, it stays in your list, labelled, and still opens.
 - **Highlights, notes, bookmarks and shelves**, saved in your Library file so they move with you.
-- **Read aloud** with the device's voices; recorded readings and voice notes when the author provides them.
+- **Read aloud** with the device's voices: the sentence being read is marked and kept in view, it goes on into the next chapter by itself (stopping at locked chapters and ones with warnings), with a sleep timer (end of chapter, 15, 30 or 60 minutes), voice and speed while listening, and lock-screen and headphone controls where the browser offers them. Recorded readings and voice notes when the author provides them.
 - **Discover** stories in signed catalogs, searched on the device.
 - **Connected to the writing desk:** authors press *Preview in Serial Reader* in the [author app](https://github.com/Yashjadeja7/open-serial-author) to see their novel here, as readers will, before uploading anything. Readers who'd like to write find **Write your own story** in the Library and Settings.
 - **Host it anywhere:** one plain folder, set up with environment variables or a small settings file: Vercel, Netlify, Cloudflare Pages, GitHub Pages, Docker or any web server (see [Host it anywhere](#host-it-anywhere)).
@@ -135,7 +135,7 @@ npm test
 
 After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the list of files the installed app keeps for offline use, and its version, so installed copies offer "Reload" for the new version. (A test reminds you if you forget.)
 
-332 automated tests, no packages needed:
+339 automated tests, no packages needed:
 
 | File | What it checks |
 |---|---|
@@ -153,6 +153,7 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 | `tests/preview.test.js` | "Preview in Serial Reader": only the window that opened the app counts, previews that can't be used are refused in plain words, the writing desk from the settings opens straight away and any other is asked about, "Write your own story" hidden without a desk, a novel being previewed reads from the device even where an older version is online, and pictures from novel files kept on the device. |
 | `tests/hosting.test.js` | Hosting anywhere: settings from environment variables (defaults, lists, "none", typos stop the build), the GitHub Pages workflow reproducing the live demo, one header policy carried by `vercel.json` and `app/_headers` and matching the page's own, Vercel and Netlify set-up, the Docker image using the production server, and that server sending only the app's files with the headers. |
 | `tests/connect.test.js` | Buying, gifts, restoring and signing in on authors' sites: this copy's address and client info (any folder, a second address), the connect page only on the novel's own site, gift links, PKCE against the RFC example, every parameter of the trip and the secret kept in the tab, matching the return by `state`, old trips forgotten, the code swap's exact fields, personal links only sent to and accepted from their own site, sign-in tokens per site, plain words for every problem, client info from `APP_URL`/Vercel/Netlify, and the reference host accepting it. |
+| `tests/listen.test.js` | Read aloud: sentences (not split after Mr. or initials; long ones cut at a comma; Chinese and Japanese stops), the voice chosen for the novel's language, going on into the next chapter only when it can be read, and a pretend speech engine for pause and go on, skipping, a new speed, the sleep timer and a sentence that gets cut off. |
 | `tests/ebook.test.js` | Download as e-book: which chapters go in (bought chapters the author removed, labelled in their usual place; never drafts or locked ones the reader doesn't have), pictures only from the chapter's own site, the public page as the book's link, and a whole book made from the spec's example novel with and without a reader's personal copy (the bought chapter, notes, volumes, cover and picture in it, news left out, and no personal link anywhere in the file). |
 | `tests/account.test.js` | Reader accounts: the address typed, finding the service (every address on its own site), signing in (PKCE, state, nonce, the granted permissions read back), the sign-in checked with real ES256, RS256 and EdDSA keys and every way it can be wrong (another service or app, old, replayed, an algorithm the key doesn't have), refresh tokens rotating, signing out, Library sync against a pretend service (first save, nothing to send, 304, another device saving in between, unlock links never sent or wiped without permission), review requests only to the service, plain words. |
 | `tests/account-provider.test.js` | The same code against the spec repo's reference account provider, running for real: this app's client info accepted, signing up, cancelling and signing in through its pages, the sign-in's signature checked, two devices syncing (one without permission for unlock links, which keeps them safe), a save refused as out of date then merged and saved, refresh rotation, writing, changing and deleting a review, and signing out. |
@@ -166,7 +167,7 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 3. Open chapter 4: it's locked and lists all eight ways to get it, each with a button. (To try buying for real in test mode, run the spec repo's host with a novel that has locked chapters and start this app with `DEV_HOSTS`; see `server/dev-server.js`. Pay with the test card, and you come back to the chapter, unlocked. Try **Give as a gift**, open the gift link in another browser, and **Restore access** in a third.)
 4. Go to **Open a link**, open *For testers: sample links*, and tap **An unlock link**. Chapter 4 now opens, and appears under **Unlocked** in your Library.
 5. In **Settings**, press **Save my Library**, then **Add a saved Library** with that file: nothing is lost or doubled.
-6. In a chapter, press **▶ Read aloud**, and try **Aa**: change the colours, font, size and spacing and watch the chapter change behind the panel; choose **Turn pages** and tap the right side of the screen. Select some words to highlight them (pick a colour, add a note), press **🔖 Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **My highlights and notes** in the Library.
+6. In a chapter, press **▶ Listen** (then **⋯** for the voice, speed and a sleep timer), and try **Aa**: change the colours, font, size and spacing and watch the chapter change behind the panel; choose **Turn pages** and tap the right side of the screen. Select some words to highlight them (pick a colour, add a note), press **🔖 Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **My highlights and notes** in the Library.
 7. With the spec repo's provider running (see [Reader accounts](#reader-accounts-library-sync-and-reviews)), go to **Settings → Sync your Library**, pick it and sign in (create an account there). Open the app in a second browser and sign in again: your Library arrives. On a novel page, **Review this story**, then **Change it** or **Delete**.
 8. On *The Salt Lantern*, chapter 2 (*The Second Path*) has readers' comments at the end: the author's reply is highlighted, a spoiler waits for a tap, and paragraph 15 has a 💬 count beside it. With the spec repo's host running (see step 3), write a comment, press **Sign in and post**, and you come back with your words still there.
 9. Still in a chapter, press **⇣ Auto**: the text scrolls by itself (− and + change the speed; touch the screen to hold it). On a computer, press `?` for the keyboard shortcuts, then try → and Space. On a phone, swipe sideways for the next chapter.
@@ -216,6 +217,7 @@ app/                 the app (served at /): upload this folder to host it
   js/views-comments.js  comments under chapters and on novel pages, counts beside paragraphs, posting
   js/ebook.js        Download as e-book: what goes in, pictures, the book (with lib/epub.js, the spec's EPUB builder)
   js/views-ebook.js  the "Download as e-book" button on novel pages
+  js/views-listen.js the Listening sheet (voice, speed, sleep timer) and lock-screen controls
   js/pictures.js     pictures from novel files and previews, kept on the device and shown when the site has none
   js/net.js          fetching files (and mapping test hosts, only on this computer)
   js/open-link.js    step 1: open any link
@@ -231,7 +233,7 @@ app/                 the app (served at /): upload this folder to host it
   js/zip.js          reading and writing ZIP files
   js/checker.js      polite update checks
   js/text-view.js    safe chapter text: builds the page from the parsed text, never inserts HTML
-  js/speech.js       read-aloud with the device's voices
+  js/speech.js       read-aloud with the device's voices: sentences, the sentence mark, sleep timer, going on
   js/reading-settings.js  themes, fonts, sizes, spacing, scroll or pages: rules and CSS variables
   js/views-display.js     the "Aa" controls (reading sheet and Settings)
   js/pager.js        turning pages: the chapter in screen-wide columns, taps, swipes, wheel

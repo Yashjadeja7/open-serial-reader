@@ -1,7 +1,7 @@
 // Reading a chapter (app-maker steps 4–6): warnings first, safe text, author notes, audio extras,
 // read-aloud, reading position, "read" marks, share links, and every unlock option for locked chapters.
 
-import { h, clear, domainOf } from './dom.js';
+import { h, clear, domainOf, toast } from './dom.js';
 import { state, now, link, go, message, updateLibrary, updateSettings, saveLocalState, getNovel } from './app.js';
 import * as L from './library.js';
 import { kindWords, ratingInfo, textDirection, entryLabel, inReadingOrder, neighbours, nextAfterDeleted, isLocked, unknownAccess, notePosition, recapFor } from './novel.js';
@@ -14,7 +14,8 @@ import { buildText, buildNote } from './text-view.js';
 import { shareLink, quoteAllowed } from './lib/share.js';
 import { unlockOptions } from './lib/offers.js';
 import { describeOption, formatDate, guessCurrency } from './money.js';
-import { Reader, speechAvailable } from './speech.js';
+import { Reader, speechAvailable, textRange, hasSentences, markSentence, sleepState, setSleep, listenOnInto, takeListenOn, afterChapter } from './speech.js';
+import { openListenSheet, mediaControls, mediaState } from './views-listen.js';
 import { loadingView, problemView, adultGate, share, REMOVED_WORDS } from './views-novel.js';
 import { openSheet, sheetOptions, sheetOpen } from './sheet.js';
 import { readingControls } from './views-display.js';
@@ -128,34 +129,91 @@ export async function renderReader(root, params) {
   const voiceNotes = (Array.isArray(entry.extras?.voice_notes) ? entry.extras.voice_notes : []).filter((v) => v && v.url);
   const voiceBox = (pos) => voiceNotes.filter((v) => notePosition(v.position) === pos).map((v) => audioPlayer(v.url, entry.source, `${v.title || 'Voice note'}${v.by ? ' · ' + v.by : ''}`));
 
-  // Read-aloud keeps going paragraph by paragraph to the end of the chapter (speech.js).
+  // Read-aloud goes sentence by sentence to the end of the chapter (speech.js), marking the sentence
+  // being read, and can go on into the next chapter (views-listen.js).
   let auto = null; // scrolling by itself (set up once the text is on screen)
+  let stopMedia = null; // the lock-screen / media-keys controls, while listening
   const speaker = new Reader({
     onState: (s) => {
-      speechBar.dataset.state = s;
+      speechBar.dataset.state = s === 'done' || s === 'slept' ? 'stopped' : s;
+      mediaState(s);
       if (s === 'playing' && auto) auto.stop(); // one hands-free mode at a time
+      if (s === 'playing' && !stopMedia) stopMedia = mediaControls({ d, entry, label: entryLabel(entry, words), cover: coverAddress(d, loaded.fetchedAddress), actions: mediaActions });
+      if (s === 'slept') toast('The sleep timer stopped reading aloud.');
+      if (s === 'done') endOfChapter();
     },
-    reveal: (el) => reveal(el),
+    reveal: (el) => revealSpoken(el, 0),
+    onPiece: (el, piece) => {
+      if (!el || !piece || !hasSentences(el)) return markSentence(null);
+      const range = textRange(el, piece.start, piece.end);
+      markSentence(range);
+      // A long paragraph: keep the sentence itself in view.
+      const r = range && range.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      if (r && box.height) revealSpoken(el, Math.min(1, Math.max(0, (r.top - box.top) / box.height)), r);
+    },
   });
   function speakItems() {
+    const head = [...page.querySelectorAll('.reader-head .eyebrow, .reader-head h1')];
     const els = [...page.querySelectorAll('.chapter-text > [data-paragraph]')];
-    if (!state.settings.readNotesAloud) return els;
-    return [...page.querySelectorAll('.notes-before .note-text > *')].concat(els, [...page.querySelectorAll('.notes-after .note-text > *')]);
+    if (!state.settings.readNotesAloud) return head.concat(els);
+    return head.concat([...page.querySelectorAll('.notes-before .note-text > *')], els, [...page.querySelectorAll('.notes-after .note-text > *')]);
   }
-  // Starts at the paragraph at the top of the screen and keeps going to the end of the chapter.
-  function startListening() {
+  // Starts at the paragraph at the top of the screen (or page), or at the title when going on from
+  // the last chapter, and keeps going to the end of the chapter.
+  function startListening({ fromTop = false } = {}) {
     const list = speakItems();
-    const from = Math.max(0, list.findIndex((el) => el.getBoundingClientRect().bottom > topOffset()));
+    let from = 0;
+    if (!fromTop) {
+      const top = pager ? pager.topBlock(list) : null;
+      from = pager ? Math.max(0, top ? list.indexOf(top.el) : 0) : Math.max(0, list.findIndex((el) => el.getBoundingClientRect().bottom > topOffset()));
+    }
     speaker.start(list, { from, voiceName: state.settings.voice, lang: d.language, rate: state.settings.rate });
   }
   function toggleListening() {
     if (!speechAvailable()) return;
-    const st = speechBar.dataset.state;
+    const st = speaker.state;
     if (st === 'playing') speaker.pause();
     else if (st === 'paused') speaker.resume();
     else startListening();
   }
-  const speechBar = speechControls(speaker, startListening);
+  // The end of the chapter: on into the next one, if the reader wants that and it can be read now.
+  function endOfChapter() {
+    const why = afterChapter({ next, settings: state.settings, sleep: sleepState() });
+    if (why === 'sleep') setSleep('off');
+    if (why === 'next') {
+      listenOnInto(address, next.id);
+      go('read', { a: address, e: next.id });
+    } else if (why === 'locked') toast(`The next ${words.one} is locked, so reading aloud stopped.`);
+    else if (why === 'warnings') toast(`The next ${words.one} has content warnings, so reading aloud stopped there.`);
+  }
+  const listenTo = (target) => {
+    if (!target) return;
+    listenOnInto(address, target.id);
+    go('read', { a: address, e: target.id });
+  };
+  const mediaActions = {
+    play: () => (speaker.state === 'paused' ? speaker.resume() : speaker.state === 'stopped' ? startListening() : null),
+    pause: () => speaker.pause(),
+    stop: () => speaker.stop(),
+    nexttrack: next && next.contentAddress ? () => listenTo(next) : null,
+    previoustrack: prev && prev.contentAddress ? () => listenTo(prev) : null,
+    seekforward: () => speaker.skip(1),
+    seekbackward: () => speaker.skip(-1),
+  };
+  // Keeps the spot being read on screen without jumping for every sentence: only when it's out of view.
+  function revealSpoken(el, within, rect) {
+    if (pager) return pager.reveal(el, within);
+    const r = rect || el.getBoundingClientRect();
+    const bottomBar = document.body.classList.contains('bars-hidden') ? 0 : document.querySelector('.reader-bottom')?.offsetHeight || 0;
+    const inView = r.top >= topOffset() && r.bottom <= window.innerHeight - bottomBar - 8;
+    if (inView) return true;
+    const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    if (!rect && r.height < window.innerHeight * 0.6) el.scrollIntoView({ block: 'center', behavior: smooth });
+    else window.scrollTo({ top: window.scrollY + r.top - window.innerHeight * 0.3, behavior: smooth });
+    return true;
+  }
+  const speechBar = speechControls(speaker, startListening, () => openListenSheet({ speaker, lang: d.language, words }));
 
   const narration = entry.extras && entry.extras.narration;
   const end = h('div', { class: 'end-marker', 'aria-hidden': 'true' });
@@ -483,6 +541,7 @@ export async function renderReader(root, params) {
     if (!pager) window.addEventListener('scroll', onScroll, { passive: true });
     for (const ev of ['wheel', 'touchmove', 'keydown']) window.addEventListener(ev, markMoved, { passive: true });
     observer.observe(end);
+    if (takeListenOn(address, entry.id) && speechAvailable()) startListening({ fromTop: true });
   });
 
   active = () => {
@@ -501,6 +560,7 @@ export async function renderReader(root, params) {
     for (const ev of ['wheel', 'touchmove', 'keydown']) window.removeEventListener(ev, markMoved);
     observer.disconnect();
     speaker.stop();
+    if (stopMedia) stopMedia();
     marks.cleanup();
     if (pager) pager.destroy();
     shell.cleanup();
@@ -692,17 +752,29 @@ function audioPlayer(url, base, label) {
   return h('div', { class: 'audio' }, h('p', { class: 'small' }, label), audio, status);
 }
 
-function speechControls(speaker, start) {
+function speechControls(speaker, start, options) {
   if (!speechAvailable()) return h('button', { type: 'button', disabled: true, title: "This browser can't read aloud", 'aria-label': "This browser can't read aloud" }, '▶');
   const btn = (cls, onclick, glyph, label) => h('button', { type: 'button', class: cls, onclick, 'aria-label': label, title: label }, glyph, h('span', { class: 'label' }, label));
   return h(
     'div',
     { class: 'speech', 'data-state': 'stopped', role: 'group', 'aria-label': 'Read aloud' },
-    btn('when-stopped', start, '▶', 'Listen'),
+    btn('when-stopped', () => start(), '▶', 'Listen'),
     btn('when-playing', () => speaker.pause(), '❚❚', 'Pause'),
     btn('when-paused', () => speaker.resume(), '▶', 'Resume'),
     btn('when-active', () => speaker.stop(), '■', 'Stop'),
+    btn('when-active listen-more', options, '⋯', 'Listening options'),
   );
+}
+
+// The novel's cover, for the lock screen while listening.
+function coverAddress(d, base) {
+  if (typeof d.cover !== 'string') return null;
+  try {
+    const u = new URL(d.cover, base);
+    return /^https?:$/.test(u.protocol) ? u.href : null;
+  } catch {
+    return null;
+  }
 }
 
 // The "?" sheet: every keyboard shortcut.

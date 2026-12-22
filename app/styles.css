@@ -488,6 +488,21 @@ body.bars-hidden .reader-bottom { transform: translateY(100%); }
 .speech[data-state='playing'] .when-stopped, .speech[data-state='playing'] .when-paused,
 .speech[data-state='paused'] .when-stopped, .speech[data-state='paused'] .when-playing { display: none; }
 .speech { display: flex; gap: 0.15rem; }
+/* The sentence being read (CSS Custom Highlight API; nothing is added to the text itself) */
+::highlight(osr-speaking) { background-color: color-mix(in srgb, var(--accent) 26%, transparent); text-decoration: underline 2px var(--accent); text-underline-offset: 0.2em; }
+.listen-sheet { max-height: min(70vh, 40rem); }
+.listen-controls { display: grid; gap: 0.8rem; margin-top: 0.5rem; }
+.listen-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: 0.4rem 0.75rem; align-items: center; }
+.listen-row select { min-width: 0; }
+.listen-row .choice-group { grid-column: 2 / -1; }
+.listen-rate { min-width: 3ch; font-variant-numeric: tabular-nums; }
+.listen-skip { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.listen-skip button { flex: 1 1 10rem; }
+.check .block { display: block; }
+@media (max-width: 30rem) {
+  .listen-row { grid-template-columns: 5.5rem minmax(0, 1fr) auto; }
+  .listen-row .choice-group { grid-column: 1 / -1; }
+}
 
 /* Aa: how chapters look (views-display.js), in a sheet while reading and in Settings */
 .aa-button { font-family: var(--serif); font-weight: 600; font-size: 1.05rem; }
