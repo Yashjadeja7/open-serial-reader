@@ -2,6 +2,7 @@
 // reporting and deleting with the author's site's own sign-in (community §2; comments.js does the
 // careful parts). A novel without comments gets no comment section at all (2.2).
 
+import { icon } from './icons.js';
 import { h, clear, toast, domainOf, externalLink } from './dom.js';
 import { toNetwork } from './net.js';
 import { openSheet, closeSheet } from './sheet.js';
@@ -114,7 +115,7 @@ export function commentsPanel({ address, d, entry = null, textEl = null, reveal 
     const count = h('span', { class: 'muted small count' });
     const spoiler = h('input', { type: 'checkbox' });
     const status = h('p', { class: 'problem small', role: 'alert', hidden: true });
-    const chip = h('span', { class: 'chip', hidden: !paragraph }, paragraph ? `About paragraph ${paragraph}` : '', h('button', { type: 'button', class: 'chip-x', 'aria-label': 'Comment on the whole chapter instead', onclick: () => ((paragraph = null), (chip.hidden = true)) }, '✕'));
+    const chip = h('span', { class: 'chip', hidden: !paragraph }, paragraph ? `About paragraph ${paragraph}` : '', h('button', { type: 'button', class: 'chip-x', 'aria-label': 'Comment on the whole chapter instead', onclick: () => ((paragraph = null), (chip.hidden = true)) }, icon('x')));
     const post = h('button', { type: 'submit', class: 'primary' });
     const note = h('p', { class: 'muted small' });
     const label = () => {
@@ -227,7 +228,7 @@ export function commentsPanel({ address, d, entry = null, textEl = null, reveal 
           draw();
         },
       },
-      liked ? '♥' : '♡',
+      icon('heart', liked ? 'solid' : ''),
       c.likes ? ` ${c.likes}` : '',
     );
     return h(
@@ -353,7 +354,7 @@ export function commentsPanel({ address, d, entry = null, textEl = null, reveal 
     for (const [n, count] of C.paragraphCounts(items, where)) {
       const p = textEl.querySelector(`[data-paragraph="${n}"]`);
       if (!p || !/^(P|BLOCKQUOTE|H1|H2|H3)$/.test(p.tagName)) continue;
-      p.append(h('button', { type: 'button', class: 'para-comments', 'data-ui': 'comment-count', 'aria-label': `${count} ${count === 1 ? 'comment' : 'comments'} on this paragraph`, onclick: () => openParagraph(n) }, `💬 ${count}`));
+      p.append(h('button', { type: 'button', class: 'para-comments', 'data-ui': 'comment-count', 'aria-label': `${count} ${count === 1 ? 'comment' : 'comments'} on this paragraph`, onclick: () => openParagraph(n) }, icon('comment'), ` ${count}`));
     }
     if (relayout) relayout();
   }

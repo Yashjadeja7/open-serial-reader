@@ -2,6 +2,7 @@
 // (lock screen, headphones, keyboard media keys) where the browser offers them; and carrying
 // read-aloud on into the next chapter.
 
+import { icon } from './icons.js';
 import { h, clear } from './dom.js';
 import { state, updateSettings } from './app.js';
 import { openSheet, sheetOptions } from './sheet.js';
@@ -70,8 +71,8 @@ export function openListenSheet({ speaker, lang, words }) {
       ? h(
           'div',
           { class: 'listen-skip', role: 'group', 'aria-label': 'Move through the text' },
-          h('button', { type: 'button', 'aria-label': 'Back a paragraph', onclick: () => speaker.skip(-1) }, h('span', { 'aria-hidden': 'true' }, '⏮'), ' Back'),
-          h('button', { type: 'button', 'aria-label': 'Forward a paragraph', onclick: () => speaker.skip(1) }, 'Forward ', h('span', { 'aria-hidden': 'true' }, '⏭')),
+          h('button', { type: 'button', 'aria-label': 'Back a paragraph', onclick: () => speaker.skip(-1) }, icon('left'), 'Back'),
+          h('button', { type: 'button', 'aria-label': 'Forward a paragraph', onclick: () => speaker.skip(1) }, 'Forward', icon('right')),
         )
       : null,
     h('label', { class: 'listen-row' }, h('span', { class: 'display-label' }, 'Voice'), voiceSelect(lang, (name) => {

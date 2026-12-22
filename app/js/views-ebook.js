@@ -1,6 +1,7 @@
 // "Download as e-book" on a novel page: the chapters this reader can open, as an EPUB file for any
 // e-reader. ebook.js decides what goes in; this file adds the button, the progress and the download.
 
+import { icon } from './icons.js';
 import { h, clear, toast } from './dom.js';
 import { getNovel } from './app.js';
 import { loadChapterText } from './service.js';
@@ -40,12 +41,12 @@ export function ebookPanel(address, loaded, words) {
   const idle = () =>
     clear(
       box,
-      h('button', { type: 'button', onclick: make }, h('span', { 'aria-hidden': 'true' }, '📖'), ' Download as e-book'),
+      h('button', { type: 'button', onclick: make }, icon('ebook'), 'Download as e-book'),
       h(
         'span',
         { class: 'muted small' },
-        `For Kobo, Apple Books, Kindle and other e-readers (EPUB). ${count(include.length, words)}`,
-        lockedLeftOut ? `; ${lockedLeftOut} locked ${lockedLeftOut === 1 ? words.one : words.many} not included.` : '.',
+        `EPUB, ${count(include.length, words)}`,
+        lockedLeftOut ? `; ${lockedLeftOut} locked ${lockedLeftOut === 1 ? words.one : words.many} not included` : '',
       ),
     );
 

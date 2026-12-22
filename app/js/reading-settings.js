@@ -1,6 +1,7 @@
 // How chapters look: theme, font, sizes, spacing and scroll or page-turn. Plain functions, so the rules
 // are tested without a browser; app.js applies them to the page as CSS variables and data attributes.
-// Fonts are the device's own (no downloads): each choice is a list of common fonts with a safe fallback.
+// Book and Modern use the app's own fonts (fonts/, kept offline with the rest of the app); every choice is
+// a list that ends in fonts the device has.
 
 export const THEMES = [
   { value: 'system', label: 'Same as my device' },
@@ -11,11 +12,11 @@ export const THEMES = [
 ];
 
 // The colour of the browser's own bars for each theme (meta theme-color); matches --bg in styles.css.
-export const THEME_COLORS = { light: '#fbfaf7', sepia: '#f4ecd8', dark: '#161513', black: '#000000' };
+export const THEME_COLORS = { light: '#ffffff', sepia: '#f6ecd6', dark: '#101013', black: '#000000' };
 
 export const FONTS = [
-  { value: 'book', label: 'Book', stack: "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif" },
-  { value: 'modern', label: 'Modern', stack: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" },
+  { value: 'book', label: 'Book', stack: "'Literata', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif" },
+  { value: 'modern', label: 'Modern', stack: "'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" },
   // Wide letters, open shapes and clear differences between I, l and 1: often easier with dyslexia.
   { value: 'legible', label: 'Easy to read', stack: "Verdana, Tahoma, 'Atkinson Hyperlegible', 'Trebuchet MS', 'DejaVu Sans', sans-serif" },
   { value: 'device', label: 'Device', stack: 'ui-serif, serif' },

@@ -1,6 +1,7 @@
 // Buying, restoring, gifts and signing in, through the author's own site (connect.js does the careful
 // parts). This file adds the buttons, the "Finishing up…" screen readers come back to, and the gift card.
 
+import { icon } from './icons.js';
 import { h, clear, toast, domainOf } from './dom.js';
 import { state, now, link, go, updateLibrary, saveLocalState } from './app.js';
 import * as L from './library.js';
@@ -100,7 +101,7 @@ export async function renderConnected(root, params) {
   }
   if (result.giftLink) {
     keepGift(trip, result.giftLink);
-    return clear(root, h('section', { class: 'card connect-card gift-card' }, h('h1', {}, '🎁 Your gift is ready'), ...giftParts(result.giftLink, trip.title), h('p', {}, h('a', { class: 'button', href: link('novel', { a: trip.follow }) }, trip.title ? `Back to ${trip.title}` : 'Back to the novel'))));
+    return clear(root, h('section', { class: 'card connect-card gift-card' }, h('h1', {}, 'Your gift is ready'), ...giftParts(result.giftLink, trip.title), h('p', {}, h('a', { class: 'button', href: link('novel', { a: trip.follow }) }, trip.title ? `Back to ${trip.title}` : 'Back to the novel'))));
   }
   // A personal link (monetization §6): follow the novel and keep the link only in the Library.
   const t = now();
@@ -231,7 +232,7 @@ export function supportSection(address, d, { owned = false } = {}) {
                 'span',
                 { class: 'option-actions' },
                 h('button', { type: 'button', class: o.type === 'tip' ? '' : 'primary', onclick: () => startTrip(address, d, { action: 'unlock', offer: o.id }) }, OFFER_BUTTON[o.type]),
-                o.giftable ? h('button', { type: 'button', class: 'gift-button', onclick: () => startTrip(address, d, { action: 'gift', offer: o.id }) }, '🎁 Give as a gift') : null,
+                o.giftable ? h('button', { type: 'button', class: 'gift-button', onclick: () => startTrip(address, d, { action: 'gift', offer: o.id }) }, icon('gift'), 'Give as a gift') : null,
               ),
             );
           }),

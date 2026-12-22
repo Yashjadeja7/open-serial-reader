@@ -3,6 +3,7 @@
 // A reader signed in to an account (views-account.js) can write, change and delete their own review here;
 // it is saved at their account service, the only place the account's key is sent.
 
+import { icon } from './icons.js';
 import { h, clear, toast } from './dom.js';
 import { state } from './app.js';
 import * as L from './library.js';
@@ -58,7 +59,7 @@ function reviewCard(r, replies, chapters, words) {
     'li',
     { class: 'review card' },
     h('div', { class: 'review-head' }, h('span', { class: 'stars', 'aria-label': `${r.rating} out of 5 stars` }, starsText(r.rating)), h('span', { class: 'muted small' }, `${(r.reviewer && r.reviewer.name) || 'A reader'} · ${formatDate(r.published)}${r.edited ? ' · edited' : ''}`)),
-    h('p', { class: 'muted small' }, r.verified_reader ? h('span', { class: 'signed' }, '✓ Read it ') : null, readTo ? `Had read to ${entryLabel(readTo, words)}` : null),
+    h('p', { class: 'muted small' }, r.verified_reader ? h('span', { class: 'signed' }, icon('check'), ' Read it ') : null, readTo ? `Had read to ${entryLabel(readTo, words)}` : null),
     hidden || content,
     reply ? h('div', { class: 'author-reply' }, h('span', { class: 'tag new' }, "Author's reply"), h('div', { class: 'review-text' }, inlineText(reply.text)), h('span', { class: 'muted small' }, formatDate(reply.published))) : null,
   );
@@ -80,7 +81,7 @@ export function reviewsSection(novel, novelAddress, chapters, words, { entryId }
     clear(
       box,
       h('h2', {}, entryId ? `Reviews of this ${words.one}` : 'Reviews'),
-      avg ? h('p', { class: 'review-summary' }, h('span', { class: 'stars big' }, `★ ${avg.stars}`), h('span', { class: 'muted' }, ` from ${avg.count} review${avg.count === 1 ? '' : 's'}`)) : null,
+      avg ? h('p', { class: 'review-summary' }, h('span', { class: 'stars big' }, String(avg.stars)), h('span', { class: 'muted' }, ` from ${avg.count} review${avg.count === 1 ? '' : 's'}`)) : null,
       session ? myReview(ctx, mine, replies, draw) : h('p', { class: 'muted small' }, 'To write a review, sign in to a reader account in Settings.'),
       h('ul', { class: 'review-list' }, shown.filter((r) => r !== mine).map((r) => reviewCard(r, replies, chapters, words))),
     );

@@ -1,6 +1,7 @@
 // The bottom sheet: one small panel at a time, over the screen without hiding it (so changes to the
 // text can be seen live). Escape or ✕ closes it, and focus goes back to what opened it.
 
+import { icon } from './icons.js';
 import { h } from './dom.js';
 
 let sheetEl = null;
@@ -25,7 +26,7 @@ export function openSheet(title, ...content) {
   sheetEl = h(
     'div',
     { class: `sheet${options.class ? ' ' + options.class : ''}`, role: 'dialog', 'aria-label': title, onkeydown: (ev) => ev.key === 'Escape' && (ev.stopPropagation(), closeSheet()) },
-    h('div', { class: 'sheet-head' }, h('strong', {}, title), h('button', { type: 'button', class: 'icon-button', 'aria-label': 'Close', onclick: closeSheet }, '✕')),
+    h('div', { class: 'sheet-head' }, h('strong', {}, title), h('button', { type: 'button', class: 'icon-button', 'aria-label': 'Close', onclick: closeSheet }, icon('x'))),
     ...content,
   );
   document.body.appendChild(sheetEl);

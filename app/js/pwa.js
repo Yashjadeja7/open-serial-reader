@@ -4,6 +4,7 @@
 //   - "Install app" when the browser offers it (beforeinstallprompt)
 //   - links shared into the app from other apps (the manifest's share_target)
 
+import { icon } from './icons.js';
 import { h, toast } from './dom.js';
 
 let installEvent = null;
@@ -85,7 +86,7 @@ function updatePrompt(worker) {
       },
       'Reload',
     ),
-    h('button', { type: 'button', class: 'icon-button', 'aria-label': 'Later', title: 'Later', onclick: () => bar.remove() }, '✕'),
+    h('button', { type: 'button', class: 'icon-button', 'aria-label': 'Later', title: 'Later', onclick: () => bar.remove() }, icon('x')),
   );
   document.body.appendChild(bar);
 }

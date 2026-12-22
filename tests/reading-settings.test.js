@@ -18,7 +18,13 @@ test('five themes and four fonts; each theme has a bar colour that matches the s
     assert.match(block.slice(0, 400), new RegExp(`--bg: ${colour}`), theme);
   }
   // Fonts come from the device only: no web fonts are ever downloaded.
-  assert.doesNotMatch(css, /@font-face|url\([^)]*\.(woff2?|ttf|otf)/);
+  // Fonts come only from the app's own fonts/ folder, never another site.
+  const fonts = [...css.matchAll(/url\(['"]?([^'")]+\.(?:woff2?|ttf|otf))/g)].map((m) => m[1]);
+  assert.ok(fonts.length);
+  for (const f of fonts) {
+    assert.match(f, /^fonts\/[a-z-]+\.woff2$/);
+    assert.ok(fs.existsSync(new URL(`../app/${f}`, import.meta.url)), f);
+  }
 });
 
 test('saved settings from older versions or edited by hand become valid settings', () => {

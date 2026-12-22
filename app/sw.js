@@ -12,9 +12,14 @@
 //
 // VERSION and FILES are written by tools/stamp-sw.mjs; a test checks they match the files in app/.
 
-const VERSION = '0136241be666';
+const VERSION = '54b410b24d82';
 const FILES = [
   'alerts-sw.js',
+  'fonts/LICENSE.txt',
+  'fonts/bricolage.woff2',
+  'fonts/figtree.woff2',
+  'fonts/literata-italic.woff2',
+  'fonts/literata.woff2',
   'icon.svg',
   'icons/apple-touch-icon.png',
   'icons/icon-192.png',
@@ -26,7 +31,9 @@ const FILES = [
   'js/alert-list.js',
   'js/alerts.js',
   'js/app.js',
+  'js/art.js',
   'js/autoscroll.js',
+  'js/boot.js',
   'js/bundle-view.js',
   'js/catalogs.js',
   'js/checker.js',
@@ -34,11 +41,14 @@ const FILES = [
   'js/config.js',
   'js/connect.js',
   'js/copies.js',
+  'js/covers.js',
   'js/dom.js',
   'js/ebook.js',
   'js/file-store.js',
   'js/find.js',
+  'js/first-line.js',
   'js/gestures.js',
+  'js/icons.js',
   'js/lib/directory.js',
   'js/lib/epub.js',
   'js/lib/library-merge.js',
@@ -70,6 +80,7 @@ const FILES = [
   'js/speech.js',
   'js/stats.js',
   'js/store.js',
+  'js/stories.js',
   'js/text-map.js',
   'js/text-view.js',
   'js/translate.js',
@@ -80,7 +91,9 @@ const FILES = [
   'js/views-display.js',
   'js/views-ebook.js',
   'js/views-find.js',
+  'js/views-home.js',
   'js/views-library.js',
+  'js/views-lines.js',
   'js/views-listen.js',
   'js/views-marks.js',
   'js/views-novel.js',
@@ -91,9 +104,12 @@ const FILES = [
   'js/views-stats.js',
   'js/views-storage.js',
   'js/views-translate.js',
+  'js/views-welcome.js',
+  'js/views-you.js',
   'js/zip.js',
   'manifest.webmanifest',
   'styles.css',
+  'welcome.css',
 ];
 
 // New-chapter alerts (periodic background sync, notifications, the number on the icon): alerts-sw.js.

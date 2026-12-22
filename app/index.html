@@ -2,51 +2,94 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Serial Reader</title>
-  <meta name="description" content="Read and follow web novels from any author's site. Your Library stays yours.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Serial Reader: web novels, free and straight from their authors</title>
+  <meta name="description" content="Read web novels free, straight from the people who write them. No account, no ads. Offline, out loud, on any device.">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101013" media="(prefers-color-scheme: dark)">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Reader">
   <!-- Chapter text is never inserted as HTML; this policy is a second safety net:
        no scripts or styles from anywhere else, no plugins, pictures and audio from any https site. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: blob: data:; media-src 'self' https: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <script src="js/boot.js"></script>
+  <link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="welcome.css">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
+  <div class="welcome">
+    <header class="w-bar">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="30" height="30">Serial Reader</a>
+      <a class="button" href="#/home">Open the app</a>
+    </header>
+    <main>
+      <section class="w-hero">
+        <h1>Web novels, straight from the people who write them.</h1>
+        <p>Start one in a tap. No account, no ads, and it works offline.</p>
+        <p class="w-go"><a class="button primary" href="#/home">Start reading</a></p>
+        <div class="w-covers" data-part="covers"></div>
+      </section>
+      <section class="w-lines">
+        <div>
+          <h2><span>Judge a story by its first line.</span></h2>
+          <p>You see one sentence. No title, no cover, no stars. Skip it, or turn it over to find out what you just fell for.</p>
+          <p><a class="button" href="#/lines">Try First lines</a></p>
+        </div>
+        <div class="w-line tone" data-part="line" aria-live="polite"></div>
+      </section>
+      <section class="w-half">
+        <div class="w-shot w-page" data-part="page" aria-hidden="true"></div>
+        <div>
+          <h2>Then everything else gets out of the way.</h2>
+          <p>Just the words. Tap for fonts, colours, listening, highlights and notes. Tap again and they’re gone.</p>
+        </div>
+      </section>
+      <section class="w-half w-flip">
+        <div>
+          <h2>Follow it. The next chapter finds you.</h2>
+          <p>Every new chapter lands in your Library, from any writer’s own website, in one place.</p>
+        </div>
+        <div class="w-shot w-story" data-part="story" aria-hidden="true"></div>
+      </section>
+      <section class="w-asks">
+        <h2>Fair questions</h2>
+        <details class="fold"><summary>Do I need to sign up?</summary><p>No. Your Library is kept on your device. If you want the same Library on your phone and your laptop, you can turn on sync with an account service you choose.</p></details>
+        <details class="fold"><summary>What does it cost?</summary><p>The app is free. Most chapters are too. Some writers sell early chapters, and you pay them on their own site.</p></details>
+        <details class="fold"><summary>Where do the stories come from?</summary><p>From the writers’ own websites. Anyone can publish a story this app can open, and no company in the middle can take it down or change it.</p></details>
+      </section>
+      <section class="w-desk">
+        <h2>Got a story of your own?</h2>
+        <p>Write it on the Writing desk and preview it right here, exactly as readers will see it.</p>
+        <p><a class="button" data-desk href="https://writing-desk-iota.vercel.app/">Start writing</a></p>
+      </section>
+    </main>
+    <footer class="w-foot">
+      <a href="#/home">Open the app</a>
+      <a href="https://github.com/Yashjadeja7/open-serial">How it works</a>
+      <a href="https://github.com/Yashjadeja7/open-serial-reader">Source code</a>
+    </footer>
+    <noscript><p class="w-noscript">The app needs JavaScript to open stories.</p></noscript>
+  </div>
   <header class="app-bar">
-    <a class="brand" href="#/library"><img src="icon.svg" alt="" width="28" height="28">Serial Reader</a>
+    <a class="brand" href="#/home"><img src="icon.svg" alt="" width="30" height="30">Serial Reader</a>
     <nav class="app-nav" aria-label="Main">
-      <a href="#/library" data-route="library">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 1.5Zm0 0A2 2 0 0 0 6 21h12"/><path d="M9 7h6"/></svg>
-        <span>Library</span>
-      </a>
-      <a href="#/discover" data-route="discover">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></svg>
-        <span>Discover</span>
-      </a>
-      <a href="#/open" data-route="open">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg>
-        <span>Open a link</span>
-      </a>
-      <a href="#/settings" data-route="settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
-        <span>Settings</span>
-      </a>
+      <a href="#/home" data-route="home"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Home</span></a>
+      <a href="#/discover" data-route="discover"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/></svg><span>Discover</span></a>
+      <a href="#/library" data-route="library"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="8" height="18" x="3" y="3" rx="1"/><path d="M7 3v18"/><path d="M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z"/></svg><span>Library</span></a>
+      <a href="#/you" data-route="you"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.925 20.056a6 6 0 0 0-11.851.001"/><circle cx="12" cy="11" r="4"/><circle cx="12" cy="12" r="10"/></svg><span>You</span></a>
     </nav>
-    <button type="button" id="install-app" class="install-button" hidden>
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>
-      <span>Install app</span>
-    </button>
-    <button type="button" id="theme-toggle" class="icon-button" aria-label="Switch between light and dark">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
-    </button>
+    <div class="bar-tools">
+      <button type="button" id="install-app" class="install-button" hidden>Install app</button>
+      <a id="streak" class="streak-chip" href="#/you" hidden></a>
+      <a class="bar-search" href="#/discover?find=1" aria-label="Search stories"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><span>Search stories</span></a>
+      <button type="button" id="theme-toggle" class="icon-button" aria-label="Switch between light and dark"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></button>
+    </div>
   </header>
   <main id="main" tabindex="-1"></main>
   <script type="module" src="js/main.js"></script>

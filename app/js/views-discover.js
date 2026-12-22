@@ -1,116 +1,24 @@
-// The Discover tab (spec 8-discovery.md): search and browse the catalogs the reader added, on the device;
-// optionally a directory's online search too. Looks like a store: cover cards in shelves, genre chips,
-// a search box with filters and sorts.
+// Discover (spec 8-discovery.md): search, genres, how long you've got, and shelves of covers. Everything
+// is searched on the device, from the catalogs the reader has (stories.js); optionally a directory's
+// online search too. Where the stories come from has a screen of its own (#/sources).
 
 import { h, clear, toast } from './dom.js';
+import { icon } from './icons.js';
 import { state, now, link, go, saveLocalState } from './app.js';
-import { loadCatalog, indexFrom, searchParams, STANDARD_LISTS, listSearch, topTags, loadDirectory, directorySearch, directoryList } from './catalogs.js';
-import { getProfile } from './service.js';
-import { cacheFile, cachedFile } from './store.js';
-import { parseJson, toNetwork } from './net.js';
-import { coverTile } from './views-library.js';
+import { searchParams, STANDARD_LISTS, listSearch, topTags, loadDirectory, directorySearch, directoryList } from './catalogs.js';
+import { loadStories, savedCatalogs, addCatalog, catalogMessage, TIMES, fitsTime, oneOfEach } from './stories.js';
+import { rail, bookCard, sectionHead } from './covers.js';
+import { genreTiles } from './views-home.js';
+import { openAndGo } from './views-library.js';
+import { openSheet, closeSheet } from './sheet.js';
 import { formatDate } from './money.js';
-
-const CATALOG_MESSAGES = {
-  'not-a-link': "That doesn't look like a web link.",
-  'not-found': 'Nothing was found at that link.',
-  'fetch-failed': "Couldn't reach that site. Check your connection and try again.",
-  'not-a-catalog': "That link isn't a catalog.",
-  'needs-update': 'This catalog needs a newer version of the app.',
-  'catalog-signature-failed': "This catalog has been changed since its maintainer published it, so it wasn't added.",
-  'catalog-key-changed': "This catalog is signed by someone other than expected, so it wasn't added.",
-  'catalog-unsigned': "This catalog should be signed but isn't, so it wasn't added.",
-  'catalog-cannot-check': "The catalog's maintainer page couldn't be reached to check it. Try again later.",
-  'catalog-older': 'This is an older version of a catalog you already have, so it was kept as it is.',
-};
-const catalogMessage = (code) => CATALOG_MESSAGES[code] || 'Something went wrong.';
-
-// ---------- the reader's catalogs, kept on this device ----------
-
-const saved = () => (state.local.catalogs = state.local.catalogs || {});
-
-async function addCatalog(linkText) {
-  const r = await loadCatalog(linkText, { local: state.local, getProfile });
-  if (r.error) return r;
-  cacheFile(r.address, r.text);
-  cacheFile(r.address + '#parts', JSON.stringify({ parts: r.parts }));
-  saved()[r.address] = { link: r.link, name: r.catalog.name || new URL(r.address).hostname, maintainer: r.catalog.maintainer && r.catalog.maintainer.name, signed: r.signed, updated: r.catalog.updated, total: r.catalog.total ?? (r.catalog.items || []).length, checked: now() };
-  saveLocalState();
-  return r;
-}
-
-// Catalogs from this device's copies, so searching works offline (8-discovery 2.3).
-async function catalogsOnDevice() {
-  const out = [];
-  for (const address of Object.keys(saved())) {
-    const copy = await cachedFile(address);
-    const catalog = copy && parseJson(copy.text);
-    if (!catalog) continue;
-    const stored = parseJson(((await cachedFile(address + '#parts')) || { text: '{}' }).text);
-    out.push({ address, catalog, parts: (stored && Array.isArray(stored.parts) && stored.parts) || [] });
-  }
-  return out;
-}
-
-// Catalogs the app comes with (config.json), added once.
-let seeding = null;
-async function seedCatalogs() {
-  if (state.local.catalogsSeeded) return;
-  const links = (state.config && Array.isArray(state.config.catalogs) && state.config.catalogs) || [];
-  for (const l of links) await addCatalog(l);
-  state.local.catalogsSeeded = true;
-  saveLocalState();
-}
-
-// Re-check added catalogs at most once an hour (they change rarely).
-async function refreshAll(force) {
-  for (const [address, meta] of Object.entries(saved())) {
-    if (!force && meta.checked && Date.now() - Date.parse(meta.checked) < 3600e3) continue;
-    const r = await addCatalog(meta.link || address);
-    if (r.error && r.error !== 'fetch-failed') toast(`${meta.name}: ${catalogMessage(r.error)}`);
-  }
-}
-
-// ---------- cards ----------
-
-function card(item) {
-  const cover = item.cover && state.settings.pictures ? h('img', { class: 'cover', src: toNetwork(item.cover), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : coverTile(item.title || 'A novel');
-  const stars = item.ratings >= 1 && typeof item.stars === 'number' ? `★ ${item.stars} (${item.ratings})` : null;
-  return h(
-    'a',
-    { class: 'discover-card', href: link('open', { link: item.novel }) },
-    cover,
-    h(
-      'span',
-      { class: 'discover-text' },
-      // Paid placements are always labelled (8-discovery 8.3).
-      item.sponsored ? h('span', { class: 'tag draft' }, 'Sponsored') : null,
-      h('strong', {}, item.title || 'Untitled'),
-      item.authors && item.authors.length ? h('span', { class: 'muted small' }, item.authors.join(', ')) : null,
-      h(
-        'span',
-        { class: 'card-meta' },
-        item.chapters ? h('span', {}, `${item.chapters} ch.`) : null,
-        item.status === 'completed' ? h('span', {}, 'Completed') : item.status === 'ongoing' ? h('span', {}, 'Ongoing') : null,
-        stars ? h('span', {}, stars) : null,
-      ),
-      item.free_chapters ? h('span', { class: 'tag unlocked' }, 'Free to start') : null,
-      // Where the story lives, so two copies with the same title can be told apart.
-      h('span', { class: 'card-site' }, new URL(item.novel).hostname),
-    ),
-  );
-}
-
-const rail = (items) => h('div', { class: 'rail' }, items.map(card));
-
-// ---------- the screen ----------
 
 const SORTS = [
   ['', 'Best match'],
-  ['updated', 'Recently updated'],
-  ['new', 'Newest'],
   ['popular', 'Most followed'],
   ['rating', 'Top rated'],
+  ['updated', 'Recently updated'],
+  ['new', 'Newest'],
   ['chapters', 'Most chapters'],
 ];
 
@@ -124,6 +32,7 @@ function formFromParams(params) {
     free_to_start: params.free === '1',
     without_warnings: params.avoid ? params.avoid.split(',').filter(Boolean) : [],
     sort: params.sort || '',
+    time: params.time || '',
   };
 }
 
@@ -137,114 +46,133 @@ function toRoute(form, extra = {}) {
     free: form.free_to_start ? '1' : undefined,
     avoid: form.without_warnings.length ? form.without_warnings.join(',') : undefined,
     sort: form.sort || undefined,
+    time: form.time || undefined,
     ...extra,
   };
 }
 
+const LIST_NAMES = { new: 'Just started', updated: 'Fresh chapters', popular: 'Most read', rising: 'On the rise', completed: 'Finished stories', free: 'Free to start' };
+const listName = (name) => LIST_NAMES[name] || (STANDARD_LISTS.find(([n]) => n === name) || [])[1];
+const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
 export async function renderDiscover(root, params) {
-  clear(root, h('h1', {}, 'Discover'), h('div', { class: 'skeleton' }, h('div', { class: 'sk sk-line' }), h('div', { class: 'rail' }, Array.from({ length: 5 }, () => h('div', { class: 'sk sk-cover' })))));
-  if (!seeding) seeding = seedCatalogs();
-  await seeding;
-  await draw(root, params);
-  // Fresh copies in the background; redraw if anything changed.
-  const before = JSON.stringify(saved());
-  refreshAll(false).then(() => {
-    if (JSON.stringify(saved()) !== before && location.hash.startsWith('#/discover')) draw(root, params);
-  });
+  clear(root, h('h1', {}, 'Discover'), h('div', { class: 'skeleton', 'aria-busy': 'true' }, h('div', { class: 'sk sk-title' }), h('div', { class: 'sk-row' }, Array.from({ length: 6 }, () => h('div', { class: 'sk sk-cover' })))));
+  const index = await loadStories(() => root.querySelector('.discover') && renderDiscover(root, params));
+  const form = formFromParams(params);
+  const searching = Boolean(form.q || form.language || form.status || form.tags.length || form.min_chapters || form.free_to_start || form.without_warnings.length || form.sort || form.time || params.list);
+  const directoryBox = h('div', {});
+  clear(
+    root,
+    h('div', { class: 'discover' }, searching ? h('div', { class: 'page-head' }, h('a', { class: 'back-link', href: link('discover'), 'aria-label': 'Back to Discover' }, icon('back')), h('h1', {}, headline(form, params))) : h('h1', {}, 'Discover'), searchRow(form, index), !index.items.length ? nothingYet() : searching ? results(index, form, params, directoryBox) : shelves(index, directoryBox), directoryBox, h('a', { class: 'quiet-link', href: '#/sources' }, icon('layers'), 'Where these stories come from', icon('right'))),
+  );
+  // Straight to typing when that's what was asked for (the search button in the top bar).
+  if (params.find) setTimeout(() => root.querySelector('input[type="search"]')?.focus(), 0);
 }
 
-async function draw(root, params) {
-  const catalogs = await catalogsOnDevice();
-  const index = indexFrom(catalogs);
-  const form = formFromParams(params);
-  const p = searchParams(form, { showAdult: state.settings.showAdult });
-  const searching = Boolean(form.q || form.language || form.status || form.tags.length || form.min_chapters || form.free_to_start || form.without_warnings.length || form.sort || params.list);
+function headline(form, params) {
+  if (form.q) return `“${form.q}”`;
+  if (params.list) return listName(params.list) || 'Stories';
+  if (form.tags.length) return form.tags.map(capital).join(', ');
+  if (form.time) return (TIMES.find(([id]) => id === form.time) || [])[1] || 'Stories';
+  return 'Stories';
+}
 
-  // Choices for the filters, from what the catalogs contain.
-  const languages = [...new Set(index.items.map((i) => (i.language || '').split('-')[0]).filter(Boolean))].sort();
-  const warnings = [...new Set(index.items.flatMap((i) => i.warnings || []))].sort();
-  const tags = topTags(index, 14);
+const isLink = (q) => /^(https?:\/\/|web\+openserial:)\S+$/i.test(q.trim());
 
-  const q = h('input', { type: 'search', name: 'q', value: form.q, placeholder: 'Search titles, authors, genres…', 'aria-label': 'Search stories', enterkeyhint: 'search' });
-  const select = (name, value, options, label) => h('label', { class: 'filter' }, h('span', {}, label), h('select', { name }, options.map(([v, l]) => h('option', { value: v, selected: v === value }, l))));
-  const filters = h(
-    'details',
-    { class: 'filters', open: Boolean(form.language || form.status || form.min_chapters || form.free_to_start || form.without_warnings.length) || null },
-    h('summary', { class: 'button' }, 'Filters'),
-    h(
-      'div',
-      { class: 'filter-grid' },
-      select('language', form.language, [['', 'Any language'], ...languages.map((l) => [l, languageName(l)])], 'Language'),
-      select('status', form.status, [['', 'Any'], ['ongoing', 'Ongoing'], ['completed', 'Completed'], ['hiatus', 'On a break']], 'Status'),
-      select('min_chapters', String(form.min_chapters || ''), [['', 'Any length'], ['10', '10+ chapters'], ['25', '25+ chapters'], ['50', '50+ chapters']], 'Length'),
-      select('sort', form.sort, SORTS, 'Sort by'),
-      h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'free', checked: form.free_to_start }), 'Free to start'),
-      warnings.length ? h('fieldset', { class: 'avoid' }, h('legend', {}, 'Hide stories with'), warnings.map((w) => h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'avoid', value: w, checked: form.without_warnings.includes(w) }), w))) : null,
-    ),
-  );
-  const searchForm = h(
+function searchRow(form, index) {
+  const q = h('input', { type: 'search', name: 'q', value: form.q, placeholder: 'Title, author, genre or a link', 'aria-label': 'Search stories', enterkeyhint: 'search', autocomplete: 'off' });
+  const status = h('div', { class: 'open-status', 'aria-live': 'polite' });
+  const on = [form.language, form.status, form.min_chapters, form.sort, form.free_to_start, form.without_warnings.length].filter(Boolean).length;
+  return h(
     'form',
     {
-      class: 'discover-search',
       role: 'search',
       onsubmit: (ev) => {
         ev.preventDefault();
-        const fd = new FormData(ev.target);
-        go('discover', toRoute({ q: fd.get('q') || '', language: fd.get('language') || '', status: fd.get('status') || '', tags: form.tags, min_chapters: fd.get('min_chapters') || '', free_to_start: Boolean(fd.get('free')), without_warnings: fd.getAll('avoid'), sort: fd.get('sort') || '' }));
+        // A pasted link opens the story itself.
+        if (isLink(q.value)) return openAndGo(q.value.trim(), status);
+        go('discover', toRoute({ ...form, q: q.value.trim() }));
       },
     },
-    h('div', { class: 'search-row' }, q, h('button', { type: 'submit', class: 'primary' }, 'Search')),
-    filters,
-  );
-
-  const chips = tags.length
-    ? h(
-        'div',
-        { class: 'chips genre-chips', role: 'list', 'aria-label': 'Genres' },
-        tags.map((t) => {
-          const on = form.tags.includes(t);
-          return h('a', { class: on ? 'chip on' : 'chip', role: 'listitem', 'aria-pressed': on ? 'true' : 'false', href: link('discover', toRoute({ ...form, tags: on ? form.tags.filter((x) => x !== t) : [...form.tags, t] })) }, t);
-        }),
-      )
-    : null;
-
-  const directoryBox = h('div', {});
-  let body;
-  if (!catalogs.length) {
-    body = h('div', { class: 'empty' }, h('span', { class: 'empty-icon', 'aria-hidden': 'true' }, '🧭'), h('strong', {}, 'Add a catalog to start exploring'), 'Catalogs are lists of stories put together by readers, communities and publishers. Paste a catalog link below.');
-  } else if (searching) {
-    const results = params.list && !form.q ? listSearch(index, params.list, { now: now(), showAdult: state.settings.showAdult, limit: 60 }) || index.search({ ...p, limit: 60 }) : index.search({ ...p, limit: 60 });
-    const listName = (STANDARD_LISTS.find(([n]) => n === params.list) || [])[1];
-    body = h(
-      'section',
-      {},
-      h('div', { class: 'results-head' }, h('h2', {}, listName || (form.q ? `Results for “${form.q}”` : 'Stories')), h('span', { class: 'muted' }, `${results.total} ${results.total === 1 ? 'story' : 'stories'}`), h('a', { href: link('discover') }, 'Clear')),
-      results.items.length ? h('div', { class: 'card-grid' }, results.items.map(card)) : h('div', { class: 'empty' }, h('span', { class: 'empty-icon', 'aria-hidden': 'true' }, '🔍'), h('strong', {}, 'No stories found'), 'Try fewer words or filters.'),
-    );
-    directoryResults(directoryBox, params.list && !form.q ? { list: params.list } : { params: p });
-  } else {
-    body = h(
-      'div',
-      {},
-      STANDARD_LISTS.map(([name, label]) => {
-        const r = listSearch(index, name, { now: now(), showAdult: state.settings.showAdult, limit: 12 });
-        if (!r || !r.items.length) return null;
-        return h('section', { class: 'shelf-section' }, h('div', { class: 'results-head' }, h('h2', {}, label), r.total > r.items.length ? h('a', { href: link('discover', { list: name }) }, 'See all') : null), rail(r.items));
-      }),
-    );
-    directoryResults(directoryBox, { list: 'popular' });
-  }
-
-  clear(
-    root,
-    h('h1', {}, 'Discover'),
-    searchForm,
-    chips,
-    body,
-    directoryBox,
-    catalogsSection(() => draw(root, params)),
+    h('div', { class: 'search-row' }, icon('search'), q, h('button', { type: 'button', class: 'filter-button', 'data-on': on || null, 'aria-label': on ? `Filters (${on} on)` : 'Filters', title: 'Filters', onclick: () => openFilters(form, index) }, icon('sliders'))),
+    status,
   );
 }
+
+function openFilters(form, index) {
+  // Choices from what the catalogs contain.
+  const languages = [...new Set(index.items.map((i) => (i.language || '').split('-')[0]).filter(Boolean))].sort();
+  const warnings = [...new Set(index.items.flatMap((i) => i.warnings || []))].sort();
+  const select = (name, value, options, label) => h('label', { class: 'filter' }, label, h('select', { name }, options.map(([v, l]) => h('option', { value: v, selected: v === value }, l))));
+  openSheet(
+    'Filters',
+    h(
+      'form',
+      {
+        class: 'filter-form',
+        onsubmit: (ev) => {
+          ev.preventDefault();
+          const fd = new FormData(ev.target);
+          closeSheet();
+          go('discover', toRoute({ ...form, language: fd.get('language') || '', status: fd.get('status') || '', min_chapters: fd.get('min_chapters') || '', free_to_start: Boolean(fd.get('free')), without_warnings: fd.getAll('avoid'), sort: fd.get('sort') || '' }));
+        },
+      },
+      select('sort', form.sort, SORTS, 'Sort by'),
+      select('status', form.status, [['', 'Any'], ['ongoing', 'Still being written'], ['completed', 'Finished'], ['hiatus', 'On a break']], 'Status'),
+      select('min_chapters', String(form.min_chapters || ''), [['', 'Any length'], ['10', '10+ chapters'], ['25', '25+ chapters'], ['50', '50+ chapters']], 'Length'),
+      languages.length > 1 ? select('language', form.language, [['', 'Any language'], ...languages.map((l) => [l, languageName(l)])], 'Language') : null,
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'free', checked: form.free_to_start }), 'Free to start'),
+      warnings.length ? h('fieldset', { class: 'avoid' }, h('legend', {}, 'Hide stories with'), warnings.map((w) => h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'avoid', value: w, checked: form.without_warnings.includes(w) }), w))) : null,
+      h('div', { class: 'button-row' }, h('button', { type: 'submit', class: 'primary' }, 'Show stories'), h('button', { type: 'button', onclick: () => (closeSheet(), go('discover', toRoute({ q: form.q, tags: form.tags, time: form.time, without_warnings: [] }))) }, 'Clear')),
+    ),
+  );
+}
+
+const chip = (words, on, to) => h('a', { class: on ? 'chip on' : 'chip', 'aria-current': on ? 'true' : null, href: link('discover', to) }, words);
+
+function results(index, form, params, directoryBox) {
+  const p = searchParams(form, { showAdult: state.settings.showAdult });
+  const found = params.list && !form.q ? listSearch(index, params.list, { now: now(), showAdult: state.settings.showAdult, limit: 200 }) || index.search({ ...p, limit: 200 }) : index.search({ ...p, limit: 200 });
+  const items = oneOfEach(found.items).filter((i) => fitsTime(i, form.time));
+  directoryResults(directoryBox, params.list && !form.q ? { list: params.list } : { params: p });
+  const toggleTag = (t) => toRoute({ ...form, tags: form.tags.includes(t) ? form.tags.filter((x) => x !== t) : [...form.tags, t] });
+  return h(
+    'div',
+    {},
+    h('div', { class: 'scroll-row', 'aria-label': 'Narrow it down' }, form.tags.map((t) => chip(capital(t), true, toggleTag(t))), TIMES.map(([id, label]) => chip(label, form.time === id, toRoute({ ...form, time: form.time === id ? '' : id }, { list: params.list }))), topTags(index, 14).filter((t) => !form.tags.includes(t)).map((t) => chip(capital(t), false, toggleTag(t)))),
+    h('p', { class: 'muted' }, `${items.length} ${items.length === 1 ? 'story' : 'stories'}`),
+    items.length ? h('div', { class: 'card-grid' }, items.map((i) => bookCard(i))) : h('div', { class: 'empty' }, icon('search'), h('strong', {}, 'No stories found'), 'Try fewer words or filters.', h('div', {}, h('a', { class: 'button', href: link('discover') }, 'Start over'))),
+  );
+}
+
+function shelves(index, directoryBox) {
+  const list = (name) => (listSearch(index, name, { now: now(), showAdult: state.settings.showAdult, limit: 60 }) || { items: [] }).items;
+  const used = new Set();
+  // A shelf shows only stories the shelves above it haven't; one that would mostly repeat them is left out.
+  const shelf = (name, cls = '') => {
+    const items = oneOfEach(list(name)).filter((i) => !used.has(i.title)).slice(0, 12);
+    if (items.length < 3) return null;
+    for (const i of items) used.add(i.title);
+    return h('section', {}, sectionHead(listName(name), h('a', { href: link('discover', { list: name }) }, 'See all')), rail(items, cls));
+  };
+  directoryResults(directoryBox, { list: 'popular' });
+  const tags = topTags(index, 8);
+  const fits = TIMES.filter(([id]) => index.items.some((i) => fitsTime(i, id)));
+  return h(
+    'div',
+    {},
+    fits.length > 1 ? h('section', {}, sectionHead('How long have you got?'), h('div', { class: 'scroll-row times' }, fits.map(([id, label]) => h('a', { class: 'chip', href: link('discover', { time: id }) }, icon(id === 'break' ? 'tea' : id === 'evening' ? 'moon' : id === 'weekend' ? 'sun' : 'layers'), label)))) : null,
+    tags.length ? h('section', {}, sectionHead('Pick a mood'), genreTiles(tags)) : null,
+    shelf('popular'),
+    shelf('rising'),
+    shelf('updated'),
+    shelf('new'),
+    shelf('completed'),
+    h('a', { class: 'lines-door small-door', href: '#/lines' }, h('q', {}, h('span', {}, 'Can’t decide? Judge a story by its first line.')), h('span', { class: 'door-foot' }, h('span', {}), h('span', { class: 'go' }, 'First lines', icon('forward')))),
+  );
+}
+
+const nothingYet = () => h('div', { class: 'empty' }, icon('compass'), h('strong', {}, 'No stories here yet'), 'Paste a link to a story above, or add a catalog.', h('div', {}, h('a', { class: 'button primary', href: '#/sources' }, 'Add a catalog')));
 
 // Optional online directories from config.json (8-discovery §3).
 async function directoryResults(box, { params, list }) {
@@ -253,52 +181,59 @@ async function directoryResults(box, { params, list }) {
     const dir = await loadDirectory(a);
     if (dir.error) continue;
     const r = list ? await directoryList(dir, list) : await directorySearch(dir, params);
-    if (r && r.items.length) box.append(h('section', { class: 'shelf-section' }, h('h2', {}, `From ${dir.name}`), rail(r.items.slice(0, 12))));
+    if (r && r.items.length) box.append(h('section', {}, sectionHead(`From ${dir.name}`), rail(r.items.slice(0, 12))));
   }
 }
 
-function catalogsSection(redraw) {
+// ---------- where stories come from (#/sources) ----------
+
+export async function renderSources(root) {
+  await loadStories();
+  const redraw = () => renderSources(root);
   const input = h('input', { type: 'text', inputmode: 'url', placeholder: 'Paste a catalog link', 'aria-label': 'Catalog link' });
   const status = h('p', { class: 'small', 'aria-live': 'polite' });
-  return h(
-    'section',
-    { class: 'catalogs' },
-    h('h2', {}, 'Your catalogs'),
-    h('p', { class: 'muted small' }, 'You choose where stories come from. Searching happens on this device, so nobody sees what you look for, and it works offline.'),
+  clear(
+    root,
     h(
-      'ul',
-      { class: 'catalog-list' },
-      Object.entries(saved()).map(([address, m]) =>
-        h(
-          'li',
-          { class: 'card' },
-          h('div', {}, h('strong', {}, m.name), h('p', { class: 'small' }, m.signed ? h('span', { class: 'signed' }, `✓ Signed by ${m.maintainer || 'its maintainer'}`) : h('span', { class: 'muted' }, 'Not signed'), ` · ${m.total || 0} stories · updated ${formatDate(m.updated)}`)),
+      'div',
+      { class: 'narrow' },
+      h('div', { class: 'page-head' }, h('a', { class: 'back-link', href: link('discover'), 'aria-label': 'Back to Discover' }, icon('back')), h('h1', {}, 'Story sources')),
+      h('p', { class: 'muted' }, 'Catalogs are lists of stories, made by readers, communities and publishers. You choose which ones to use, and nobody sees what you search for.'),
+      h(
+        'ul',
+        { class: 'catalog-list' },
+        Object.entries(savedCatalogs()).map(([address, m]) =>
           h(
-            'div',
-            { class: 'actions' },
-            h('button', { type: 'button', onclick: async () => { const r = await addCatalog(m.link || address); toast(r.error ? catalogMessage(r.error) : 'Up to date'); redraw(); } }, 'Check for updates'),
-            h('button', { type: 'button', onclick: () => { delete saved()[address]; saveLocalState(); toast('Catalog removed'); redraw(); } }, 'Remove'),
+            'li',
+            {},
+            h('div', {}, h('strong', {}, m.name), h('p', { class: 'small muted' }, m.signed ? null : h('span', { class: 'tag draft' }, 'Not signed'), `${m.total || 0} stories · updated ${formatDate(m.updated)}${m.signed && m.maintainer ? ` · by ${m.maintainer}` : ''}`)),
+            h(
+              'div',
+              { class: 'actions' },
+              h('button', { type: 'button', class: 'icon-button', 'aria-label': `Check ${m.name} for updates`, title: 'Check for updates', onclick: async () => { const r = await addCatalog(m.link || address); toast(r.error ? catalogMessage(r.error) : 'Up to date'); redraw(); } }, icon('refresh')),
+              h('button', { type: 'button', class: 'icon-button', 'aria-label': `Remove ${m.name}`, title: 'Remove', onclick: () => { delete savedCatalogs()[address]; saveLocalState(); toast('Catalog removed'); redraw(); } }, icon('trash')),
+            ),
           ),
         ),
       ),
-    ),
-    h(
-      'form',
-      {
-        class: 'open-box',
-        onsubmit: async (ev) => {
-          ev.preventDefault();
-          clear(status, 'Checking…');
-          const r = await addCatalog(input.value);
-          if (r.error) return clear(status, h('span', { class: 'problem' }, catalogMessage(r.error)));
-          toast(r.signed ? 'Catalog added. Its signature checked out.' : 'Catalog added. It isn\'t signed, so be careful.');
-          redraw();
+      h(
+        'form',
+        {
+          class: 'open-box',
+          onsubmit: async (ev) => {
+            ev.preventDefault();
+            clear(status, 'Checking…');
+            const r = await addCatalog(input.value);
+            if (r.error) return clear(status, h('span', { class: 'problem' }, catalogMessage(r.error)));
+            toast(r.signed ? 'Catalog added. Its signature checked out.' : "Catalog added. It isn't signed, so be careful.");
+            redraw();
+          },
         },
-      },
-      input,
-      h('button', { type: 'submit' }, 'Add catalog'),
+        input,
+        h('button', { type: 'submit', class: 'primary' }, 'Add catalog'),
+      ),
+      status,
     ),
-    status,
   );
 }
 

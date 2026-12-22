@@ -16,7 +16,7 @@ const policy = readPolicy();
 const DEMO = {
   featured: 'https://yashjadeja7.github.io/open-serial/demo/featured.json',
   catalog: 'https://yashjadeja7.github.io/open-serial/demo/catalog.json#key=icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8',
-  desk: 'https://yashjadeja7.github.io/open-serial-author/',
+  desk: 'https://writing-desk-iota.vercel.app/',
 };
 
 test('with no settings at all, the app uses the live demo and the writing desk', () => {
@@ -63,7 +63,7 @@ test('the GitHub Pages workflow writes exactly the live demo settings with the s
   assert.match(yml, /path: app\n/);
   const env = Object.fromEntries([...yml.matchAll(/^\s+([A-Z_]+): '([^']*)'$/gm)].map((m) => [m[1], m[2]]));
   assert.deepEqual(configFromEnv(env), { ...DEFAULT_CONFIG, featured: DEMO.featured, catalogs: [DEMO.catalog], authorApp: DEMO.desk });
-  assert.deepEqual(Object.keys(env).sort(), ['APP_URL', 'AUTHOR_APP_URL', 'CATALOGS', 'FEATURED_LIST']);
+  assert.deepEqual(Object.keys(env).sort(), ['APP_URL', 'AUTHOR_APPS', 'AUTHOR_APP_URL', 'CATALOGS', 'FEATURED_LIST']);
   // The live demo publishes its client info, so readers come back to it after buying.
   assert.equal(clientFromEnv(env).client_id, 'https://yashjadeja7.github.io/open-serial-reader/openserial-client.json');
 });
