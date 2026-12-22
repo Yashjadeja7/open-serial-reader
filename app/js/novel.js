@@ -217,6 +217,15 @@ export function entryLabel(entry, words) {
   return typeof entry.number === 'number' ? `${words.One} ${entry.number}` : words.One;
 }
 
+export const WORDS_PER_MINUTE = 230;
+export const minutesFor = (wordCount) => (typeof wordCount === 'number' && wordCount > 0 ? Math.max(1, Math.round(wordCount / WORDS_PER_MINUTE)) : null);
+
+// The "Up next" card at the end of a chapter: read on, unlock first, or all caught up.
+export function upNext(next) {
+  if (!next) return { kind: 'caught-up' };
+  return { kind: next.contentAddress ? 'read' : 'locked', minutes: minutesFor(next.word_count), words: typeof next.word_count === 'number' ? next.word_count : null };
+}
+
 // The reader's place was in an entry that no longer exists: move to the next one by number (core 3.2.4).
 export function nextAfterDeleted(chapters, oldNumber) {
   if (typeof oldNumber !== 'number') return chapters[0] || null;

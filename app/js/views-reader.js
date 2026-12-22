@@ -4,7 +4,7 @@
 import { h, clear, domainOf, toast } from './dom.js';
 import { state, now, link, go, message, updateLibrary, updateSettings, saveLocalState, getNovel } from './app.js';
 import * as L from './library.js';
-import { kindWords, ratingInfo, textDirection, entryLabel, inReadingOrder, neighbours, nextAfterDeleted, isLocked, unknownAccess, notePosition, recapFor } from './novel.js';
+import { kindWords, ratingInfo, textDirection, entryLabel, inReadingOrder, neighbours, nextAfterDeleted, isLocked, unknownAccess, notePosition, recapFor, upNext, minutesFor, WORDS_PER_MINUTE } from './novel.js';
 import { enhanceChapter } from './views-marks.js';
 import { reviewsSection } from './views-reviews.js';
 import * as M from './marks.js';
@@ -75,7 +75,7 @@ export async function renderReader(root, params) {
   page.setAttribute('dir', dir);
   if (d.language) page.setAttribute('lang', d.language);
 
-  const minutes = (wordsCount) => Math.max(1, Math.round(wordsCount / WORDS_PER_MINUTE));
+  const minutes = minutesFor;
   const header = h(
     'header',
     { class: 'reader-head' },
@@ -227,6 +227,9 @@ export async function renderReader(root, params) {
     ? h('details', { class: 'card recap', open: true }, h('summary', {}, 'Previously…'), h('ul', { class: 'list' }, recap.map((c) => h('li', {}, h('strong', {}, entryLabel(c, words), ': '), c.summary))))
     : null;
 
+  // "Up next" at the end of the chapter: one tap on, the way to unlock, or all caught up.
+  const nextCard = upNextCard({ address, d, entry, next, words, chapters: loaded.entries.chapters });
+
   // The author's comments, with counts beside paragraphs (community §2). None if the novel has none.
   // A chapter the author removed is no longer public: no comments or reviews there (monetization 6.9).
   const comments = entry.removed ? null : commentsPanel({ address, d, entry, textEl: text, reveal: (el) => reveal(el), relayout: () => pager && pager.layout() });
@@ -247,6 +250,7 @@ export async function renderReader(root, params) {
     changedBox,
     h('p', { class: 'chapter-end' }, `End of ${entryLabel(entry, words).toLowerCase() === words.one ? 'this ' + words.one : entryLabel(entry, words)}`),
     h('div', { class: 'notes-after' }, notesAfter, voiceBox('after')),
+    nextCard.el,
     comments ? comments.el : null,
     entry.removed ? null : reviewsSection(d, loaded.fetchedAddress, loaded.entries.chapters, words, { entryId: entry.id }),
     h('div', { class: 'share-row' }, h('button', { type: 'button', onclick: () => share(shareLink({ ...d, self: loaded.fetchedAddress }, { entry: entry.id }), entry.title) }, `Share this ${words.one}`), h('button', { type: 'button', onclick: () => share(shareLink({ ...d, self: loaded.fetchedAddress }, { entry: entry.id, paragraph: topSpot().paragraph }), entry.title) }, 'Share this spot')),
@@ -505,9 +509,11 @@ export async function renderReader(root, params) {
     if (!items.some((i) => i.isIntersecting)) return;
     if (followed()) {
       const f = L.findFollow(state.lib, address);
-      if (!L.isRead(f, entry)) updateLibrary((lib) => L.markRead(lib, address, entry, loaded.entries.chapters, { now: now() }), { reason: 'finished' });
+      const before = L.isRead(f, entry);
+      if (!before) updateLibrary((lib) => L.markRead(lib, address, entry, loaded.entries.chapters, { now: now() }), { reason: 'finished' });
+      nextCard.finished(!before);
     }
-  });
+  }, { rootMargin: '100000px 0px 0px 0px' }); // or was passed in one jump (above the screen counts too)
 
   // Where to start: a mark, a shared paragraph, the end (coming back from the next chapter), the exact
   // saved paragraph, or the saved fraction.
@@ -567,7 +573,6 @@ export async function renderReader(root, params) {
   };
 }
 
-const WORDS_PER_MINUTE = 230;
 const topOffset = () => (document.body.classList.contains('bars-hidden') ? 16 : (document.querySelector('.reader-bar')?.offsetHeight || 56) + 12);
 
 // Scroll mode: the first paragraph at the top of the screen, and how far into it the reader is (0–1).
@@ -783,6 +788,59 @@ function showShortcuts(words) {
     'Keyboard shortcuts',
     h('dl', { class: 'shortcut-list' }, shortcutList(words).map(([keys, what]) => [h('dt', {}, keys.split(' ').map((k) => h('kbd', {}, k))), h('dd', {}, what)])),
   );
+}
+
+// The card at the end of a chapter. finished() is called once the end of the text has been seen.
+function upNextCard({ address, d, entry, next, words, chapters }) {
+  const status = h('p', { class: 'up-next-done', 'aria-live': 'polite' });
+  const what = upNext(next);
+  const followRow = h('div', {});
+  const drawFollow = () => {
+    if (L.isFollowing(state.lib, address)) return clear(followRow);
+    clear(
+      followRow,
+      h('p', { class: 'muted small' }, `Follow this novel to keep track of what you've read and hear about new ${words.many}.`),
+      h('button', {
+        type: 'button',
+        onclick: () => {
+          const t = now();
+          updateLibrary((lib) => {
+            let out = L.follow(lib, address, { title: d.title, now: t });
+            const place = state.local.places[address];
+            if (place) out = L.setProgress(out, address, { ...place, now: t });
+            return L.markRead(out, address, entry, chapters, { now: t });
+          }, { reason: 'finished' });
+          toast(`Added to your Library. You'll see new ${words.many} there.`);
+          drawFollow();
+          card.finished(true);
+        },
+      }, 'Follow'),
+    );
+  };
+  drawFollow();
+  const back = h('a', { class: 'up-next-back small', href: link('novel', { a: address }) }, `Back to ${d.title}`);
+  let body;
+  if (what.kind === 'caught-up') {
+    body = [h('h2', {}, "You're all caught up"), h('p', { class: 'muted' }, L.isFollowing(state.lib, address) ? `New ${words.many} will show up in your Library.` : `This is the latest ${words.one}.`)];
+  } else {
+    const length = [what.words ? `${what.words.toLocaleString()} words` : null, what.minutes ? `about ${what.minutes} min` : null].filter(Boolean).join(' · ');
+    body = [
+      h('p', { class: 'eyebrow' }, 'Up next'),
+      h('h2', {}, `${entryLabel(next, words)}: ${next.title}`),
+      what.kind === 'locked' ? h('p', {}, h('span', { class: 'tag' }, '🔒 Locked'), length ? ` ${length}` : null) : length ? h('p', { class: 'muted' }, length) : null,
+      h('a', { class: `button ${what.kind === 'read' ? 'primary' : ''} up-next-go`, href: link('read', { a: address, e: next.id }), rel: 'next' }, what.kind === 'read' ? `Continue to ${entryLabel(next, words)} →` : 'See how to unlock it'),
+    ];
+  }
+  const el = h('section', { class: 'card up-next', 'aria-label': what.kind === 'caught-up' ? 'All caught up' : 'Up next' }, status, body, followRow, back);
+  const card = {
+    el,
+    // justNow: marked read on this visit (else it was read before).
+    finished(justNow) {
+      const f = L.findFollow(state.lib, address);
+      if (f && L.isRead(f, entry)) status.textContent = justNow ? '✓ Marked as read today' : '✓ You’ve read this';
+    },
+  };
+  return card;
 }
 
 function navRow(address, prev, next, words) {

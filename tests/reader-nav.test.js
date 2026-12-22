@@ -6,6 +6,7 @@ import { keyAction, shortcutList } from '../app/js/reader-keys.js';
 import { swipeWay } from '../app/js/gestures.js';
 import { SPEED, normalizeSpeed, fasterSpeed, slowerSpeed, pixelsFor, msPerPage, createAutoScroll, scrollMover, pageTurner } from '../app/js/autoscroll.js';
 import { shouldKeepOn, keepScreenOn, IDLE_MS } from '../app/js/screen.js';
+import { upNext, minutesFor } from '../app/js/novel.js';
 
 // A stand-in element: tagName, and the CSS selectors it sits inside.
 const el = (tagName = 'P', inside = []) => ({ nodeType: 1, tagName, isContentEditable: false, closest: (sel) => (sel.split(',').map((s) => s.trim()).some((s) => inside.includes(s)) ? {} : null) });
@@ -156,4 +157,13 @@ test('the screen stays on while reading, and may sleep after 10 idle minutes unl
   assert.equal(keeper.held(), false);
   assert.equal(requests, 3);
   assert.equal(released, 3);
+});
+
+test('up next: read on (with minutes), unlock first, or all caught up', () => {
+  assert.deepEqual(upNext({ id: 'c2', contentAddress: 'https://x.example/c2.md', word_count: 2300 }), { kind: 'read', minutes: 10, words: 2300 });
+  assert.deepEqual(upNext({ id: 'c2', contentAddress: 'https://x.example/c2.md' }), { kind: 'read', minutes: null, words: null });
+  assert.equal(upNext({ id: 'c3', word_count: 90 }).kind, 'locked');
+  assert.equal(upNext({ id: 'c3', word_count: 90 }).minutes, 1, 'never "0 min"');
+  assert.deepEqual(upNext(null), { kind: 'caught-up' });
+  assert.equal(minutesFor(-5), null);
 });
