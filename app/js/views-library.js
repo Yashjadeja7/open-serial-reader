@@ -10,7 +10,7 @@ import { accountSection } from './views-account.js';
 import { canCheck, afterCheck } from './checker.js';
 import { fetchFile, parseJson, toNetwork } from './net.js';
 import { getProfile, getFile } from './service.js';
-import { ratingInfo } from './novel.js';
+import { ratingInfo, byOrder } from './novel.js';
 import { voices, speechAvailable, onVoicesChanged } from './speech.js';
 import { openBundleFile } from './bundle-view.js';
 import { shelvesSection, marksCount } from './views-marks.js';
@@ -364,20 +364,21 @@ function dismissAuthorNews(n, root) {
 
 // How much of a novel the reader has finished, as a whole percentage (null if unknown).
 function novelProgress(f) {
-  const chapters = metaEntries(f.novel).filter((e) => e.type !== 'notice');
+  const chapters = metaEntries(f.novel).filter((e) => e.type !== 'notice' && !e.removed);
   if (!chapters.length) return null;
   return Math.round((chapters.filter((e) => L.isRead(f, e)).length / chapters.length) * 100);
 }
 
 function continueCard(f, big = false) {
   const entries = metaEntries(f.novel);
-  const story = entries.filter((x) => x.type !== 'notice').sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity));
+  const story = entries.filter((x) => x.type !== 'notice').sort(byOrder);
   let e = entries.find((x) => x.id === f.progress.entry);
   let pct = Math.round((f.progress.position || 0) * 100);
   let upNext = false;
   // Finished this chapter? Offer the next one instead of the end of the old one.
   if (e && L.isRead(f, e) && pct >= 90) {
-    const next = story[story.findIndex((x) => x.id === e.id) + 1];
+    // The next one in the story (never one the author removed, monetization 6.9).
+    const next = story.slice(story.findIndex((x) => x.id === e.id) + 1).find((x) => !x.removed);
     if (next) {
       e = next;
       pct = 0;

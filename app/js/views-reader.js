@@ -4,7 +4,7 @@
 import { h, clear, domainOf } from './dom.js';
 import { state, now, link, go, message, updateLibrary, updateSettings, saveLocalState, getNovel } from './app.js';
 import * as L from './library.js';
-import { kindWords, ratingInfo, textDirection, entryLabel, neighbours, nextAfterDeleted, isLocked, unknownAccess, notePosition, recapFor } from './novel.js';
+import { kindWords, ratingInfo, textDirection, entryLabel, inReadingOrder, neighbours, nextAfterDeleted, isLocked, unknownAccess, notePosition, recapFor } from './novel.js';
 import { enhanceChapter } from './views-marks.js';
 import { reviewsSection } from './views-reviews.js';
 import * as M from './marks.js';
@@ -15,7 +15,7 @@ import { shareLink, quoteAllowed } from './lib/share.js';
 import { unlockOptions } from './lib/offers.js';
 import { describeOption, formatDate, guessCurrency } from './money.js';
 import { Reader, speechAvailable } from './speech.js';
-import { loadingView, problemView, adultGate, share } from './views-novel.js';
+import { loadingView, problemView, adultGate, share, REMOVED_WORDS } from './views-novel.js';
 import { openSheet, sheetOptions, sheetOpen } from './sheet.js';
 import { readingControls } from './views-display.js';
 import { createPager } from './pager.js';
@@ -67,9 +67,9 @@ export async function renderReader(root, params) {
 
   const d = loaded.data;
   const dir = textDirection(d);
-  const { prev, next } = neighbours(loaded.entries.chapters, entry.id);
+  const { prev, next } = neighbours(loaded.entries.chapters, entry.id, entry);
   const follow = L.findFollow(state.lib, address);
-  const shell = readerShell({ address, d, entry, words, prev, next, chapters: loaded.entries.chapters, follow, root });
+  const shell = readerShell({ address, d, entry, words, prev, next, chapters: inReadingOrder(loaded.entries), follow, root });
   const page = shell.page;
   page.setAttribute('dir', dir);
   if (d.language) page.setAttribute('lang', d.language);
@@ -86,7 +86,9 @@ export async function renderReader(root, params) {
       formatDate(entry.published),
       entry.word_count ? ` · ${entry.word_count.toLocaleString()} words · about ${minutes(entry.word_count)} min` : '',
       entry.draft ? h('span', { class: 'tag draft' }, 'Draft: not published yet') : null,
+      entry.removed ? h('span', { class: 'tag removed' }, 'Removed by the author') : null,
     ),
+    entry.removed ? h('p', { class: 'note removed-note', role: 'note' }, REMOVED_WORDS) : null,
     entry.revision && entry.revision.major ? h('p', {}, h('span', { class: 'tag new' }, 'Revised'), entry.revision.note ? ` ${entry.revision.note}` : '') : null,
   );
 
@@ -168,7 +170,8 @@ export async function renderReader(root, params) {
     : null;
 
   // The author's comments, with counts beside paragraphs (community §2). None if the novel has none.
-  const comments = commentsPanel({ address, d, entry, textEl: text, reveal: (el) => reveal(el), relayout: () => pager && pager.layout() });
+  // A chapter the author removed is no longer public: no comments or reviews there (monetization 6.9).
+  const comments = entry.removed ? null : commentsPanel({ address, d, entry, textEl: text, reveal: (el) => reveal(el), relayout: () => pager && pager.layout() });
 
   clear(
     page,
@@ -187,7 +190,7 @@ export async function renderReader(root, params) {
     h('p', { class: 'chapter-end' }, `End of ${entryLabel(entry, words).toLowerCase() === words.one ? 'this ' + words.one : entryLabel(entry, words)}`),
     h('div', { class: 'notes-after' }, notesAfter, voiceBox('after')),
     comments ? comments.el : null,
-    reviewsSection(d, loaded.fetchedAddress, loaded.entries.chapters, words, { entryId: entry.id }),
+    entry.removed ? null : reviewsSection(d, loaded.fetchedAddress, loaded.entries.chapters, words, { entryId: entry.id }),
     h('div', { class: 'share-row' }, h('button', { type: 'button', onclick: () => share(shareLink({ ...d, self: loaded.fetchedAddress }, { entry: entry.id }), entry.title) }, `Share this ${words.one}`), h('button', { type: 'button', onclick: () => share(shareLink({ ...d, self: loaded.fetchedAddress }, { entry: entry.id, paragraph: topSpot().paragraph }), entry.title) }, 'Share this spot')),
     h('p', { class: 'muted small select-hint' }, 'Tip: select words to highlight them. Underlined names show who or what they are.'),
     navRow(address, prev, next, words),
@@ -545,7 +548,7 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
       h(
         'li',
         { class: read ? 'read' : '' },
-        h('a', { href: link('read', { a: address, e: c.id }), 'aria-current': c.id === entry.id ? 'true' : null }, h('span', { class: 'num' }, c.label ? '' : typeof c.number === 'number' ? String(c.number) : ''), h('span', { class: 't' }, c.label ? `${c.label}: ${c.title}` : c.title), isLocked(c) && !c.contentAddress ? h('span', { 'aria-label': 'Locked' }, ' 🔒') : read ? h('span', { class: 'read-mark', 'aria-label': 'Read' }, ' ✓') : null),
+        h('a', { href: link('read', { a: address, e: c.id }), 'aria-current': c.id === entry.id ? 'true' : null }, h('span', { class: 'num' }, c.label ? '' : typeof c.number === 'number' ? String(c.number) : ''), h('span', { class: 't' }, c.label ? `${c.label}: ${c.title}` : c.title, c.removed ? h('span', { class: 'muted small' }, ' (removed by the author)') : null), isLocked(c) && !c.contentAddress ? h('span', { 'aria-label': 'Locked' }, ' 🔒') : read ? h('span', { class: 'read-mark', 'aria-label': 'Read' }, ' ✓') : null),
       ),
     );
   }

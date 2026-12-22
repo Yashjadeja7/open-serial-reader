@@ -100,6 +100,8 @@ Without that file (an upload to a plain web server with no build step, or a test
 
 How it stays safe: a fresh secret and a random check value for every trip (PKCE S256 and `state`), kept only in that browser tab; the one-time code leaves the address bar at once and is swapped within minutes; the connect page and token address must be on the novel's own site; the reader's existing unlock link is sent only to its own site; sign-in tokens are kept per site and only ever sent back to that site.
 
+What readers buy stays theirs: if the author later deletes a chapter a reader bought, the author's site keeps it in that reader's personal copy marked as removed (monetization 6.9). The app shows it to that reader in its old place, labelled "Removed by the author", still readable and savable for offline, but it no longer counts as part of the story: it's never "new", Next and Previous skip it, and it has no comments or reviews.
+
 ### Connecting the writing desk
 
 The writing desk's **Preview in Serial Reader** opens this app's `#/preview` screen in a new window and hands it the novel's download copy, with no upload. This app answers only the window that opened it, opens previews straight away from the desk named in `authorApp` (or `authorApps`), and asks first for any other desk. The copy goes through the same checks as any novel file; a banner says it's a preview until the author presses **Stop previewing**, and it joins the Library only if they press Follow. The messages are described at the top of `app/js/preview.js`. Point the desk back at this app with its own `READER_APP_URL` setting.
@@ -112,14 +114,14 @@ npm test
 
 After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the list of files the installed app keeps for offline use, and its version, so installed copies offer "Reload" for the new version. (A test reminds you if you forget.)
 
-307 automated tests, no packages needed:
+320 automated tests, no packages needed:
 
 | File | What it checks |
 |---|---|
 | `tests/text-view.test.js` | Every case in the shared text vectors (`tests/vectors/serial-markdown.json`), twice: through the reference parser and through the app's own screen code. Plus safety: no scripts, outside pictures or event handlers ever get through. |
 | `tests/library.test.js` | Follow, unfollow, reading position, "read" marks (`read_through`), New chapters, Unlocked, export, import (merge, never replace), and the export passing the spec's Library schema. |
 | `tests/open-link.test.js` | Opening every kind of link: web page with the discovery tag, novel file, author profile, share link, Follow link, personal link, reading list, and every error. |
-| `tests/novel.test.js` | Unknown values, chapter list (archives, volumes, labels, private copy overlay), moves, verified authors, translations, unlock options and prices. |
+| `tests/novel.test.js` | Unknown values, chapter list (archives, volumes, labels, private copy overlay, bought chapters the author removed), moves, verified authors, translations, unlock options and prices. |
 | `tests/permanence.test.js` | Hashes, signatures and key pinning, the `signature` hint, "no going back in time", polite checking (15 minutes, Retry-After, back-off, 30 days), ZIP bundles, permanent copies (including copies that can't be checked, and checking offline with the author file inside the copy). |
 | `tests/marks.test.js` | Bookmarks, highlights and notes (finding a passage again after an edit with the spec's `findQuote`, "the passage changed"), shelves and sharing a shelf as a reading list, export/import and merging of both (checked against the spec's schemas), the chapter text map matching the reference plain text for every vector, spoiler-safe glossary names, "Previously…" recaps, and licences in plain words. |
 | `tests/discovery.test.js` | Catalogs added by link: key pinned from the link, signature checked against the maintainer, changed, re-keyed, unsigned-when-promised and older catalogs refused, parts checked by hash; searching on the device with no network at all; filters, sorts and the standard lists; directories; reviews, chapter reviews and author replies (only from the novel's own host). |

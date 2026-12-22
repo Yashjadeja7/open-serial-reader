@@ -160,6 +160,7 @@ export function rememberMeta(address, loaded) {
           fromPrivate: e.fromPrivate || undefined,
           contentAddress: e.contentAddress ? true : undefined,
           draft: e.draft || undefined,
+          removed: e.removed || undefined,
         }))
       : prev.entries || [],
     words: kindWords(d.kind).Many,

@@ -31,7 +31,7 @@ function isFinished(novel, entryId) {
 
 export function offlinePanel(address, loaded, words) {
   const box = h('div', { class: 'offline-panel' });
-  const chapters = loaded.entries.chapters;
+  const chapters = [...loaded.entries.chapters, ...(loaded.entries.removed || [])]; // bought, removed ones too (6.9)
   const total = savableChapters(chapters).length;
   if (!total) return null;
   let controller = null;

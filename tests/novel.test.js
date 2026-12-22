@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as N from '../app/js/novel.js';
+import * as L from '../app/js/library.js';
 import { unlockOptions } from '../app/js/lib/offers.js';
 import { describeOption, formatPrice, formatDuration } from '../app/js/money.js';
 import { fakeFetch, example, exampleSites, specExamplesAvailable } from './helpers.js';
@@ -73,6 +74,40 @@ test('private copy is an overlay: replaces matching entries, adds drafts, may no
   assert.ok(bell.fromPrivate);
   assert.ok(!chapters.some((c) => c.id === 'invented'));
   assert.ok(chapters.find((c) => c.id === 'beta').draft);
+});
+
+test('a bought chapter the author removed stays with its owner, out of the story (monetization 6.9)', () => {
+  const P = 'https://vell.example/r/Zq8vN2kLp4xW7mRt9bYc3d/novel.json';
+  const pub = { entries: [
+    { id: 'c1', type: 'chapter', number: 1, title: 'The Keeper', access: 'free', content: 'c1.md', published: '2026-11-01T09:00:00Z' },
+    // The author rewrote chapter 2: a new chapter with the old one's number.
+    { id: 'c2b', type: 'chapter', number: 2, title: 'Low Water, again', access: 'free', content: 'c2b.md', published: '2026-12-02T09:00:00Z' },
+    { id: 'c3', type: 'chapter', number: 3, title: 'The Bell', access: 'locked', published: '2026-12-03T09:00:00Z' },
+  ] };
+  const priv = { entries: [
+    { id: 'c2', type: 'chapter', number: 2, title: 'Low Water', access: 'locked', content: 'texts/c2.md', published: '2026-11-08T09:00:00Z', removed: true },
+    { id: 'c3', type: 'chapter', number: 3, title: 'The Bell', access: 'locked', content: 'texts/c3.md', published: '2026-12-03T09:00:00Z', removed: true },
+    { id: 'gone-note', type: 'notice', title: 'Old news', content: 'n.md', removed: true },
+    { id: 'no-text', type: 'chapter', number: 4, title: 'Nothing', removed: true },
+  ] };
+  const entries = N.buildEntries([{ address: 'https://vell.example/novel.json', data: pub }], { address: P, data: priv });
+  assert.deepEqual(entries.chapters.map((c) => c.id), ['c1', 'c2b', 'c3'], 'the story: removed ones are not counted');
+  assert.equal(entries.chapters.find((c) => c.id === 'c3').removed, undefined, 'still in the public copy, so not removed');
+  assert.equal(entries.chapters.find((c) => c.id === 'c3').contentAddress, 'https://vell.example/r/Zq8vN2kLp4xW7mRt9bYc3d/texts/c3.md');
+  assert.deepEqual(entries.removed.map((c) => [c.id, c.contentAddress]), [['c2', 'https://vell.example/r/Zq8vN2kLp4xW7mRt9bYc3d/texts/c2.md']], 'kept, readable; never a notice or a chapter without text');
+  assert.ok(entries.all.some((e) => e.id === 'c2'), 'it opens by its id');
+  // Shown in its old place: the same number as the new chapter 2, so by date.
+  assert.deepEqual(N.inReadingOrder(entries).map((c) => c.id), ['c1', 'c2', 'c2b', 'c3']);
+  // Next and previous skip it, and lead out of it into the story.
+  assert.deepEqual(Object.values(N.neighbours(entries.chapters, 'c1')).map((c) => c && c.id), [null, 'c2b']);
+  const c2 = entries.removed[0];
+  assert.deepEqual(Object.values(N.neighbours(entries.chapters, 'c2', c2)).map((c) => c && c.id), ['c1', 'c2b']);
+  assert.deepEqual(Object.values(N.neighbours(entries.chapters, 'c2', { ...c2, number: 9 })).map((c) => c && c.id), ['c3', null]);
+  assert.deepEqual(Object.values(N.neighbours(entries.chapters, 'c2', { ...c2, number: 0 })).map((c) => c && c.id), [null, 'c1']);
+  // Never "new" or "unlocked" in the Library.
+  const follow = { novel: 'https://vell.example/novel.json', followed: '2026-10-01T00:00:00Z', read_through: 1 };
+  assert.ok(!L.newEntries(follow, entries.all, null).some((e) => e.id === 'c2'));
+  assert.ok(!L.unlockedEntries(follow, entries.all, null).some((e) => e.id === 'c2'));
 });
 
 test('volumes group chapters in order', () => {

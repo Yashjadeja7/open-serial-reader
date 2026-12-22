@@ -3,7 +3,7 @@
 import { h, clear, externalLink, toast } from './dom.js';
 import { state, now, link, go, message, updateLibrary, saveLocalState, getNovel, setPreview } from './app.js';
 import * as L from './library.js';
-import { kindWords, ratingInfo, statusLabel, roleLabel, linkType, relLabel, textDirection, groupByVolume, entryLabel, isLocked, isVerifiedBy, translationIsOfficial, chapterCount as countChapters, licenseInWords, rightsContact } from './novel.js';
+import { kindWords, ratingInfo, statusLabel, roleLabel, linkType, relLabel, textDirection, groupByVolume, inReadingOrder, entryLabel, isLocked, isVerifiedBy, translationIsOfficial, chapterCount as countChapters, licenseInWords, rightsContact } from './novel.js';
 import { shelfPicker, marksCount } from './views-marks.js';
 import { reviewsSection } from './views-reviews.js';
 import { getProfile, getFile, loadNotice } from './service.js';
@@ -313,9 +313,12 @@ function newsSection(loaded, words) {
   );
 }
 
+export const REMOVED_WORDS = 'The author took this out of the story. You keep it because you bought it.';
+
 function chapterList(address, loaded, words, follow, isNew, params) {
   const d = loaded.data;
-  const chapters = loaded.entries.chapters;
+  // With any the author removed that this reader bought, in their old place (monetization 6.9).
+  const chapters = inReadingOrder(loaded.entries);
   if (!chapters.length) return h('section', {}, h('h2', {}, words.Many), h('p', { class: 'muted' }, `No ${words.many} yet.`));
   const groups = groupByVolume(chapters, d.volumes || []);
   const more = !loaded.archivesLoaded && d.archives && d.archives.length;
@@ -336,19 +339,21 @@ function chapterList(address, loaded, words, follow, isNew, params) {
             const read = follow && L.isRead(follow, c);
             return h(
               'li',
-              { class: read ? 'read' : '' },
+              { class: [read ? 'read' : '', c.removed ? 'removed' : ''].filter(Boolean).join(' ') },
               h(
                 'a',
                 { href: link('read', { a: address, e: c.id }) },
                 h('span', { class: 'num' }, entryLabel(c, words)),
                 h('span', { class: 'title' }, c.title),
                 c.draft ? h('span', { class: 'tag draft' }, 'Draft') : null,
-                isNew(c) ? h('span', { class: 'tag new' }, 'New') : null,
+                c.removed ? h('span', { class: 'tag removed' }, 'Removed by the author') : null,
+                !c.removed && isNew(c) ? h('span', { class: 'tag new' }, 'New') : null,
                 c.revision && c.revision.major ? h('span', { class: 'tag' }, 'Revised') : null,
-                locked ? h('span', { class: 'tag locked' }, '🔒 Locked') : c.fromPrivate ? h('span', { class: 'tag unlocked' }, 'Unlocked') : null,
+                c.removed ? null : locked ? h('span', { class: 'tag locked' }, '🔒 Locked') : c.fromPrivate ? h('span', { class: 'tag unlocked' }, 'Unlocked') : null,
                 read ? h('span', { class: 'read-mark', 'aria-label': 'Read' }, '✓') : null,
                 // The entry's short teaser, if the author wrote one (readers 13.3).
                 typeof c.summary === 'string' && c.summary.trim() ? h('span', { class: 'entry-summary' }, c.summary) : null,
+                c.removed ? h('span', { class: 'entry-summary' }, REMOVED_WORDS) : null,
               ),
             );
           }),

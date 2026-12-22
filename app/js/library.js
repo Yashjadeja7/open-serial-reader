@@ -181,7 +181,7 @@ export function importLibrary(lib, incoming, { now }) {
 // Without a record (e.g. just imported), "new" means published after the reader followed.
 export function newEntries(follow, entries, seen) {
   return entries.filter((e) => {
-    if (isRead(follow, e)) return false;
+    if (e.removed || isRead(follow, e)) return false;
     if (seen) return !seen.ids.includes(e.id);
     return follow.followed && Date.parse(e.published) > Date.parse(follow.followed);
   });
@@ -189,7 +189,7 @@ export function newEntries(follow, entries, seen) {
 
 // Unlocked: entries the reader has through their private copy, or that turned free since they last looked.
 export function unlockedEntries(follow, entries, seen) {
-  return entries.filter((e) => !isRead(follow, e) && !e.draft && ((e.fromPrivate && e.contentAddress) || (seen && (seen.turnedFree || []).includes(e.id) && e.access === 'free')));
+  return entries.filter((e) => !isRead(follow, e) && !e.draft && !e.removed && ((e.fromPrivate && e.contentAddress) || (seen && (seen.turnedFree || []).includes(e.id) && e.access === 'free')));
 }
 
 // What the reader has seen now. Remembers entries that were locked, to notice when they turn free.
