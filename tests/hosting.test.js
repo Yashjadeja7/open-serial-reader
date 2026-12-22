@@ -16,13 +16,16 @@ const policy = readPolicy();
 const DEMO = {
   featured: 'https://yashjadeja7.github.io/open-serial/demo/featured.json',
   catalog: 'https://yashjadeja7.github.io/open-serial/demo/catalog.json#key=icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8',
+  clubs: 'https://serialclubs.vercel.app/',
+  mainClub: 'https://serialclubs.vercel.app/c/100000/catalog.json',
   desk: 'https://writing-desk-iota.vercel.app/',
 };
 
 test('with no settings at all, the app uses the live demo and the writing desk', () => {
   assert.deepEqual(configFromEnv({}), DEFAULT_CONFIG);
   assert.equal(DEFAULT_CONFIG.featured, DEMO.featured);
-  assert.deepEqual(DEFAULT_CONFIG.catalogs, [DEMO.catalog]);
+  assert.deepEqual(DEFAULT_CONFIG.catalogs, [DEMO.catalog, DEMO.mainClub]);
+  assert.equal(DEFAULT_CONFIG.clubs, DEMO.clubs);
   assert.equal(DEFAULT_CONFIG.authorApp, DEMO.desk);
   // No config.json, or a broken one: the defaults. A key set in config.json wins, null turns it off.
   for (const fetched of [null, undefined, 'oops', [1, 2], 42]) assert.deepEqual(withDefaults(fetched), DEFAULT_CONFIG);
@@ -35,6 +38,7 @@ test('environment variables become config.json settings', () => {
   const config = configFromEnv({
     FEATURED_LIST: ' https://lists.example/featured.json ',
     CATALOGS: 'https://a.example/catalog.json#key=abc, https://b.example/catalog.json\nhttps://c.example/catalog.json',
+    CLUBS_URL: 'https://clubs.example/',
     DIRECTORIES: 'https://dir.example/info.json',
     PROVIDERS: 'none',
     AUTHOR_APP_URL: 'https://desk.example.org',
@@ -43,6 +47,7 @@ test('environment variables become config.json settings', () => {
   assert.deepEqual(config, {
     featured: 'https://lists.example/featured.json',
     catalogs: ['https://a.example/catalog.json#key=abc', 'https://b.example/catalog.json', 'https://c.example/catalog.json'],
+    clubs: 'https://clubs.example/',
     directories: ['https://dir.example/info.json'],
     providers: [],
     authorApp: 'https://desk.example.org/',
@@ -62,8 +67,8 @@ test('the GitHub Pages workflow writes exactly the live demo settings with the s
   assert.match(yml, /run: node tools\/write-config\.mjs/);
   assert.match(yml, /path: app\n/);
   const env = Object.fromEntries([...yml.matchAll(/^\s+([A-Z_]+): '([^']*)'$/gm)].map((m) => [m[1], m[2]]));
-  assert.deepEqual(configFromEnv(env), { ...DEFAULT_CONFIG, featured: DEMO.featured, catalogs: [DEMO.catalog], authorApp: DEMO.desk });
-  assert.deepEqual(Object.keys(env).sort(), ['APP_URL', 'AUTHOR_APPS', 'AUTHOR_APP_URL', 'CATALOGS', 'FEATURED_LIST']);
+  assert.deepEqual(configFromEnv(env), { ...DEFAULT_CONFIG, featured: DEMO.featured, catalogs: [DEMO.catalog, DEMO.mainClub], authorApp: DEMO.desk });
+  assert.deepEqual(Object.keys(env).sort(), ['APP_URL', 'AUTHOR_APPS', 'AUTHOR_APP_URL', 'CATALOGS', 'CLUBS_URL', 'FEATURED_LIST']);
   // The live demo publishes its client info, so readers come back to it after buying.
   assert.equal(clientFromEnv(env).client_id, 'https://yashjadeja7.github.io/open-serial-reader/openserial-client.json');
 });

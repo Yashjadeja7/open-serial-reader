@@ -32,7 +32,7 @@ export function renderYou(root) {
     h(
       'div',
       { class: 'menus' },
-      h('nav', { class: 'menu', 'aria-label': 'Your things' }, h('h2', { class: 'menu-title' }, 'Yours'), row('highlighter', 'Highlights and notes', link('marks'), marks ? String(marks) : ''), set('cloud', 'Sync your Library', 'account', account ? 'On' : 'Off'), set('save', 'Back up', 'backup'), set('download', 'Offline chapters', 'storage')),
+      h('nav', { class: 'menu', 'aria-label': 'Your things' }, h('h2', { class: 'menu-title' }, 'Yours'), row('users', 'Clubs', '#/clubs'), row('highlighter', 'Highlights and notes', link('marks'), marks ? String(marks) : ''), set('cloud', 'Sync your Library', 'account', account ? 'On' : 'Off'), set('save', 'Back up', 'backup'), set('download', 'Offline chapters', 'storage')),
       h('nav', { class: 'menu', 'aria-label': 'Settings' }, h('h2', { class: 'menu-title' }, 'Settings'), set('type', 'Text and theme', 'look', THEME_NAMES[s.theme]), set('book', 'Reading', 'reading'), set('headphones', 'Listening', 'listen'), set('bell', 'New chapter alerts', 'alerts', s.alerts && permission() === 'granted' ? 'On' : 'Off'), set('phone', 'App', 'app'), row('info', 'About Serial Reader', '#/about')),
     ),
   );

@@ -28,7 +28,8 @@ jobs:
         run: node tools/write-config.mjs
         env:
           FEATURED_LIST: 'https://yashjadeja7.github.io/open-serial/demo/featured.json'
-          CATALOGS: 'https://yashjadeja7.github.io/open-serial/demo/catalog.json#key=icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8'
+          CATALOGS: 'https://yashjadeja7.github.io/open-serial/demo/catalog.json#key=icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8 https://serialclubs.vercel.app/c/100000/catalog.json'
+          CLUBS_URL: 'https://serialclubs.vercel.app/'
           AUTHOR_APP_URL: 'https://writing-desk-iota.vercel.app/'
           AUTHOR_APPS: 'https://yashjadeja7.github.io/open-serial-author/'
           APP_URL: 'https://yashjadeja7.github.io/open-serial-reader/'

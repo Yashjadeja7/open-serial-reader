@@ -152,6 +152,7 @@ input[type='text'], input[type='search'], textarea, select {
 ::placeholder { color: var(--muted); opacity: 1; }
 textarea { min-height: 6rem; resize: vertical; line-height: 1.5; }
 input[type='range'] { accent-color: var(--fill); width: 12rem; max-width: 100%; vertical-align: middle; }
+input[type='radio'] { accent-color: var(--text); width: 1.25rem; height: 1.25rem; margin: 0.15rem 0 0; flex: none; }
 input[type='checkbox'] { accent-color: var(--fill); width: 1.25rem; height: 1.25rem; margin: 0.15rem 0 0; flex: none; }
 .tag {
   display: inline-flex; align-items: center; gap: 0.25rem;
@@ -1068,3 +1069,53 @@ kbd { font: 600 0.8rem/1 var(--ui); padding: 0.2rem 0.45rem; border: 1px solid v
 .busy .icon { animation: spin 0.9s linear infinite; }
 .author-hero .avatar { width: 8rem; height: 8rem; border: 4px solid var(--tone-ink); }
 @media (max-width: 47.99rem) { .library-tools { flex-wrap: wrap; } }
+
+/* ---------- Clubs ---------- */
+.fan { display: grid; grid-template-columns: repeat(3, 1.6rem); padding-right: 1.4rem; flex: none; }
+.fan > * { grid-row: 1; }
+.fan .cover, .fan .cover-tile { width: 3rem; box-shadow: var(--cover-shadow); }
+.fan > :nth-child(1) { rotate: -6deg; } .fan > :nth-child(2) { z-index: 1; translate: 0 -2px; } .fan > :nth-child(3) { rotate: 6deg; z-index: 2; }
+.fan-none { display: grid; place-items: center; width: 4.6rem; aspect-ratio: 1; background: var(--surface-2); border-radius: var(--radius); }
+.fan.big { grid-template-columns: repeat(3, 4.4rem); padding-right: 3.2rem; justify-content: center; }
+.fan.big.few { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 4.4rem; }
+.fan.big > :only-child { translate: 0; } .fan.big:has(> :only-child) { grid-auto-columns: 7.6rem; padding-right: 0; }
+.fan.big .cover, .fan.big .cover-tile { width: 7.6rem; box-shadow: 0 14px 30px rgb(0 0 0 / 0.3); }
+.fan.big .fan-none { width: 7rem; background: color-mix(in srgb, var(--hi) 86%, #000); grid-column: 1 / -1; justify-self: center; }
+.fan.big .fan-none .icon { width: 3rem; height: 3rem; }
+.code-box { display: grid; grid-template-columns: 1fr auto; gap: 0.6rem; align-items: end; margin: 0 0 1.5rem; max-width: 30rem; }
+.code-box label { display: grid; gap: 0.5rem; }
+.code-box input { width: 100%; min-height: 60px; font: 800 1.5rem/1 var(--display); letter-spacing: 0.04em; padding-inline: 1.1rem; }
+.code-box button { min-height: 60px; padding-inline: 1.5rem; font-size: 1.05rem; }
+.code-box .problem { grid-column: 1 / -1; margin: 0; }
+.club-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+.club-list li { border-bottom: 1px solid var(--line); }
+.club-list a { display: flex; align-items: center; gap: 1rem; padding: 1.1rem 0; text-decoration: none; color: inherit; }
+.club-list a > .icon { margin-left: auto; color: var(--muted); flex: none; }
+.club-text { display: grid; min-width: 0; }
+.club-text strong { font: 800 1.3rem/1.15 var(--display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.club-about { font-size: 1.1rem; max-width: 44ch; }
+.club-grid { margin-top: 1.75rem; }
+.invite { display: grid; justify-items: center; align-content: center; text-align: center; gap: 0.6rem; min-height: calc(100svh - var(--bar-h) - var(--nav-h)); margin-block: -0.75rem -2rem; padding-block: 2rem; background: var(--hi); color: var(--hi-ink); }
+.invite > div { margin-bottom: 1.75rem; }
+.invite p { margin: 0; font-size: 1.1rem; max-width: 34ch; }
+.invite h1 { margin: 0; font-size: clamp(2.6rem, 1.6rem + 5vw, 5rem); line-height: 0.96; letter-spacing: -0.04em; overflow-wrap: anywhere; text-wrap: balance; }
+.invite .join-now { background: var(--hi-ink); color: var(--hi); min-height: 60px; min-width: 13rem; font-size: 1.2rem; margin-top: 1.25rem; }
+.invite :focus-visible { outline-color: var(--hi-ink); }
+.invite-sheet { display: grid; justify-items: center; gap: 0.75rem; padding: 0.5rem 0 1rem; }
+.qr { width: min(62vw, 15rem); height: auto; border-radius: var(--radius); background: #fff; }
+.code { font: 800 clamp(2.8rem, 12vw, 3.75rem)/1 var(--display); letter-spacing: 0.02em; margin: 0; }
+.club-form { display: grid; gap: 1.1rem; margin-top: 0.75rem; }
+.club-form label:not(.check) { display: grid; gap: 0.35rem; font-weight: 700; }
+.club-form input[type='text'] { width: 100%; min-height: 54px; font-size: 1.1rem; }
+.pick { border: 0; padding: 0; margin: 0; }
+.pick legend { font-weight: 700; padding: 0; margin-bottom: 0.25rem; }
+.wide { width: 100%; min-height: 54px; }
+.menu button { background: none; font-weight: 600; justify-content: flex-start; }
+.menu .danger { color: var(--bad); }
+.menu-list button.quiet-link { background: none; margin-top: 0; border-top: 0; width: 100%; justify-content: flex-start; padding: 0; border-radius: 0; }
+.start-club { min-height: 54px; }
+.waiting-list { margin-top: 1.75rem; }
+.waiting-list ul { list-style: none; padding: 0; margin: 0; }
+.waiting-list li { display: flex; gap: 1rem; padding: 0.9rem 0; border-bottom: 1px solid var(--line); }
+.waiting-list .cover, .waiting-list .cover-tile { width: 4rem; }
+.waiting-text { display: grid; gap: 0.35rem; align-content: start; }

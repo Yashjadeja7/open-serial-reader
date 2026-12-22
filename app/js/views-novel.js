@@ -10,6 +10,7 @@ import { getProfile, getFile, loadNotice } from './service.js';
 import { toNetwork, parseJson } from './net.js';
 import { buildText } from './text-view.js';
 import { shareLink } from './lib/share.js';
+import { openAddToClub, reportStory } from './views-clubs.js';
 import { moveBanner, handleMove } from './views-library.js';
 import { coverImage, tint } from './covers.js';
 import { longTime } from './stories.js';
@@ -142,11 +143,13 @@ export async function renderNovel(root, params) {
         'div',
         { class: 'menu-list' },
         shelfPicker(address, root, () => (closeSheet(), redraw())),
+        loaded.preview ? null : h('button', { type: 'button', class: 'quiet-link', onclick: () => openAddToClub(address, d.title) }, icon('users'), 'Add to a club', icon('right')),
         loaded.preview ? null : offlinePanel(address, loaded, words),
         loaded.preview ? null : ebookPanel(address, loaded, words),
         loaded.preview ? null : findPanel(address, loaded, words),
         marksCount(address) ? h('a', { class: 'quiet-link', href: link('marks', { a: address }) }, icon('highlighter'), 'Your highlights and notes', h('span', { class: 'muted' }, String(marksCount(address))), icon('right')) : null,
         loaded.preview ? null : bundleSection(address, loaded),
+        loaded.preview ? null : h('button', { type: 'button', class: 'quiet-link', onclick: () => (closeSheet(), reportStory(address)) }, icon('flag'), 'Report this story'),
       ),
     );
   const square = (name, label, onclick) => h('button', { type: 'button', class: 'square', 'aria-label': label, title: label, onclick }, icon(name));

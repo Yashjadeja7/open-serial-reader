@@ -40,6 +40,7 @@ export async function openAndGo(input, statusEl, { replace = false } = {}) {
     return;
   }
   if (result.type === 'author') return show('author', { a: result.address });
+  if (result.type === 'club' || result.type === 'catalog') return show('join', { c: result.type === 'catalog' ? result.link : result.address });
   if (result.type === 'list') return show('list', { a: result.address });
   if (result.privateAddress) {
     // A personal link: follow the PUBLIC address and keep the personal link only in the Library (monetization 6.7).
