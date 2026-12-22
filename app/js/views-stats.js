@@ -1,8 +1,8 @@
 // "Your reading": time, words and chapters per day, the streak and an optional daily goal (stats.js),
-// counted on this device while a chapter is open, the small card on the Library, and the screen.
+// counted on this device while a chapter is open, and shown on Home, in the top bar and under You.
 
 import { h, clear, toast } from './dom.js';
-import { link } from './app.js';
+import { icon } from './icons.js';
 import * as S from './stats.js';
 import { loadStatsRaw, saveStatsRaw } from './store.js';
 
@@ -59,30 +59,34 @@ export function startCounting({ address, entry, totalWords, busy }) {
 
 // The goal ring: how much of today's goal is done.
 function ring(goal, size = 'small') {
-  const el = h('span', { class: `goal-ring ${size}${goal.met ? ' met' : ''}`, role: 'img', 'aria-label': `${goal.done} of ${goal.minutes} minutes today` }, h('span', { class: 'goal-ring-inner', 'aria-hidden': 'true' }, goal.met ? '✓' : String(goal.done)));
+  const el = h('span', { class: `goal-ring ${size}${goal.met ? ' met' : ''}`, role: 'img', 'aria-label': `${goal.done} of ${goal.minutes} minutes today` }, h('span', { class: 'goal-ring-inner', 'aria-hidden': 'true' }, goal.met ? icon('check') : String(goal.done)));
   el.style.setProperty('--p', String(goal.fraction));
   return el;
 }
 
-const streakWords = (n) => (n === 1 ? '1 day in a row' : `${n} days in a row`);
+const read = (d) => d.minutes > 0 || d.chapters > 0;
+const NARROW = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' });
+const daysWords = (n) => `${n} day${n === 1 ? '' : 's'}`;
 
-// The small card at the top of the Library (only once there's something to show).
-export function readingCard() {
+// Home: the streak and this week, a tick for every day with some reading in it.
+export function weekStrip() {
   const stats = loadStats();
-  const sum = S.summary(stats);
-  if (!sum.any && !sum.goal) return null;
+  const { streak } = S.summary(stats);
+  const days = S.lastDays(stats);
   return h(
     'a',
-    { class: 'card reading-card', href: link('stats') },
-    sum.goal ? ring(sum.goal) : null,
-    h(
-      'span',
-      { class: 'reading-card-text' },
-      h('strong', {}, sum.goal ? (sum.goal.met ? "Today's goal done" : `Today: ${sum.today.minutes} of ${sum.goal.minutes} min`) : `Today: ${minutesWords(sum.today.minutes)}`),
-      h('span', { class: 'muted small' }, sum.streak.current ? `🔥 ${streakWords(sum.streak.current)}` : 'Read a little every day to start a streak'),
-    ),
-    h('span', { class: 'reading-card-more', 'aria-hidden': 'true' }, '›'),
+    { class: 'week-strip', href: '#/you', 'aria-label': `Reading streak: ${daysWords(streak.current)}` },
+    h('span', { class: `flame${streak.current ? '' : ' cold'}` }, icon('flame'), String(streak.current)),
+    h('span', { class: 'week-days', 'aria-hidden': 'true' }, days.map((d, i) => h('span', { class: [read(d) ? 'done' : '', i === 6 ? 'today' : ''].filter(Boolean).join(' ') }, h('i', {}, read(d) ? icon('check') : null), NARROW(d.day)))),
   );
+}
+
+// The little flame in the top bar, once there is a streak to keep.
+export function drawStreakChip(el) {
+  const n = S.summary(loadStats()).streak.current;
+  el.hidden = !n;
+  el.setAttribute('aria-label', `Reading streak: ${daysWords(n)}`);
+  clear(el, icon('flame'), String(n));
 }
 
 const WEEKDAY = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' });
@@ -93,19 +97,19 @@ function weekChart(days, goal) {
   const top = Math.max(goal || 0, ...days.map((d) => d.minutes), 10);
   const plot = h('div', { class: 'week-plot' });
   if (goal) {
-    const line = h('div', { class: 'goal-line' }, h('span', {}, `Goal ${goal} min`));
-    line.style.bottom = `${(goal / top) * 100}%`;
+    const line = h('div', { class: 'goal-line' });
+    line.style.bottom = `${(goal / top) * 86}%`;
     plot.append(line);
   }
   const today = days.length - 1;
   days.forEach((d, i) => {
     const words = `${LONG_DAY(d.day)}: ${minutesWords(d.minutes)}, ${d.words.toLocaleString()} words, ${d.chapters} chapter${d.chapters === 1 ? '' : 's'}`;
     const bar = h('span', { class: 'week-bar' });
-    bar.style.height = d.minutes ? `${Math.max(2, (d.minutes / top) * 100)}%` : '0';
+    bar.style.height = d.minutes ? `${Math.max(6, (d.minutes / top) * 86)}%` : '';
     plot.append(
       h(
         'div',
-        { class: `week-col${i === today ? ' today' : ''}`, title: words, role: 'img', 'aria-label': words, tabindex: '0' },
+        { class: `week-col${i === today ? ' today' : ''}${d.minutes ? ' has' : ''}`, title: words, role: 'img', 'aria-label': words, tabindex: '0' },
         h('span', { class: 'week-value', 'aria-hidden': 'true' }, d.minutes ? String(d.minutes) : ''),
         bar,
       ),
@@ -118,61 +122,53 @@ function weekChart(days, goal) {
     h('summary', {}, 'Show as a table'),
     h('table', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Day'), h('th', { scope: 'col' }, 'Minutes'), h('th', { scope: 'col' }, 'Words'), h('th', { scope: 'col' }, 'Chapters'))), h('tbody', {}, days.map((d) => h('tr', {}, h('th', { scope: 'row' }, LONG_DAY(d.day)), h('td', {}, String(d.minutes)), h('td', {}, d.words.toLocaleString()), h('td', {}, String(d.chapters)))))),
   );
-  return h('figure', { class: 'week-chart' }, h('figcaption', { class: 'small muted' }, 'Minutes a day, last 7 days'), plot, labels, table);
+  return h('figure', { class: 'week-chart' }, h('figcaption', { class: 'small muted' }, goal ? `Minutes a day, goal ${goal}` : 'Minutes a day'), plot, labels, table);
 }
 
-const tile = (label, value, more) => h('div', { class: 'stat-tile' }, h('span', { class: 'stat-label' }, label), h('strong', { class: 'stat-value' }, value), more ? h('span', { class: 'muted small' }, more) : null);
-const totals = (t) => `${t.words.toLocaleString()} words · ${t.chapters} chapter${t.chapters === 1 ? '' : 's'}`;
+const total = (value, label) => h('div', {}, h('strong', {}, value), h('span', {}, label));
 
-export function renderStats(root) {
+// The reading part of "You": the streak, the week, the totals and the goal. redraw: show it all again.
+export function readingOverview(redraw) {
   const stats = loadStats();
   const sum = S.summary(stats);
   const days = S.lastDays(stats);
+  const { current, best } = sum.streak;
   const goals = h(
     'div',
     { class: 'choice-group', role: 'group', 'aria-label': 'Daily goal' },
-    S.GOALS.map((g) =>
-      h('button', { type: 'button', class: 'choice', 'aria-pressed': String(g === stats.goal), onclick: () => (change((s) => S.setGoal(s, g)), renderStats(root)) }, g ? `${g} min` : 'No goal'),
-    ),
+    S.GOALS.map((g) => h('button', { type: 'button', class: 'choice', 'aria-pressed': String(g === stats.goal), onclick: () => (change((s) => S.setGoal(s, g)), redraw()) }, g ? `${g} min` : 'Off')),
   );
-  clear(
-    root,
-    h('h1', {}, 'Your reading'),
+  return [
     h(
       'section',
-      { class: 'card stats-today' },
-      sum.goal ? ring(sum.goal, 'big') : null,
-      h(
-        'div',
-        {},
-        h('h2', {}, 'Today'),
-        h('p', { class: 'stat-big' }, minutesWords(sum.today.minutes), sum.goal ? h('span', { class: 'muted' }, ` of ${sum.goal.minutes} min`) : null),
-        h('p', { class: 'muted' }, totals(sum.today)),
-        h('p', {}, sum.streak.current ? `🔥 ${streakWords(sum.streak.current)}` : 'No streak yet: read a little today to start one.', sum.streak.best > sum.streak.current ? h('span', { class: 'muted' }, ` · Best: ${sum.streak.best} days`) : null),
-      ),
+      { class: 'you-hero' },
+      h('div', { class: `you-streak${current ? '' : ' cold'}` }, icon('flame'), h('div', {}, h('strong', {}, String(current)), h('span', {}, current ? `day${current === 1 ? '' : 's'} in a row${best > current ? ` · best ${best}` : ''}` : best ? `Read today to start again. Best: ${daysWords(best)}` : 'Read today to start a streak'))),
+      sum.any ? weekChart(days, stats.goal) : null,
     ),
-    h('section', { class: 'card' }, weekChart(days, stats.goal)),
-    h('div', { class: 'stat-tiles' }, tile('Last 7 days', minutesWords(sum.week.minutes), totals(sum.week)), tile('Last 30 days', minutesWords(sum.month.minutes), totals(sum.month)), tile('All time', minutesWords(sum.all.minutes), `${totals(sum.all)} · ${sum.all.days} day${sum.all.days === 1 ? '' : 's'} reading`)),
-    h('section', { class: 'card form' }, h('h2', {}, 'Daily goal'), h('p', { class: 'muted small' }, 'A gentle target, shown as a ring on your Library. Listening counts too.'), goals),
+    sum.any ? h('div', { class: 'stat-line' }, total(minutesWords(sum.all.minutes), 'read'), total(String(sum.all.chapters), sum.all.chapters === 1 ? 'chapter' : 'chapters'), total(sum.all.words >= 1000 ? `${Math.round(sum.all.words / 1000)}k` : String(sum.all.words), 'words')) : null,
+    h('section', {}, h('h2', { class: 'menu-title' }, 'Daily goal'), sum.goal ? h('div', { class: 'goal-row' }, ring(sum.goal), h('span', {}, sum.goal.met ? 'Done for today' : `${sum.goal.done} of ${sum.goal.minutes} min today`)) : null, goals),
+  ];
+}
+
+// Settings: what is counted, and clearing it.
+export function historySection(redraw) {
+  return h(
+    'section',
+    { class: 'card' },
+    h('h2', {}, 'Reading history'),
+    h('p', {}, "Time counts while a chapter is open and you're reading or listening. It stays on this device, and in your saved Library file."),
     h(
-      'section',
-      { class: 'card' },
-      h('h2', {}, 'About these numbers'),
-      h('p', { class: 'small' }, "Time counts while a chapter is open and you're reading (or it's being read aloud or scrolling by itself). Words count the first time you pass them on each visit."),
-      h('p', { class: 'small' }, 'They stay on this device and are never sent anywhere. Saving your Library in Settings keeps them in the file too.'),
-      h(
-        'button',
-        {
-          type: 'button',
-          class: 'link-button',
-          onclick: () => {
-            if (!confirm('Clear your reading history on this device? Your Library is not changed.')) return;
-            saveStatsRaw({ ...S.emptyStats(), goal: stats.goal });
-            renderStats(root);
-          },
+      'button',
+      {
+        type: 'button',
+        onclick: () => {
+          if (!confirm('Clear your reading history on this device? Your Library is not changed.')) return;
+          saveStatsRaw({ ...S.emptyStats(), goal: loadStats().goal });
+          toast('Reading history cleared.');
+          redraw();
         },
-        'Clear reading history',
-      ),
+      },
+      'Clear reading history',
     ),
   );
 }

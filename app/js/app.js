@@ -79,7 +79,7 @@ export const go = (route, params) => {
 export function currentRoute() {
   const raw = location.hash.replace(/^#\/?/, '');
   const [route, query] = raw.split('?');
-  return { route: route || 'library', params: Object.fromEntries(new URLSearchParams(query || '')) };
+  return { route: route || 'home', params: Object.fromEntries(new URLSearchParams(query || '')) };
 }
 
 // ---------- messages ----------

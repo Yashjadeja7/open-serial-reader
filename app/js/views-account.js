@@ -8,6 +8,7 @@ import { mergeLibraries } from './lib/library-merge.js';
 import { toNetwork } from './net.js';
 import { ownClient } from './views-connect.js';
 import * as A from './account.js';
+import { icon } from './icons.js';
 
 const KEY = 'osr.account';
 const storageOf = (kind) => {
@@ -198,7 +199,7 @@ async function signIn(address, wantPrivate, status) {
   if (client.error) return clear(status, h('span', { class: 'problem' }, A.accountProblem('no-client')));
   const found = await A.discover(address, { toNetwork });
   if (found.error) return clear(status, h('span', { class: 'problem' }, A.accountProblem(found.error)));
-  const { url } = await A.beginSignIn(found.provider, client, { wantPrivate, back: '#/settings', storage: tab() });
+  const { url } = await A.beginSignIn(found.provider, client, { wantPrivate, back: '#/settings?s=account', storage: tab() });
   location.assign(toNetwork(url));
 }
 
@@ -220,7 +221,7 @@ export async function renderSignedIn(root, params) {
         { class: 'card connect-card', role: 'alert' },
         h('h1', {}, retry ? 'Not signed in yet' : "You weren't signed in"),
         h('p', {}, words),
-        h('div', { class: 'button-row' }, retry ? h('button', { type: 'button', class: 'primary', onclick: () => renderSignedIn(root, params) }, 'Try again') : null, h('a', { class: 'button', href: '#/settings' }, 'Back to Settings')),
+        h('div', { class: 'button-row' }, retry ? h('button', { type: 'button', class: 'primary', onclick: () => renderSignedIn(root, params) }, 'Try again') : null, h('a', { class: 'button', href: '#/settings?s=account' }, 'Back to Settings')),
       ),
     );
   if (!p || (!p.code && !p.error)) return done('That sign-in had already finished, or took too long. You can sign in again in Settings.');
@@ -236,7 +237,7 @@ export async function renderSignedIn(root, params) {
   clear(root, h('section', { class: 'card connect-card', 'aria-live': 'polite' }, h('p', { class: 'waiting' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Syncing your Library…')));
   const synced = await syncNow();
   toast(synced.ok ? `Signed in${r.session.user.name ? ` as ${r.session.user.name}` : ''}. Your Library is synced.` : `Signed in. ${A.accountProblem(synced.error)}`);
-  location.replace(p.back && p.back.startsWith('#/') ? p.back : '#/settings');
+  location.replace(p.back && p.back.startsWith('#/') ? p.back : '#/settings?s=account');
 }
 
 // ---------- the Settings card ----------
@@ -262,7 +263,7 @@ export function accountSection() {
     const suggested = ((state.config && state.config.providers) || []).filter((p) => typeof p === 'string');
     return [
       h('h2', {}, 'Sync your Library'),
-      s && s.problem ? h('p', { class: 'problem' }, A.accountProblem(s.problem)) : h('p', {}, 'Keep your Library, places and marks the same on all your devices and apps, with a free reader account. You pick who looks after it, like choosing an email service.'),
+      s && s.problem ? h('p', { class: 'problem' }, A.accountProblem(s.problem)) : h('p', {}, 'The same Library, places and highlights on all your devices. You choose who keeps it, like choosing an email service.'),
       suggested.length ? h('p', { class: 'chip-row' }, 'Try: ', suggested.map((p) => h('button', { type: 'button', class: 'chip', onclick: () => ((field.value = siteOf(p)), field.focus()) }, siteOf(p)))) : null,
       h('label', {}, 'Your account service ', field),
       h('label', { class: 'check' }, keepLinks, 'Also sync links to chapters you unlocked'),
@@ -270,7 +271,7 @@ export function accountSection() {
       h('button', { type: 'button', class: 'primary', onclick: () => signIn(field.value, keepLinks.checked, status) }, s ? 'Sign in again' : 'Sign in'),
       s ? [' ', h('button', { type: 'button', onclick: () => signOut() }, 'Forget this account')] : null,
       status,
-      h('p', { class: 'muted small' }, 'Your account service sees the novels you follow and how far you’ve read, nothing else. Buying and comments still happen on each author’s own site.'),
+      h('p', { class: 'muted small' }, 'It sees the novels you follow and how far you’ve read, nothing else.'),
     ];
   };
 
@@ -280,7 +281,7 @@ export function accountSection() {
     const again = (wantPrivate) => signIn(s.provider.issuer, wantPrivate, status);
     return [
       h('h2', {}, 'Sync your Library'),
-      h('p', {}, h('span', { class: 'signed' }, '✓ '), s.user && s.user.name ? ['Signed in as ', h('strong', {}, s.user.name), ` at ${where}.`] : `Signed in at ${where}.`),
+      h('p', {}, h('span', { class: 'signed' }, icon('check'), ' '), s.user && s.user.name ? ['Signed in as ', h('strong', {}, s.user.name), ` at ${where}.`] : `Signed in at ${where}.`),
       s.problem ? h('p', { class: 'problem' }, A.accountProblem(s.problem)) : h('p', { class: 'muted' }, s.synced ? `Synced ${ago(s.synced)}.` : 'Not synced yet.'),
       h('p', { class: 'small' }, privateOk ? 'Links to chapters you unlocked sync too.' : 'Links to chapters you unlocked stay on this device.'),
       h(

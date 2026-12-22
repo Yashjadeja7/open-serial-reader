@@ -1,6 +1,7 @@
 // Storage on this device: "Save for offline" on a novel page, and the Settings card that shows how much
 // space saved chapters use, with "Free up space". The rules are in offline.js and file-store.js.
 
+import { icon } from './icons.js';
 import { h, clear, toast } from './dom.js';
 import { state } from './app.js';
 import * as L from './library.js';
@@ -43,14 +44,14 @@ export function offlinePanel(address, loaded, words) {
     if (have >= total) {
       clear(
         box,
-        h('span', { class: 'offline-state done' }, '✓ ', `Saved for offline (${total} ${total === 1 ? words.one : words.many})`),
+        h('span', { class: 'offline-state done' }, icon('check'), ` Saved for offline (${total} ${total === 1 ? words.one : words.many})`),
         h('button', { type: 'button', class: 'link-button small', onclick: remove }, 'Remove'),
       );
     } else {
       clear(
         box,
-        h('button', { type: 'button', onclick: save }, h('span', { 'aria-hidden': 'true' }, '⤓'), ' Save for offline'),
-        h('span', { class: 'muted small' }, have ? `${have} of ${total} ${words.many} saved on this device` : `Read without internet. ${total} ${total === 1 ? words.one : words.many}.`),
+        h('button', { type: 'button', onclick: save }, icon('download'), 'Save for offline'),
+        h('span', { class: 'muted small' }, have ? `${have} of ${total} ${words.many} saved on this device` : `${total} ${total === 1 ? words.one : words.many}`),
       );
     }
   }
@@ -112,7 +113,7 @@ export function storageSection() {
       kind === 'memory' ? h('p', { class: 'warning small' }, "This browser isn't keeping saved chapters between visits (for example in a private window), so reading offline won't work here.") : null,
       h('div', { class: 'storage-total' }, h('strong', {}, formatBytes(sum.bytes)), h('span', { class: 'muted' }, ' saved for reading offline')),
       estimate && estimate.quota ? h('p', { class: 'muted small' }, `Your browser lets this app use up to about ${formatBytes(estimate.quota)}.`) : null,
-      persisted ? h('p', { class: 'small signed' }, "✓ Your browser won't clear saved chapters to make room.") : null,
+      persisted ? h('p', { class: 'small signed' }, icon('check'), " Your browser won't clear saved chapters to make room.") : null,
       rows.length
         ? h(
             'ul',

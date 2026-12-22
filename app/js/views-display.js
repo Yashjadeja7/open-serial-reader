@@ -79,7 +79,7 @@ export function readingSettingsCard() {
     'section',
     { class: 'card reading-settings' },
     h('h2', {}, 'How chapters look'),
-    h('div', { class: 'reading-preview chapter-text', 'aria-label': 'Sample text' }, h('p', {}, 'It was a dark and stormy night; the rain fell in torrents, except at occasional intervals, when it was checked by a violent gust of wind which swept up the streets.'), h('p', {}, 'Change anything here and the sample changes with it. The same choices are under Aa while reading.')),
+    h('div', { class: 'reading-preview chapter-text', 'aria-label': 'Sample text' }, h('p', {}, 'It was a dark and stormy night; the rain fell in torrents, except at occasional intervals, when it was checked by a violent gust of wind which swept up the streets.'), h('p', {}, 'The same choices are under Aa while you read.')),
     readingControls(),
   );
 }

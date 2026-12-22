@@ -169,8 +169,8 @@ export function bundleSection(address, loaded) {
   // Folded away normally; open when the author's site is down, because that's when it matters.
   return h(
     'details',
-    { class: 'card copies', open: loaded.fromCache || null },
-    h('summary', {}, loaded.fromCache ? "The author's site is down" : 'Read offline or share'),
+    { class: 'fold copies', open: loaded.fromCache || null },
+    h('summary', {}, loaded.fromCache ? "The author's site is down" : 'Save as a file to share'),
     readingCopy ? h('p', { class: 'signed' }, "You're reading a checked copy from another site.") : null,
     loaded.fromCache && !readingCopy && mirrors.length ? [h('p', {}, 'The author keeps backup copies on other sites. We can fetch one and check it for you.'), h('button', { type: 'button', class: 'primary', onclick: () => readFromMirror(address, mirrors, status) }, 'Get a backup copy')] : null,
     h('p', {}, 'Save this novel as one file to read without internet, or to give to a friend. The author allows this.'),

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'app');
 const SW = path.join(APP, 'sw.js');
 // Not part of the shell: the service worker itself, the host's own settings (fetched fresh each time,
-// and different on every host), and the header rules Netlify and Cloudflare Pages read (never served).
+// and different on every host), the front page's pictures (welcome/), and the header rules Netlify and Cloudflare Pages read (never served).
 const SKIP = new Set(['sw.js', 'config.json', 'openserial-client.json', '_headers']);
 
 export function shellFiles(dir = APP) {
@@ -21,7 +21,7 @@ export function shellFiles(dir = APP) {
     for (const name of fs.readdirSync(d).sort()) {
       const full = path.join(d, name);
       const rel = path.relative(dir, full).split(path.sep).join('/');
-      if (name.startsWith('.')) continue;
+      if (name.startsWith('.') || rel === 'welcome') continue;
       if (fs.statSync(full).isDirectory()) walk(full);
       else if (!SKIP.has(rel)) out.push(rel);
     }

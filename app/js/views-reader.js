@@ -20,7 +20,7 @@ import { openListenSheet, mediaControls, mediaState } from './views-listen.js';
 import { startCounting } from './views-stats.js';
 import { translateTool } from './views-translate.js';
 import { loadingView, problemView, adultGate, share, REMOVED_WORDS } from './views-novel.js';
-import { openSheet, sheetOptions, sheetOpen } from './sheet.js';
+import { openSheet, closeSheet, sheetOptions, sheetOpen } from './sheet.js';
 import { readingControls } from './views-display.js';
 import { createPager } from './pager.js';
 import { isUnchecked, UNCHECKED_WARNING } from './bundle-view.js';
@@ -29,6 +29,8 @@ import { watchSwipes } from './gestures.js';
 import { createAutoScroll, scrollMover, pageTurner, fasterSpeed, slowerSpeed, msPerPage } from './autoscroll.js';
 import { canConnect, startTrip, restoreButton } from './views-connect.js';
 import { commentsPanel } from './views-comments.js';
+import { icon } from './icons.js';
+import { tint } from './covers.js';
 import { canFullScreen, isFullScreen, toggleFullScreen, canKeepScreenOn, keepScreenOn } from './screen.js';
 
 let active = null; // cleanup for the chapter on screen
@@ -43,6 +45,7 @@ export async function renderReader(root, params) {
   const address = params.a;
   loadingView(root, 'reading');
   let loaded = await getNovel(address);
+  if (!root.isConnected) return; // the reader has gone elsewhere meanwhile
   if (loaded.error) return problemView(root, loaded.error);
   if (loaded.gone) return go('novel', { a: address });
   if (ratingInfo(loaded.data.rating).adult && !state.settings.showAdult) return adultGate(root, () => renderReader(root, params));
@@ -87,8 +90,8 @@ export async function renderReader(root, params) {
     h(
       'p',
       { class: 'meta' },
+      entry.word_count ? `${minutes(entry.word_count)} min · ` : '',
       formatDate(entry.published),
-      entry.word_count ? ` · ${entry.word_count.toLocaleString()} words · about ${minutes(entry.word_count)} min` : '',
       entry.draft ? h('span', { class: 'tag draft' }, 'Draft: not published yet') : null,
       entry.removed ? h('span', { class: 'tag removed' }, 'Removed by the author') : null,
     ),
@@ -105,12 +108,13 @@ export async function renderReader(root, params) {
   // Warnings for this chapter come before the text (core 6.3).
   const warnings = Array.isArray(entry.warnings) ? entry.warnings : [];
   if (warnings.length && !params.ok) {
-    page.append(header, h('div', { class: 'card' }, h('h2', {}, 'Before you read'), h('p', {}, `This ${words.one} contains: ${warnings.join(', ')}.`), h('div', { class: 'actions' }, h('button', { type: 'button', class: 'primary', onclick: () => go('read', { ...params, ok: '1' }) }, 'Continue to the text'), h('a', { class: 'button', href: link('novel', { a: address }) }, 'Go back'))));
+    page.append(header, h('div', { class: 'card' }, h('h2', {}, 'Before you read'), h('p', {}, `This ${words.one} has ${warnings.join(', ')}.`), h('div', { class: 'actions' }, h('button', { type: 'button', class: 'primary', onclick: () => go('read', { ...params, ok: '1' }) }, 'Continue to the text'), h('a', { class: 'button', href: link('novel', { a: address }) }, 'Go back'))));
     return;
   }
 
   page.append(header, h('div', { class: 'skeleton' }, ...Array.from({ length: 8 }, (_, i) => h('div', { class: `sk sk-line${i % 3 === 2 ? ' short' : ''}` }))));
   const got = await loadChapterText(entry, { novel: address });
+  if (!root.isConnected) return;
   if (got.error) {
     clear(page, header, h('p', { class: 'problem', role: 'alert' }, message(got.error)), navRow(address, prev, next, words));
     return;
@@ -126,7 +130,7 @@ export async function renderReader(root, params) {
   });
 
   const notes = (Array.isArray(entry.extras?.notes) ? entry.extras.notes : []).filter((n) => n && typeof n.text === 'string');
-  const noteBox = (n) => h('details', { class: 'author-note', open: true }, h('summary', {}, "Author's note"), h('div', { class: 'note-text' }, buildNote(document, n.text, textOpts)));
+  const noteBox = (n) => h('details', { class: 'author-note fold-note', open: true }, h('summary', {}, "Author's note"), h('div', { class: 'note-text' }, buildNote(document, n.text, textOpts)));
   const notesBefore = notes.filter((n) => notePosition(n.position) === 'before').map(noteBox);
   const notesAfter = notes.filter((n) => notePosition(n.position) === 'after').map(noteBox);
   const voiceNotes = (Array.isArray(entry.extras?.voice_notes) ? entry.extras.voice_notes : []).filter((v) => v && v.url);
@@ -257,17 +261,16 @@ export async function renderReader(root, params) {
     text,
     end,
     changedBox,
-    h('p', { class: 'chapter-end' }, `End of ${entryLabel(entry, words).toLowerCase() === words.one ? 'this ' + words.one : entryLabel(entry, words)}`),
     h('div', { class: 'notes-after' }, notesAfter, voiceBox('after')),
     nextCard.el,
     comments ? comments.el : null,
     entry.removed ? null : reviewsSection(d, loaded.fetchedAddress, loaded.entries.chapters, words, { entryId: entry.id }),
-    h('div', { class: 'share-row' }, h('button', { type: 'button', onclick: () => share(shareLink({ ...d, self: loaded.fetchedAddress }, { entry: entry.id }), entry.title) }, `Share this ${words.one}`), h('button', { type: 'button', onclick: () => share(shareLink({ ...d, self: loaded.fetchedAddress }, { entry: entry.id, paragraph: topSpot().paragraph }), entry.title) }, 'Share this spot')),
-    h('p', { class: 'muted small select-hint' }, 'Tip: select words to highlight them. Underlined names show who or what they are.'),
     navRow(address, prev, next, words),
   );
-  const autoButton = h('button', { type: 'button', class: 'auto-button', 'aria-pressed': 'false', 'aria-label': 'Scroll by itself', title: 'Scroll by itself (A)', onclick: () => toggleAuto() }, '⇣', h('span', { class: 'label' }, 'Auto'));
-  shell.fillBottom(speechBar, () => marks && marks.addBookmark(), () => marks && marks.addNote(), autoButton);
+  const autoButton = h('button', { type: 'button', class: 'auto-button', 'aria-pressed': 'false', 'aria-label': 'Scroll by itself', title: 'Scroll by itself (A)', onclick: () => (closeSheet(), toggleAuto()) }, icon('scroll'), 'Scroll by itself');
+  const shareSpot = () => share(shareLink({ ...d, self: loaded.fetchedAddress }, { entry: entry.id, paragraph: topSpot().paragraph }), entry.title);
+  const shareEntry = () => share(shareLink({ ...d, self: loaded.fetchedAddress }, { entry: entry.id }), entry.title);
+  shell.fillBottom({ speechBar, addBookmark: () => marks && marks.addBookmark(), addNote: () => marks && marks.addNote(), autoButton, shareSpot, shareEntry });
   marks = enhanceChapter({ textEl: text, address, entry, novel: d, fetchedAddress: loaded.fetchedAddress, rtl: dir === 'rtl', chapters: loaded.entries.chapters, changedBox, onChange: () => shell.drawMarks(() => marks), reveal, topParagraph: () => topSpot().paragraph, position: () => fraction(), commentOn: comments && comments.openParagraph });
 
   // Page-turn mode (Aa → Reading → Turn pages): pager.js lays the chapter out as pages.
@@ -312,11 +315,11 @@ export async function renderReader(root, params) {
   const autoBar = h(
     'div',
     { class: 'autoscroll-bar', role: 'group', 'aria-label': 'Scrolling by itself', hidden: true, 'data-ui': '' },
-    h('button', { type: 'button', 'aria-label': 'Slower', title: 'Slower (−)', onclick: () => changeSpeed(slowerSpeed) }, '−'),
+    h('button', { type: 'button', 'aria-label': 'Slower', title: 'Slower (−)', onclick: () => changeSpeed(slowerSpeed) }, icon('minus')),
     speedText,
-    h('button', { type: 'button', 'aria-label': 'Faster', title: 'Faster (+)', onclick: () => changeSpeed(fasterSpeed) }, '+'),
+    h('button', { type: 'button', 'aria-label': 'Faster', title: 'Faster (+)', onclick: () => changeSpeed(fasterSpeed) }, icon('plus')),
     pauseButton,
-    h('button', { type: 'button', 'aria-label': 'Stop scrolling by itself', title: 'Stop', onclick: () => auto.stop() }, '✕'),
+    h('button', { type: 'button', 'aria-label': 'Stop scrolling by itself', title: 'Stop', onclick: () => auto.stop() }, icon('x')),
   );
   root.append(autoBar);
   auto = createAutoScroll({
@@ -326,7 +329,7 @@ export async function renderReader(root, params) {
     onState: (s) => {
       autoBar.hidden = s === 'stopped';
       autoButton.setAttribute('aria-pressed', String(s !== 'stopped'));
-      pauseButton.textContent = s === 'paused' ? '▶' : '❚❚';
+      clear(pauseButton, icon(s === 'paused' ? 'play' : 'pause', 'solid'));
       pauseButton.setAttribute('aria-label', s === 'paused' ? 'Go on' : 'Pause');
       speedText.textContent = speedWords();
       if (s === 'running') document.body.classList.add('bars-hidden');
@@ -607,8 +610,6 @@ function scrollTopParagraph(text) {
   return { paragraph: 1, within: 0 };
 }
 
-const icon = (path, label) => h('span', { class: 'ico', 'aria-hidden': 'true' }, path, label ? h('span', { class: 'label' }, ` ${label}`) : null);
-
 // The distraction-free frame around a chapter: slim top bar, progress line, bottom controls,
 // and the chapters / highlights panels (side columns on wide screens, drawers on small ones).
 function readerShell({ address, d, entry, words, prev, next, chapters, follow, root }) {
@@ -619,7 +620,7 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
   const minutesEl = h('span', { class: 'minutes-left', 'aria-live': 'off' });
   const backdrop = h('div', { class: 'panel-backdrop', hidden: true, onclick: () => closePanels() });
 
-  const panelHead = (title, panel) => h('div', { class: 'panel-head' }, h('h2', {}, title), h('button', { type: 'button', class: 'icon-button panel-close', 'aria-label': 'Close', onclick: () => closePanels() }, '✕'));
+  const panelHead = (title, panel) => h('div', { class: 'panel-head' }, h('h2', {}, title), h('button', { type: 'button', class: 'icon-button panel-close', 'aria-label': 'Close', onclick: () => closePanels() }, icon('x')));
 
   // Chapters panel
   let volume = null;
@@ -635,7 +636,7 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
       h(
         'li',
         { class: read ? 'read' : '' },
-        h('a', { href: link('read', { a: address, e: c.id }), 'aria-current': c.id === entry.id ? 'true' : null }, h('span', { class: 'num' }, c.label ? '' : typeof c.number === 'number' ? String(c.number) : ''), h('span', { class: 't' }, c.label ? `${c.label}: ${c.title}` : c.title, c.removed ? h('span', { class: 'muted small' }, ' (removed by the author)') : null), isLocked(c) && !c.contentAddress ? h('span', { 'aria-label': 'Locked' }, ' 🔒') : read ? h('span', { class: 'read-mark', 'aria-label': 'Read' }, ' ✓') : null),
+        h('a', { href: link('read', { a: address, e: c.id }), 'aria-current': c.id === entry.id ? 'true' : null }, h('span', { class: 'num' }, c.label ? '' : typeof c.number === 'number' ? String(c.number) : ''), h('span', { class: 't' }, c.label ? `${c.label}: ${c.title}` : c.title, c.removed ? h('span', { class: 'muted small' }, ' (removed by the author)') : null), isLocked(c) && !c.contentAddress ? h('span', { role: 'img', 'aria-label': 'Locked' }, icon('lock')) : read ? h('span', { class: 'read-mark', role: 'img', 'aria-label': 'Read' }, icon('check')) : null),
       ),
     );
   }
@@ -664,10 +665,10 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
   }
 
   // Full screen hides the browser's own bars too (where the browser allows it; not on iPhone).
-  const fullButton = canFullScreen() ? h('button', { type: 'button', class: 'icon-button full-toggle', title: 'Full screen (F)', onclick: () => toggleFullScreen() }, '⛶') : null;
+  const fullButton = canFullScreen() ? h('button', { type: 'button', class: 'icon-button full-toggle only-wide', title: 'Full screen (F)', onclick: () => toggleFullScreen() }, icon('expand')) : null;
   const onFullScreen = () => {
     if (!fullButton) return;
-    fullButton.setAttribute('aria-pressed', String(isFullScreen()));
+    clear(fullButton, icon(isFullScreen() ? 'shrink' : 'expand'));
     fullButton.setAttribute('aria-label', isFullScreen() ? 'Leave full screen' : 'Full screen');
   };
   onFullScreen();
@@ -676,20 +677,18 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
   const bar = h(
     'header',
     { class: 'reader-bar' },
-    h('a', { class: 'button icon-button', href: link('novel', { a: address }), 'aria-label': `Back to ${d.title}` }, '←'),
-    h('a', { class: 'bar-title', href: link('novel', { a: address }) }, h('strong', {}, d.title), h('span', {}, `${entryLabel(entry, words)} · ${entry.title}`)),
-    minutesEl,
+    h('a', { class: 'button icon-button', href: link('novel', { a: address }), 'aria-label': `Back to ${d.title}` }, icon('back')),
+    h('a', { class: 'bar-title', href: link('novel', { a: address }) }, h('strong', {}, d.title), h('span', {}, entryLabel(entry, words), minutesEl)),
     fullButton,
-    h('button', { type: 'button', class: 'icon-button panel-toggle', 'aria-label': words.Many, title: `${words.Many} (T)`, onclick: () => openPanel(toc) }, '☰'),
-    h('button', { type: 'button', class: 'icon-button panel-toggle', 'aria-label': 'Your highlights and notes', title: 'Your highlights and notes', onclick: () => openPanel(marksPanel) }, '🖍'),
+    h('button', { type: 'button', class: 'icon-button panel-toggle', 'aria-label': words.Many, title: `${words.Many} (T)`, onclick: () => openPanel(toc) }, icon('list')),
   );
 
   const display = h('button', { type: 'button', class: 'aa-button', 'aria-label': 'Text and display', title: 'Text and display', onclick: () => openSheet('Text and display', sheetOptions({ class: 'display-sheet' }), readingControls()) }, 'Aa');
   const bottom = h('nav', { class: 'reader-bottom', 'aria-label': 'Reading controls' });
   const navLink = (target, label, arrow, cls) =>
     target
-      ? h('a', { class: `button ${cls}`, href: link('read', { a: address, e: target.id }), 'aria-label': `${label}: ${target.title}` }, cls === 'nav-prev' ? arrow : null, h('span', { class: 'label' }, label), cls === 'nav-next' ? arrow : null)
-      : h('span', { class: `button ${cls}`, 'aria-disabled': 'true', 'aria-label': `No ${label.toLowerCase()} ${words.one}` }, arrow);
+      ? h('a', { class: `button ${cls}`, href: link('read', { a: address, e: target.id }), 'aria-label': `${label}: ${target.title}`, title: `${label}: ${target.title}` }, icon(arrow))
+      : h('span', { class: `button ${cls}`, 'aria-disabled': 'true', 'aria-label': `No ${label.toLowerCase()} ${words.one}` }, icon(arrow));
 
   // The chapter goes in .flow; in page-turn mode pager.js lays it out as pages.
   const pageFoot = h('div', { class: 'page-foot', 'aria-hidden': 'true' });
@@ -707,20 +706,37 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
       pageFoot.textContent = of > 1 ? `${n} of ${of}` : '';
     },
     openContents: () => openPanel(toc),
-    fillBottom(speechBar, addBookmark, addNote, autoButton) {
+    fillBottom({ speechBar, addBookmark, addNote, autoButton, shareSpot, shareEntry }) {
+      const row = (name, words2, onclick) => h('button', { type: 'button', onclick }, icon(name), words2);
+      const then = (fn) => () => (closeSheet(), fn());
+      const more = () =>
+        openSheet(
+          'More',
+          h(
+            'div',
+            { class: 'menu more-menu' },
+            row('pen', 'Add a note', then(addNote)),
+            row('highlighter', 'Your highlights and notes', then(() => openPanel(marksPanel))),
+            autoButton,
+            canFullScreen() ? row(isFullScreen() ? 'shrink' : 'expand', isFullScreen() ? 'Leave full screen' : 'Full screen', then(toggleFullScreen)) : null,
+            row('share', `Share this ${words.one}`, then(shareEntry)),
+            row('link', 'Share this spot', then(shareSpot)),
+          ),
+          h('p', { class: 'muted small' }, 'Select any words to highlight, comment or share them.'),
+        );
+      const control = (cls, name, label, onclick, title) => h('button', { type: 'button', class: cls, 'aria-label': label, title: title || label, onclick }, icon(name));
       clear(
         bottom,
-        navLink(prev, 'Previous', '‹', 'nav-prev'),
+        navLink(prev, 'Previous', 'left', 'nav-prev'),
         h(
           'div',
           { class: 'bottom-group' },
           display,
           speechBar,
-          autoButton,
-          h('button', { type: 'button', onclick: addBookmark, 'aria-label': 'Bookmark this spot', title: 'Bookmark this spot (B)' }, '🔖', h('span', { class: 'label' }, 'Bookmark')),
-          h('button', { type: 'button', onclick: addNote, 'aria-label': 'Add a note', title: 'Add a note' }, '✎', h('span', { class: 'label' }, 'Note')),
+          control('quiet-while-speaking', 'bookmark', 'Bookmark this spot', addBookmark, 'Bookmark this spot (B)'),
+          control('quiet-while-speaking', 'more', 'More', more),
         ),
-        navLink(next, 'Next', '›', 'nav-next'),
+        navLink(next, 'Next', 'right', 'nav-next'),
       );
     },
     drawMarks(getMarks) {
@@ -740,7 +756,7 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
                     'button',
                     { type: 'button', class: M.shownAs(a) === 'highlight' ? `mark-${M.colorOf(a)}` : '', onclick: () => { closePanels(); const m = getMarks(); if (m) m.jumpTo(a.id); } },
                     h('span', { class: 't' }, KIND[M.shownAs(a)]),
-                    a.quote ? h('span', { class: 'q' }, `“${a.quote.exact}”`) : M.shownAs(a) === 'bookmark' ? h('span', { class: 'q' }, `${Math.round((a.position || 0) * 100)}% through`) : null,
+                    a.quote ? h('span', { class: 'q' }, a.quote.exact) : M.shownAs(a) === 'bookmark' ? h('span', { class: 'q' }, `${Math.round((a.position || 0) * 100)}% through`) : null,
                     a.note ? h('span', { class: 'n' }, a.note) : null,
                   ),
                 ),
@@ -754,7 +770,7 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
       fill.style.width = `${Math.round(f * 1000) / 10}%`;
       progress.setAttribute('aria-valuenow', String(Math.round(f * 100)));
       const left = Math.round((totalWords * (1 - f)) / WORDS_PER_MINUTE);
-      minutesEl.textContent = f >= 0.995 ? 'Finished' : left < 1 ? 'Less than a minute left' : `${left} min left`;
+      minutesEl.textContent = f >= 0.995 ? ' · Finished' : left < 1 ? ' · Less than a minute left' : ` · ${left} min left`;
     },
     keepBars: () => sheetOpen() || toc.classList.contains('open') || marksPanel.classList.contains('open'),
     cleanup() {
@@ -780,16 +796,16 @@ function audioPlayer(url, base, label) {
 }
 
 function speechControls(speaker, start, options) {
-  if (!speechAvailable()) return h('button', { type: 'button', disabled: true, title: "This browser can't read aloud", 'aria-label': "This browser can't read aloud" }, '▶');
-  const btn = (cls, onclick, glyph, label) => h('button', { type: 'button', class: cls, onclick, 'aria-label': label, title: label }, glyph, h('span', { class: 'label' }, label));
+  if (!speechAvailable()) return h('button', { type: 'button', disabled: true, title: "This browser can't read aloud", 'aria-label': "This browser can't read aloud" }, icon('headphones'));
+  const btn = (cls, onclick, name, label, solid) => h('button', { type: 'button', class: cls, onclick, 'aria-label': label, title: label }, icon(name, solid ? 'solid' : ''));
   return h(
     'div',
     { class: 'speech', 'data-state': 'stopped', role: 'group', 'aria-label': 'Read aloud' },
-    btn('when-stopped', () => start(), '▶', 'Listen'),
-    btn('when-playing', () => speaker.pause(), '❚❚', 'Pause'),
-    btn('when-paused', () => speaker.resume(), '▶', 'Resume'),
-    btn('when-active', () => speaker.stop(), '■', 'Stop'),
-    btn('when-active listen-more', options, '⋯', 'Listening options'),
+    btn('when-stopped', () => start(), 'headphones', 'Listen'),
+    btn('when-playing', () => speaker.pause(), 'pause', 'Pause', true),
+    btn('when-paused', () => speaker.resume(), 'play', 'Resume', true),
+    btn('when-active', () => speaker.stop(), 'stop', 'Stop', true),
+    btn('when-active listen-more', options, 'sliders', 'Listening options'),
   );
 }
 
@@ -821,7 +837,6 @@ function upNextCard({ address, d, entry, next, words, chapters }) {
     if (L.isFollowing(state.lib, address)) return clear(followRow);
     clear(
       followRow,
-      h('p', { class: 'muted small' }, `Follow this novel to keep track of what you've read and hear about new ${words.many}.`),
       h('button', {
         type: 'button',
         onclick: () => {
@@ -836,30 +851,31 @@ function upNextCard({ address, d, entry, next, words, chapters }) {
           drawFollow();
           card.finished(true);
         },
-      }, 'Follow'),
+      }, icon('plus'), `Follow for new ${words.many}`),
     );
   };
   drawFollow();
   const back = h('a', { class: 'up-next-back small', href: link('novel', { a: address }) }, `Back to ${d.title}`);
   let body;
   if (what.kind === 'caught-up') {
-    body = [h('h2', {}, "You're all caught up"), h('p', { class: 'muted' }, L.isFollowing(state.lib, address) ? `New ${words.many} will show up in your Library.` : `This is the latest ${words.one}.`)];
+    const ended = d.status === 'completed';
+    body = [h('h2', {}, ended ? 'The end' : "You're all caught up"), h('p', { class: 'muted' }, ended ? `You finished ${d.title}.` : L.isFollowing(state.lib, address) ? `New ${words.many} will show up in your Library.` : `This is the latest ${words.one}.`)];
   } else {
-    const length = [what.words ? `${what.words.toLocaleString()} words` : null, what.minutes ? `about ${what.minutes} min` : null].filter(Boolean).join(' · ');
     body = [
-      h('p', { class: 'eyebrow' }, 'Up next'),
-      h('h2', {}, `${entryLabel(next, words)}: ${next.title}`),
-      what.kind === 'locked' ? h('p', {}, h('span', { class: 'tag' }, '🔒 Locked'), length ? ` ${length}` : null) : length ? h('p', { class: 'muted' }, length) : null,
-      h('a', { class: `button ${what.kind === 'read' ? 'primary' : ''} up-next-go`, href: link('read', { a: address, e: next.id }), rel: 'next' }, what.kind === 'read' ? `Continue to ${entryLabel(next, words)} →` : 'See how to unlock it'),
+      h('p', { class: 'up-next-label' }, `Up next · ${entryLabel(next, words)}`),
+      h('h2', {}, next.title),
+      what.minutes ? h('p', { class: 'muted' }, `${what.minutes} min read`) : null,
+      h('a', { class: 'button primary up-next-go', href: link('read', { a: address, e: next.id }), rel: 'next' }, what.kind === 'read' ? 'Keep reading' : [icon('lock'), 'See how to unlock it'], what.kind === 'read' ? icon('forward') : null),
     ];
   }
-  const el = h('section', { class: 'card up-next', 'aria-label': what.kind === 'caught-up' ? 'All caught up' : 'Up next' }, status, body, followRow, back);
+  const el = h('section', { class: 'up-next tone', 'aria-label': what.kind === 'caught-up' ? 'All caught up' : 'Up next' }, status, body, followRow, back);
+  tint(el, coverAddress(d, address), d.title || '');
   const card = {
     el,
     // justNow: marked read on this visit (else it was read before).
     finished(justNow) {
       const f = L.findFollow(state.lib, address);
-      if (f && L.isRead(f, entry)) status.textContent = justNow ? '✓ Marked as read today' : '✓ You’ve read this';
+      if (f && L.isRead(f, entry)) clear(status, icon('check'), justNow ? `${entryLabel(entry, words)} done` : 'You’ve read this');
     },
   };
   return card;
@@ -869,9 +885,9 @@ function navRow(address, prev, next, words) {
   return h(
     'nav',
     { class: 'chapter-nav', 'aria-label': words.Many },
-    prev ? h('a', { class: 'button', href: link('read', { a: address, e: prev.id }), rel: 'prev' }, '← Previous') : h('span'),
+    prev ? h('a', { class: 'button', href: link('read', { a: address, e: prev.id }), rel: 'prev' }, icon('left'), 'Previous') : h('span'),
     h('a', { href: link('novel', { a: address }) }, `All ${words.many}`),
-    next ? h('a', { class: 'button primary', href: link('read', { a: address, e: next.id }), rel: 'next' }, 'Next →') : h('span'),
+    next ? h('a', { class: 'button', href: link('read', { a: address, e: next.id }), rel: 'next' }, 'Next', icon('right')) : h('span'),
   );
 }
 
@@ -899,23 +915,26 @@ function lockedPanel(address, d, entry, words) {
     const { label, ...what } = make(entry, o.offer || {});
     return h('button', { type: 'button', class: 'primary', onclick: () => startTrip(address, d, what) }, label);
   };
-  const gift = (o) => (connect && o.offer && o.offer.giftable && o.offer.id ? h('button', { type: 'button', class: 'gift-button', onclick: () => startTrip(address, d, { action: 'gift', offer: o.offer.id }) }, '🎁 Give as a gift') : null);
+  const gift = (o) => (connect && o.offer && o.offer.giftable && o.offer.id ? h('button', { type: 'button', class: 'gift-button', onclick: () => startTrip(address, d, { action: 'gift', offer: o.offer.id }) }, icon('gift'), 'Give as a gift') : null);
   const waits = options.some(({ o }) => o.route === 'wait');
-  return h(
+  const paid = options.map((x, i) => i).filter((i) => i > 0 && options[i].words.price && options[i].words.price !== 'Free');
+  const folded = new Set(paid.length > 2 ? paid : []);
+  const panel = h(
     'section',
-    { class: 'card locked-panel' },
-    h('h2', {}, `🔒 This ${words.one} is locked`),
+    { class: 'locked-panel tone' },
+    icon('lock'),
+    h('h2', {}, `This ${words.one} is locked`),
     entry.summary ? h('p', { class: 'summary-teaser' }, entry.summary) : null,
     options.length
       ? [
-          h('p', {}, 'Ways to read it:'),
           h(
             'ul',
             { class: 'unlock-options' },
-            options.map(({ o, words: w }) =>
+            options.map(({ o, words: w }, i) =>
               h(
                 'li',
-                { class: 'option' },
+                // The first way in and every free one; the rest one tap away.
+                { class: 'option', hidden: folded.has(i) },
                 h('span', { class: 'option-title' }, w.title),
                 w.price ? h('span', { class: 'price' }, w.price) : null,
                 w.detail ? h('span', { class: 'muted small option-detail' }, w.detail) : null,
@@ -924,6 +943,9 @@ function lockedPanel(address, d, entry, words) {
               ),
             ),
           ),
+          folded.size
+            ? h('button', { type: 'button', class: 'more-options', onclick: (ev) => { for (const li of panel.querySelectorAll('.option[hidden]')) li.hidden = false; ev.target.remove(); } }, `${folded.size} more ways to read it`)
+            : null,
           connect
             ? h('p', { class: 'muted small' }, `You'll pay on the author's own site (${domainOf(address)}), then come straight back here.${waits ? ' To wait for it free, you sign in there.' : ''}`)
             : h('p', { class: 'muted small' }, "You'll unlock it on the author's own site."),
@@ -936,6 +958,7 @@ function lockedPanel(address, d, entry, words) {
       h('a', { href: link('open') }, connect ? 'Paste an unlock or gift link' : 'Paste the unlock link you were given'),
     ),
   );
+  return tint(panel, coverAddress(d, address), d.title || '');
 }
 
 export { quoteAllowed };

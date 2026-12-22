@@ -37,7 +37,7 @@ test('the manifest makes the app installable: names, start, scope, standalone, c
   const m = JSON.parse(read('manifest.webmanifest'));
   assert.equal(m.name, 'Serial Reader');
   assert.ok(m.short_name && m.short_name.length <= 12);
-  assert.equal(m.start_url, './#/library');
+  assert.equal(m.start_url, './#/home');
   assert.equal(m.scope, './');
   assert.equal(m.display, 'standalone');
   assert.match(m.theme_color, /^#[0-9a-f]{6}$/i);
@@ -60,6 +60,34 @@ test('the page links the manifest and icons, and still has no inline scripts or 
   assert.match(html, /script-src 'self'; style-src 'self'/);
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/, 'no inline script');
   assert.doesNotMatch(html, /\sstyle="/, 'no inline style');
+});
+
+test('the front page is plain HTML in index.html, its pictures exist, and they stay out of the offline copy', () => {
+  const html = read('index.html');
+  const page = html.slice(html.indexOf('<div class="welcome">'), html.indexOf('<header class="app-bar">'));
+  assert.match(page, /<h1>[^<]+<\/h1>/);
+  assert.match(page, /href="#\/home"/);
+  const pictures = [...page.matchAll(/src="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(pictures.length > 5);
+  for (const p of pictures) assert.ok(fs.existsSync(new URL(p, APP)), p);
+  assert.ok(!shellFiles().some((f) => f.startsWith('welcome/')));
+  assert.ok(html.indexOf('js/boot.js') < html.indexOf('styles.css'), 'which face to show is decided before anything is drawn');
+});
+
+test('boot.js: the front page for someone new at the plain address; the app for everyone else', () => {
+  const start = ({ hash = '', search = '', saved = {}, installed = false } = {}) => {
+    const attrs = {};
+    const window = { matchMedia: () => ({ matches: installed }) };
+    vm.runInNewContext(read('js/boot.js'), { window, location: { hash, search }, navigator: {}, localStorage: { getItem: (k) => saved[k] ?? null }, document: { documentElement: { setAttribute: (k, v) => (attrs[k] = v) } } });
+    return attrs['data-start'];
+  };
+  assert.equal(start(), 'welcome');
+  assert.equal(start({ hash: '#/novel?a=x' }), 'app');
+  assert.equal(start({ search: '?link=https%3A%2F%2Fa.example' }), 'app');
+  assert.equal(start({ saved: { 'osr.visited': '1' } }), 'app');
+  assert.equal(start({ saved: { 'osr.library': '{}' } }), 'app');
+  assert.equal(start({ installed: true }), 'app');
+  assert.equal(start({ hash: '#/about', saved: { 'osr.visited': '1' } }), 'welcome');
 });
 
 test('links shared into the app from other apps are found in the title, text or link', () => {

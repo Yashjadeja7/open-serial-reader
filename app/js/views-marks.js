@@ -5,6 +5,7 @@
 //   shelves: create, rename, delete, add novels, share as a reading list.
 // The rules live in marks.js, text-map.js and novel.js; this file only draws and wires them.
 
+import { icon } from './icons.js';
 import { h, clear, toast } from './dom.js';
 import { state, now, link, go, updateLibrary } from './app.js';
 import * as M from './marks.js';
@@ -16,6 +17,7 @@ import { parseJson } from './net.js';
 import { shareLink, quoteAllowed, LOCKED_QUOTE_LIMIT } from './lib/share.js';
 import { openSheet, closeSheet } from './sheet.js';
 import { openQuoteCard } from './views-quote.js';
+import { rememberedCover } from './covers.js';
 
 const COLOR_NAMES = { yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink', purple: 'Purple' };
 const canPaint = () => typeof Highlight !== 'undefined' && typeof CSS !== 'undefined' && CSS.highlights;
@@ -85,19 +87,19 @@ export function enhanceChapter(ctx) {
           located.push({ a, ...spot });
           const r = range(spot.start, spot.end);
           if (r) byColor[M.colorOf(a)].push(r);
-          if (a.note) addMarker(blockAt(map, spot.end)?.block, a, '📝', 'Your note');
+          if (a.note) addMarker(blockAt(map, spot.end)?.block, a, 'note', 'Your note');
         } else {
           // The words are gone after an edit: keep the mark, show it at its paragraph or at the end (11.1).
           const block = blockForParagraph(a.paragraph);
-          if (block) addMarker(block, a, '⚠', 'Your highlight: the passage changed');
+          if (block) addMarker(block, a, 'info', 'Your highlight: the passage changed');
           else changed.push(a);
         }
       } else if (as === 'bookmark') {
         const block = blockForParagraph(a.paragraph) || blockForParagraph(paragraphAtPosition(a.position));
-        addMarker(block, a, '🔖', 'Your bookmark');
+        addMarker(block, a, 'bookmark', 'Your bookmark');
       } else if (as === 'note') {
         const block = blockForParagraph(a.paragraph);
-        if (block) addMarker(block, a, '📝', 'Your note');
+        if (block) addMarker(block, a, 'note', 'Your note');
         else changed.push(a);
       }
     }
@@ -126,10 +128,10 @@ export function enhanceChapter(ctx) {
     return null;
   }
 
-  function addMarker(block, a, icon, label) {
+  function addMarker(block, a, name, label) {
     block = textBlock(block);
     const target = block ? (block.tagName === 'BLOCKQUOTE' ? block.lastElementChild || block : block) : null;
-    const btn = h('button', { type: 'button', class: 'mark-btn', 'data-ui': 'mark', 'aria-label': label, title: label, onclick: (ev) => { ev.stopPropagation(); openMarkSheet(a); } }, icon);
+    const btn = h('button', { type: 'button', class: 'mark-btn', 'data-ui': 'mark', 'aria-label': label, title: label, onclick: (ev) => { ev.stopPropagation(); openMarkSheet(a); } }, icon(name));
     if (target && target.tagName !== 'IMG' && target.tagName !== 'HR') target.appendChild(btn);
     else ctx.changedBox.appendChild(h('p', {}, btn, ' ', label));
   }
@@ -154,7 +156,7 @@ export function enhanceChapter(ctx) {
 
   function addBookmark() {
     save({ type: 'bookmark', paragraph: topParagraph(), position: position() });
-    toast('Bookmarked. Find it again under My highlights and notes.');
+    toast('Bookmarked');
   }
 
   function addNote() {
@@ -182,7 +184,6 @@ export function enhanceChapter(ctx) {
   const bar = h(
     'div',
     { class: 'select-bar', role: 'toolbar', 'aria-label': 'Highlight', hidden: true },
-    h('span', { class: 'small' }, 'Highlight:'),
     M.COLORS.map((c) => h('button', { type: 'button', class: `swatch swatch-${c}`, 'aria-label': COLOR_NAMES[c], title: COLOR_NAMES[c], onpointerdown: (ev) => ev.preventDefault(), onclick: () => highlightPending(c) })),
     h('button', {
       type: 'button',
@@ -219,7 +220,7 @@ export function enhanceChapter(ctx) {
             getSelection().removeAllRanges();
             ctx.commentOn(block.paragraph);
           },
-        }, '💬 Comment')
+        }, 'Comment')
       : null,
   );
   document.body.appendChild(bar);
@@ -401,13 +402,12 @@ export function renderMarks(root, params) {
     byNovel.get(key).push(a);
   }
   const title = (n) => (state.local.meta[n] || {}).title || findFollow(state.lib, n)?.title || 'A novel';
-  const ICON = { highlight: '🖍', bookmark: '🔖', note: '📝' };
+  const ICON = { highlight: 'highlighter', bookmark: 'bookmark', note: 'note' };
   clear(
     root,
-    h('h1', {}, only ? `Highlights and notes: ${title(only)}` : 'My highlights and notes'),
-    h('p', { class: 'muted' }, 'Only you can see these. They are saved in your Library, so they come along when you back it up or move it.'),
-    only ? h('p', {}, h('a', { href: link('novel', { a: only }) }, '← Back to the novel'), ' · ', h('a', { href: link('marks') }, 'All novels')) : null,
-    !all.length ? h('p', { class: 'card' }, 'Nothing yet. While reading, select some words to highlight them, or use 🔖 to bookmark your spot.') : null,
+    h('div', { class: 'page-head' }, h('a', { class: 'back-link', href: only ? link('novel', { a: only }) : '#/you', 'aria-label': only ? `Back to ${title(only)}` : 'Back to You' }, icon('back')), h('h1', {}, 'Highlights and notes')),
+    only ? h('p', { class: 'muted' }, title(only), ' · ', h('a', { href: link('marks') }, 'See all')) : null,
+    !all.length ? h('div', { class: 'empty' }, icon('highlighter'), h('strong', {}, 'Nothing marked yet'), 'Select any words while you read to highlight them. Only you can see your marks.') : null,
     [...byNovel].map(([novel, items]) =>
       h(
         'section',
@@ -424,12 +424,12 @@ export function renderMarks(root, params) {
               h(
                 'a',
                 { href: link('read', { a: novel, e: a.entry, mark: a.id }) },
-                h('span', { class: 'muted small' }, `${ICON[as]} ${entryName(novel, a.entry)}`),
-                a.quote ? h('span', { class: 'mark-quote' }, `“${a.quote.exact.length > 240 ? a.quote.exact.slice(0, 240) + '…' : a.quote.exact}”`) : null,
+                h('span', { class: 'muted small' }, icon(ICON[as]), ` ${entryName(novel, a.entry)}`),
+                a.quote ? h('span', { class: 'mark-quote' }, h('span', {}, a.quote.exact.length > 240 ? a.quote.exact.slice(0, 240) + '…' : a.quote.exact)) : null,
                 as === 'bookmark' && typeof a.position === 'number' ? h('span', { class: 'small' }, `${Math.round(a.position * 100)}% through`) : null,
                 a.note ? h('span', { class: 'mark-note' }, a.note) : null,
               ),
-              h('button', { type: 'button', class: 'link-button small', onclick: () => { updateLibrary((lib) => M.deleteAnnotation(lib, a.id, { now: now() })); renderMarks(root, params); toast('Removed'); } }, 'Remove'),
+              h('button', { type: 'button', class: 'icon-button', 'aria-label': 'Remove', title: 'Remove', onclick: () => { updateLibrary((lib) => M.deleteAnnotation(lib, a.id, { now: now() })); renderMarks(root, params); toast('Removed'); } }, icon('trash')),
             );
           }),
         ),
@@ -470,7 +470,7 @@ export function shelfPicker(address, root, redraw) {
   const on = new Set(M.shelvesWith(state.lib, address).map((s) => s.id));
   return h(
     'details',
-    { class: 'card shelf-picker' },
+    { class: 'fold shelf-picker' },
     h('summary', {}, on.size ? `On ${on.size} shelf${on.size === 1 ? '' : 'ves'}` : 'Add to a shelf'),
     shelves.length
       ? h('ul', { class: 'list' }, shelves.map((s) => h('li', {}, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on.has(s.id), onchange: (ev) => { const t = now(); updateLibrary((lib) => (ev.target.checked ? M.addToShelf(lib, s.id, address, { now: t }) : M.removeFromShelf(lib, s.id, address, { now: t }))); toast(ev.target.checked ? `Added to ${s.name}` : `Removed from ${s.name}`); } }), s.name))))
@@ -489,9 +489,13 @@ export function shelvesSection(redraw) {
   return h(
     'section',
     {},
-    h('h2', {}, 'Shelves'),
-    shelves.length ? h('div', { class: 'chips' }, shelves.map((s) => h('a', { class: 'chip', href: link('shelf', { id: s.id }) }, s.name, h('span', { class: 'muted' }, ` ${(s.novels || []).length}`)))) : h('p', { class: 'muted small' }, 'Group novels your own way: "Reading now", "Favourites", "For the holidays".'),
-    newShelfForm(() => redraw()),
+    h('div', { class: 'section-head' }, h('h2', {}, 'Shelves')),
+    h(
+      'div',
+      { class: 'chips shelf-chips' },
+      shelves.map((s) => h('a', { class: 'chip', href: link('shelf', { id: s.id }) }, icon('library'), s.name, h('span', { class: 'muted' }, String((s.novels || []).length)))),
+      h('button', { type: 'button', class: 'chip', onclick: () => openSheet('New shelf', newShelfForm(() => (closeSheet(), redraw()))) }, icon('plus'), 'New shelf'),
+    ),
   );
 }
 
@@ -503,11 +507,10 @@ export function renderShelf(root, params) {
   const sharePanel = h('div', {});
   clear(
     root,
-    h('p', {}, h('a', { href: link('library') }, '← Library')),
-    h('h1', {}, shelf.name),
+    h('div', { class: 'page-head' }, h('a', { class: 'back-link', href: link('library'), 'aria-label': 'Back to your Library' }, icon('back')), h('h1', {}, shelf.name)),
     (shelf.novels || []).length
-      ? h('ul', { class: 'story-list' }, shelf.novels.map((n) => h('li', {}, h('a', { class: 'story', href: link('novel', { a: n }) }, h('strong', {}, title(n))), h('button', { type: 'button', class: 'link-button small', onclick: () => { updateLibrary((lib) => M.removeFromShelf(lib, shelf.id, n, { now: now() })); renderShelf(root, params); } }, 'Take off shelf'))))
-      : h('p', { class: 'muted' }, 'No novels yet. Open a novel and use "Add to a shelf".'),
+      ? h('ul', { class: 'story-list' }, shelf.novels.map((n) => h('li', {}, h('a', { class: 'story', href: link('novel', { a: n }) }, rememberedCover(n), h('strong', {}, title(n))), h('button', { type: 'button', class: 'icon-button', 'aria-label': `Take ${title(n)} off this shelf`, title: 'Take off this shelf', onclick: () => { updateLibrary((lib) => M.removeFromShelf(lib, shelf.id, n, { now: now() })); renderShelf(root, params); } }, icon('x')))))
+      : h('div', { class: 'empty' }, icon('library'), h('strong', {}, 'An empty shelf'), 'Open a story, tap More, then add it here.'),
     h(
       'details',
       { class: 'card' },
@@ -515,7 +518,7 @@ export function renderShelf(root, params) {
       h('form', { class: 'open-box', onsubmit: (ev) => { ev.preventDefault(); updateLibrary((lib) => M.renameShelf(lib, shelf.id, nameInput.value, { now: now() })); toast('Renamed'); renderShelf(root, params); } }, nameInput, h('button', { type: 'submit' }, 'Rename')),
       h('p', {}, h('button', { type: 'button', onclick: () => { if (confirm(`Delete the shelf "${shelf.name}"? The novels stay in your Library.`)) { updateLibrary((lib) => M.deleteShelf(lib, shelf.id, { now: now() })); go('library'); } } }, 'Delete shelf')),
     ),
-    h('section', { class: 'card' }, h('h2', {}, 'Share this shelf'), h('p', { class: 'muted small' }, 'Turns this shelf into a reading list anyone can open. It only contains the novels and their titles: nothing about your reading.'), h('button', { type: 'button', onclick: () => shareShelf(shelf, title, sharePanel) }, 'Make a reading list'), sharePanel),
+    h('details', { class: 'card' }, h('summary', {}, 'Share this shelf'), h('p', { class: 'muted small' }, 'Makes a reading list anyone can open: the stories only, nothing about your reading.'), h('button', { type: 'button', onclick: () => shareShelf(shelf, title, sharePanel) }, 'Make a reading list'), sharePanel),
   );
 }
 

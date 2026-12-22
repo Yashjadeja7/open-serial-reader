@@ -3,6 +3,7 @@
 // The page's own elements keep their places (bookmarks, position, comments); only their words change
 // while the translation is shown. Highlights can't be made on translated words.
 
+import { icon } from './icons.js';
 import { h, clear } from './dom.js';
 import { state, saveLocalState } from './app.js';
 import { openSheet, closeSheet, sheetOptions } from './sheet.js';
@@ -49,7 +50,7 @@ export function translateTool({ address, d, textEl, topBlock, relayout, words, r
     banner.hidden = false;
     clear(
       banner,
-      h('span', { class: 'translate-label' }, h('span', { 'aria-hidden': 'true' }, '🌐 '), `Machine translation into ${name}, made on this device`),
+      h('span', { class: 'translate-label' }, `Machine translation into ${name}, made on this device`),
       status,
       h('button', { type: 'button', class: 'link-button small', onclick: () => showOriginal() }, 'Show original'),
     );
@@ -136,7 +137,7 @@ export function translateTool({ address, d, textEl, topBlock, relayout, words, r
 
   // The button shows only once the browser says it can translate this novel into one of the reader's
   // languages (or a common one), so nobody taps into a dead end.
-  const button = h('button', { type: 'button', class: 'translate-button', hidden: true, onclick: openChooser }, h('span', { 'aria-hidden': 'true' }, '🌐 '), 'Translate');
+  const button = h('button', { type: 'button', class: 'translate-button', hidden: true, onclick: openChooser }, icon('type'), 'Translate');
   (async () => {
     source = source || (await sourceLanguage(d.language, blocks().slice(0, 3).map((el) => el.textContent).join(' ')));
     if (!source) return;
