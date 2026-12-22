@@ -1,5 +1,7 @@
 // The Library home (readers 3.2), the "Open a link" screen, and Settings (with Library export/import).
 
+import { readingCard, exportStats, importStats } from './views-stats.js';
+import { STATS_EXTENSION } from './stats.js';
 import { h, clear, toast, domainOf } from './dom.js';
 import { state, now, link, go, message, updateLibrary, updateSettings, saveLocalState, getNovel, metaEntries } from './app.js';
 import * as L from './library.js';
@@ -296,6 +298,7 @@ function draw(root) {
   clear(
     root,
     h('div', { class: 'library-head' }, h('h1', {}, 'Library'), follows.length ? h('button', { type: 'button', onclick: () => checkFollowed(true).then(() => draw(root)) }, 'Check for new chapters') : null),
+    readingCard(),
     !follows.length
       ? h(
           'section',
@@ -437,7 +440,8 @@ function backupSection(redraw) {
 }
 
 export function exportLibraryFile() {
-  const data = L.exportLibrary(state.lib, { now: now() });
+  // Reading stats ride along as an extension keyed by this app's own address (spec README, V5).
+  const data = { ...L.exportLibrary(state.lib, { now: now() }), extensions: { [STATS_EXTENSION]: exportStats() } };
   const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
   const a = h('a', { href: URL.createObjectURL(blob), download: 'library.json' });
   document.body.appendChild(a);
@@ -456,6 +460,7 @@ export async function importLibraryFile(file, status, redraw) {
     clear(status, h('span', { class: 'problem' }, message(result.error)));
     return;
   }
+  importStats(incoming.extensions && incoming.extensions[STATS_EXTENSION]);
   // Import merges, never replaces (5.3).
   const before = new Map(state.lib.follows.map((f) => [f.novel, f.private]));
   updateLibrary(() => result.library);
@@ -490,6 +495,7 @@ export function renderSettings(root) {
       check('Show pictures in chapters', 'pictures'),
       check('Show novels for adults (18+) and novels with an unknown rating', 'showAdult'),
       canKeepScreenOn() ? [check('Keep the screen on while reading', 'keepScreenOn'), h('p', { class: 'muted small' }, 'It can still sleep after 10 minutes without a touch, unless the chapter is being read aloud or is scrolling by itself.')] : null,
+      h('p', {}, h('a', { href: link('stats') }, 'Your reading: time, streak and a daily goal')),
       matchMedia('(hover: hover) and (pointer: fine)').matches ? h('p', { class: 'muted small' }, 'While reading, press ', h('kbd', {}, '?'), ' to see the keyboard shortcuts.') : null,
       h('label', {}, 'Show prices in ', select('currency', s.currency, [['', 'My region'], ['INR', 'Indian rupees'], ['USD', 'US dollars'], ['EUR', 'Euros'], ['GBP', 'British pounds']], (v) => updateSettings({ currency: v }))),
     ),

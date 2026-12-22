@@ -16,6 +16,7 @@ import { unlockOptions } from './lib/offers.js';
 import { describeOption, formatDate, guessCurrency } from './money.js';
 import { Reader, speechAvailable, textRange, hasSentences, markSentence, sleepState, setSleep, listenOnInto, takeListenOn, afterChapter } from './speech.js';
 import { openListenSheet, mediaControls, mediaState } from './views-listen.js';
+import { startCounting } from './views-stats.js';
 import { loadingView, problemView, adultGate, share, REMOVED_WORDS } from './views-novel.js';
 import { openSheet, sheetOptions, sheetOpen } from './sheet.js';
 import { readingControls } from './views-display.js';
@@ -434,8 +435,11 @@ export async function renderReader(root, params) {
     el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     return true;
   }
+  // Reading time and words for "Your reading" (views-stats.js).
+  const counting = startCounting({ address, entry, totalWords, busy: () => auto.state === 'running' || speaker.state === 'playing' });
   const savePosition = () => {
     const position = fraction();
+    counting.progress(position);
     const t = now();
     if (followed()) updateLibrary((lib) => L.setProgress(lib, address, { entry: entry.id, position, number: entry.number, now: t }));
     else state.local.places[address] = L.makeProgress({ entry: entry.id, position, number: entry.number, now: t });
@@ -507,6 +511,7 @@ export async function renderReader(root, params) {
   // Finished = the end of the text came into view.
   const observer = new IntersectionObserver((items) => {
     if (!items.some((i) => i.isIntersecting)) return;
+    counting.finished();
     if (followed()) {
       const f = L.findFollow(state.lib, address);
       const before = L.isRead(f, entry);
@@ -565,6 +570,7 @@ export async function renderReader(root, params) {
     window.removeEventListener('osr-settings', onSettings);
     for (const ev of ['wheel', 'touchmove', 'keydown']) window.removeEventListener(ev, markMoved);
     observer.disconnect();
+    counting.stop();
     speaker.stop();
     if (stopMedia) stopMedia();
     marks.cleanup();

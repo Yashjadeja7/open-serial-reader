@@ -16,6 +16,7 @@ import { renderConnected, takeReturn } from './views-connect.js';
 import { renderSignedIn, startAccount } from './views-account.js';
 import { withDefaults } from './config.js';
 import { showKeptPictures } from './pictures.js';
+import { renderStats } from './views-stats.js';
 
 const root = document.getElementById('main');
 
@@ -33,6 +34,7 @@ const ROUTES = {
   preview: renderPreview,
   connected: renderConnected,
   'signed-in': renderSignedIn,
+  stats: renderStats,
 };
 
 async function show() {

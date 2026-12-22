@@ -2,6 +2,7 @@
 //   library   the reader's Library, in library.json format
 //   local     app notes: seen entries, places in unfollowed novels, check schedule, pinned keys
 //   settings  look and feel
+//   stats     reading time, words and chapters per day, and the daily goal (stats.js)
 //   files     copies of downloaded files, for offline reading: in IndexedDB (file-store.js), which
 //             holds far more than localStorage's 5 MB
 // Browser storage can be missing or full (private windows); the app then keeps working in memory.
@@ -12,7 +13,7 @@ import { READING_DEFAULTS, normalizeReading } from './reading-settings.js';
 import { SPEED, normalizeSpeed } from './autoscroll.js';
 
 const memory = new Map();
-const KEY = { library: 'osr.library', local: 'osr.local', settings: 'osr.settings' };
+const KEY = { library: 'osr.library', local: 'osr.local', settings: 'osr.settings', stats: 'osr.stats' };
 
 function read(key, fallback) {
   try {
@@ -59,6 +60,8 @@ export function loadSettings() {
   return { ...s, ...normalizeReading(s), autoScrollSpeed: normalizeSpeed(s.autoScrollSpeed), keepScreenOn: s.keepScreenOn !== false };
 }
 export const saveSettings = (s) => write(KEY.settings, s);
+export const loadStatsRaw = () => read(KEY.stats, null);
+export const saveStatsRaw = (s) => write(KEY.stats, s);
 
 // ---------- offline copies of files (file-store.js: IndexedDB, or memory) ----------
 
