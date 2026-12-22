@@ -1,5 +1,6 @@
 // The Library home (readers 3.2), the "Open a link" screen, and Settings (with Library export/import).
 
+import * as T from './library-tools.js';
 import { readingCard, exportStats, importStats } from './views-stats.js';
 import { STATS_EXTENSION } from './stats.js';
 import { h, clear, toast, domainOf } from './dom.js';
@@ -327,34 +328,82 @@ function draw(root) {
         )
       : null,
     unlocked.length ? h('section', {}, h('h2', {}, 'Unlocked'), h('ul', { class: 'list new-list card' }, unlocked.map(({ f, e }) => h('li', {}, h('a', { href: link('read', { a: f.novel, e: e.id }) }, h('span', { class: 'tag unlocked' }, entryName(f.novel, e)), ' ', e.title, h('span', { class: 'muted' }, ` · ${novelTitle(f.novel)}`)))))) : null,
-    follows.length
-      ? h(
-          'section',
-          {},
-          h('h2', {}, 'Following'),
-          h(
-            'div',
-            { class: 'shelf' },
-            follows.map((f) => {
-              const m = state.local.meta[f.novel] || {};
-              const c = state.local.checks[f.novel] || {};
-              const note = m.gone || c.status === 'gone' ? 'No longer available' : c.status === 'unavailable' ? 'Not available' : c.status === 'retrying' ? "Couldn't check recently" : null;
-              const pct = novelProgress(f);
-              return h(
-                'a',
-                { class: 'shelf-item', href: link('novel', { a: f.novel }) },
-                cover(f.novel),
-                h('span', { class: 'shelf-title' }, novelTitle(f.novel)),
-                pct !== null ? h('span', { class: 'progress', role: 'img', 'aria-label': `${pct}% read` }, h('span', { style: `width:${pct}%` })) : null,
-                note ? h('span', { class: 'muted small' }, note) : pct !== null ? h('span', { class: 'muted small' }, pct ? `${pct}% read` : 'Not started') : null,
-              );
-            }),
-          ),
-        )
-      : null,
+    follows.length ? followingSection(follows) : null,
     follows.length || L.followedNovels(state.lib).length ? shelvesSection(() => draw(root)) : null,
     marksCount() ? h('section', {}, h('h2', {}, 'Highlights and notes'), h('a', { class: 'button', href: link('marks') }, `🖍 My highlights and notes (${marksCount()})`)) : null,
     backupSection(() => draw(root)),
+  );
+}
+
+// "Following": every followed novel, with search, sort, filters and a grid or list (library-tools.js).
+// Typing in the search redraws only the results, so the field keeps its focus.
+function followingSection(follows) {
+  const rows = follows.map((f) => ({ f, row: T.libraryRow(f, state.local.meta[f.novel], metaEntries(f.novel), state.local.seen[f.novel]) }));
+  const s = () => state.settings; // read fresh: updateSettings replaces the object
+  let query = '';
+  const tools = rows.length >= 3;
+  const results = h('div', { class: 'following-results', 'aria-live': 'polite' });
+  const filterBox = h('div', { class: 'choice-group library-filters', role: 'group', 'aria-label': 'Show' });
+  const viewBox = h('div', { class: 'view-toggle', role: 'group', 'aria-label': 'Show as' });
+
+  function item(row) {
+    const m = state.local.meta[row.novel] || {};
+    const c = state.local.checks[row.novel] || {};
+    const note = m.gone || c.status === 'gone' ? 'No longer available' : c.status === 'unavailable' ? 'Not available' : c.status === 'retrying' ? "Couldn't check recently" : null;
+    const pct = row.progress;
+    const badge = row.fresh ? h('span', { class: 'unread-badge', 'aria-hidden': 'true' }, row.fresh > 99 ? '99+' : String(row.fresh)) : null;
+    const bar = pct !== null ? h('span', { class: 'progress', role: 'img', 'aria-label': `${pct}% read` }, h('span', { style: `width:${pct}%` })) : null;
+    const words = (m.words || 'Chapters').toLowerCase();
+    const where = note || (pct === null ? null : row.read >= row.total ? 'Finished' : row.read ? `${row.read} of ${row.total} ${words} read` : row.started ? 'Started' : 'Not started');
+    if (s().libraryView === 'list') {
+      return h(
+        'a',
+        { class: 'library-row', href: link('novel', { a: row.novel }) },
+        h('span', { class: 'row-cover' }, cover(row.novel), badge),
+        h('span', { class: 'row-text' }, h('strong', {}, row.title), row.authors.length ? h('span', { class: 'muted small' }, row.authors.join(', ')) : null, bar, h('span', { class: 'muted small' }, where, row.fresh ? h('span', { class: 'tag new' }, `${row.fresh} new`) : null)),
+      );
+    }
+    return h('a', { class: 'shelf-item', href: link('novel', { a: row.novel }) }, h('span', { class: 'shelf-cover' }, cover(row.novel), badge), h('span', { class: 'shelf-title' }, row.title), bar, where ? h('span', { class: 'muted small' }, pct && !note && row.read < row.total ? `${pct}% read` : where) : null, row.fresh ? h('span', { class: 'visually-hidden' }, `${row.fresh} new`) : null);
+  }
+
+  function drawResults() {
+    const list = T.arrange(rows.map((r) => r.row), { query, sort: s().librarySort, filter: tools ? s().libraryFilter : 'all' });
+    const counts = T.filterCounts(rows.map((r) => r.row), query);
+    if (tools)
+      clear(
+        filterBox,
+        T.FILTERS.map(([id, label]) =>
+          h('button', { type: 'button', class: 'choice', 'aria-pressed': String(id === s().libraryFilter), onclick: () => (updateSettings({ libraryFilter: id }), drawResults()) }, label, id === 'all' ? null : h('span', { class: 'count' }, ` ${counts[id]}`)),
+        ),
+      );
+    clear(
+      viewBox,
+      T.VIEWS.map((v) => h('button', { type: 'button', class: 'choice', 'aria-pressed': String(v === s().libraryView), 'aria-label': v === 'grid' ? 'Covers' : 'List', title: v === 'grid' ? 'Covers' : 'List', onclick: () => (updateSettings({ libraryView: v }), drawResults()) }, v === 'grid' ? '▦' : '☰')),
+    );
+    clear(
+      results,
+      list.length
+        ? h('div', { class: s().libraryView === 'list' ? 'library-list card' : 'shelf' }, list.map(item))
+        : h(
+            'div',
+            { class: 'empty' },
+            h('strong', {}, query ? `Nothing matches "${query}"` : 'Nothing here'),
+            h('button', { type: 'button', onclick: () => { query = ''; search.value = ''; updateSettings({ libraryFilter: 'all' }); drawResults(); } }, 'Show everything'),
+          ),
+      h('p', { class: 'visually-hidden' }, `${list.length} of ${rows.length} novels shown`),
+    );
+  }
+
+  const search = h('input', { type: 'search', class: 'library-search', placeholder: 'Search by title, author or tag', 'aria-label': 'Search your Library', oninput: (ev) => { query = ev.target.value; drawResults(); } });
+  const sort = h('label', { class: 'library-sort' }, h('span', { class: 'muted small' }, 'Sort'), h('select', { onchange: (ev) => (updateSettings({ librarySort: ev.target.value }), drawResults()) }, T.SORTS.map(([id, label]) => h('option', { value: id, selected: id === s().librarySort }, label))));
+  drawResults();
+  return h(
+    'section',
+    { class: 'following' },
+    h('div', { class: 'following-head' }, h('h2', {}, 'Following', h('span', { class: 'muted count-note' }, ` ${rows.length}`)), viewBox),
+    tools ? h('div', { class: 'library-tools' }, search, sort) : null,
+    tools ? filterBox : null,
+    results,
   );
 }
 

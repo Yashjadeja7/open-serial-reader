@@ -148,6 +148,10 @@ export function rememberMeta(address, loaded) {
     cover_alt: d.cover_alt,
     rating: d.rating,
     gone: Boolean(loaded.gone),
+    // For searching and sorting the Library (library-tools.js).
+    authors: (Array.isArray(d.authors) ? d.authors : []).map((a) => a && typeof a.name === 'string' && a.name).filter(Boolean).slice(0, 5),
+    tags: (Array.isArray(d.tags) ? d.tags : []).filter((t) => typeof t === 'string').slice(0, 20),
+    updated: typeof d.updated === 'string' ? d.updated : undefined,
     entries: loaded.entries
       ? mergeEntrySummaries(prev.entries, loaded).map((e) => ({
           id: e.id,

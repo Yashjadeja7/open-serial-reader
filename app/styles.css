@@ -843,3 +843,28 @@ kbd { font: 600 0.8rem/1 var(--ui); padding: 0.2rem 0.45rem; border: 1px solid v
 .stat-tile { display: grid; gap: 0.2rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .stat-label { font: 600 0.78rem/1.2 var(--ui); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .stat-value { font: 700 1.4rem/1.2 var(--ui); }
+
+/* The Library's Following list: search, sort, filters, covers or a list (library-tools.js) */
+.following-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.following-head .count-note { font: 500 1rem var(--ui); }
+.view-toggle { display: flex; gap: 0.3rem; }
+.view-toggle .choice { min-width: 44px; padding: 0.35rem 0.6rem; font-size: 1.1rem; }
+.library-tools { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin: 0.25rem 0 0.6rem; }
+.library-search { flex: 1 1 14rem; min-height: 44px; }
+.library-sort { display: flex; align-items: center; gap: 0.4rem; }
+.library-sort select { min-height: 44px; }
+.library-filters { margin-bottom: 0.9rem; }
+.library-filters .choice { padding: 0.35rem 0.75rem; font-size: 0.9rem; }
+.library-filters .count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.library-filters .choice[aria-pressed='true'] .count { color: inherit; }
+.shelf-cover, .row-cover { position: relative; display: block; }
+.unread-badge { position: absolute; top: -6px; right: -6px; min-width: 1.5rem; height: 1.5rem; padding: 0 0.4rem; border-radius: 999px; background: var(--accent); color: var(--accent-text, #fff); font: 700 0.78rem/1.5rem var(--ui); text-align: center; box-shadow: 0 0 0 2px var(--bg); }
+.library-list { padding: 0.25rem 0; }
+.library-row { display: flex; gap: 0.9rem; align-items: center; padding: 0.7rem 1rem; text-decoration: none; color: inherit; border-bottom: 1px solid var(--line); }
+.library-row:last-child { border-bottom: 0; }
+.library-row:hover { background: var(--surface-2); }
+.row-cover .cover { width: 48px; height: 72px; font-size: 0.55rem; }
+.row-text { display: grid; gap: 0.25rem; flex: 1; min-width: 0; }
+.row-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-text .progress { max-width: 16rem; }
+.row-text .tag { margin-left: 0.4rem; }

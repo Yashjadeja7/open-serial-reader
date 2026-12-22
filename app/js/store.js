@@ -41,6 +41,9 @@ export const DEFAULT_SETTINGS = {
   pictures: true,
   readNotesAloud: false,
   listenContinue: true, // read-aloud goes on into the next chapter (views-listen.js)
+  librarySort: 'recent', // the Library's Following list (library-tools.js)
+  libraryFilter: 'all',
+  libraryView: 'grid',
   voice: '',
   rate: 1,
   currency: '',

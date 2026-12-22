@@ -8,7 +8,7 @@ It is a plain web app (HTML, CSS and JavaScript, no packages) built to **prove t
 
 ## What it does
 
-- **Follow novels from any author's site** and see them together in a Library: Continue reading, New chapters, Unlocked.
+- **Follow novels from any author's site** and see them together in a Library: Continue reading, New chapters, Unlocked. Search by title, author or tag; sort (recently read or updated, title, most left to read, recently followed); show only novels with new chapters, in progress, not started or finished; covers or a list, with progress bars and a count of new chapters on each. Your choices are remembered.
 - **Reads offline.** Chapters you open are kept on the device; **Save for offline** keeps a whole novel. Storage is shown per novel in Settings, with **Free up space**.
 - **Download as e-book:** the chapters you can read (free ones and ones you unlocked) as one EPUB file for Kobo, Apple Books, Kindle and other e-readers, with the cover, pictures, volumes and the author's notes, and any chapter you bought that the author later removed (labelled, in its usual place). Locked chapters you don't have are never in it.
 - **Installs like an app** (its own icon and window), starts without internet, and offers **Reload** when a new version is ready. Links shared from other apps open in it.
@@ -137,7 +137,7 @@ npm test
 
 After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the list of files the installed app keeps for offline use, and its version, so installed copies offer "Reload" for the new version. (A test reminds you if you forget.)
 
-348 automated tests, no packages needed:
+352 automated tests, no packages needed:
 
 | File | What it checks |
 |---|---|
@@ -155,6 +155,7 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 | `tests/preview.test.js` | "Preview in Serial Reader": only the window that opened the app counts, previews that can't be used are refused in plain words, the writing desk from the settings opens straight away and any other is asked about, "Write your own story" hidden without a desk, a novel being previewed reads from the device even where an older version is online, and pictures from novel files kept on the device. |
 | `tests/hosting.test.js` | Hosting anywhere: settings from environment variables (defaults, lists, "none", typos stop the build), the GitHub Pages workflow reproducing the live demo, one header policy carried by `vercel.json` and `app/_headers` and matching the page's own, Vercel and Netlify set-up, the Docker image using the production server, and that server sending only the app's files with the headers. |
 | `tests/connect.test.js` | Buying, gifts, restoring and signing in on authors' sites: this copy's address and client info (any folder, a second address), the connect page only on the novel's own site, gift links, PKCE against the RFC example, every parameter of the trip and the secret kept in the tab, matching the return by `state`, old trips forgotten, the code swap's exact fields, personal links only sent to and accepted from their own site, sign-in tokens per site, plain words for every problem, client info from `APP_URL`/Vercel/Netlify, and the reference host accepting it. |
+| `tests/library-tools.test.js` | Finding things in a big Library: what each novel shows (chapters read, new ones but never news, progress), search across title, authors and tags ignoring case and accents, the filters and their counts, and every sort (titles without a leading "The"). |
 | `tests/stats.test.js` | Your reading: local calendar days, time and words adding up, each chapter once a day, streaks (today not read yet, gaps, the best), the daily goal and the last 7 days, merging two devices' numbers from a backup, cleaning what comes from storage or a file, counting only active time and words passed the first time, and the stats riding in the backup file as an extension without entering the Library. |
 | `tests/listen.test.js` | Read aloud: sentences (not split after Mr. or initials; long ones cut at a comma; Chinese and Japanese stops), the voice chosen for the novel's language, going on into the next chapter only when it can be read, and a pretend speech engine for pause and go on, skipping, a new speed, the sleep timer and a sentence that gets cut off. |
 | `tests/ebook.test.js` | Download as e-book: which chapters go in (bought chapters the author removed, labelled in their usual place; never drafts or locked ones the reader doesn't have), pictures only from the chapter's own site, the public page as the book's link, and a whole book made from the spec's example novel with and without a reader's personal copy (the bought chapter, notes, volumes, cover and picture in it, news left out, and no personal link anywhere in the file). |
@@ -174,7 +175,7 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 7. With the spec repo's provider running (see [Reader accounts](#reader-accounts-library-sync-and-reviews)), go to **Settings → Sync your Library**, pick it and sign in (create an account there). Open the app in a second browser and sign in again: your Library arrives. On a novel page, **Review this story**, then **Change it** or **Delete**.
 8. On *The Salt Lantern*, chapter 2 (*The Second Path*) has readers' comments at the end: the author's reply is highlighted, a spoiler waits for a tap, and paragraph 15 has a 💬 count beside it. With the spec repo's host running (see step 3), write a comment, press **Sign in and post**, and you come back with your words still there.
 9. Still in a chapter, press **⇣ Auto**: the text scrolls by itself (− and + change the speed; touch the screen to hold it). On a computer, press `?` for the keyboard shortcuts, then try → and Space. On a phone, swipe sideways for the next chapter.
-10. On a novel page, use **Add to a shelf**; open the shelf from the Library and try **Share this shelf**. Open *Alice* chapter 5 after a long break to see **Previously…**, and read to the end of a chapter for **Up next**. The Library now shows today's reading; tap it for **Your reading** and set a daily goal.
+10. In the Library, search your novels, sort them, try the filters and switch between covers and a list. On a novel page, use **Add to a shelf**; open the shelf from the Library and try **Share this shelf**. Open *Alice* chapter 5 after a long break to see **Previously…**, and read to the end of a chapter for **Up next**. The Library now shows today's reading; tap it for **Your reading** and set a daily goal.
 11. On *Pride and Prejudice*, press **Save for offline**: all 61 chapters are saved on the device. **Download as e-book** makes one EPUB file of it for any e-reader. **Settings → Storage on this device** shows the space used per novel, with **Free up space** (finished chapters and novels you don't follow) and **Remove**.
 12. On *The Salt Lantern* page, open **Read offline or share** and **Save a copy**. Then open http://localhost:8080/dev-sites/down/saltlantern.example to pretend the author's site is down, and reload the novel: it still works from the saved copy, and **Get a backup copy** fetches a checked copy from another site. Bring it back with `/dev-sites/up/saltlantern.example`.
 13. Unusual and hostile novels: open the *edge-case list* link on the Open screen and paste any of its links.
@@ -220,6 +221,7 @@ app/                 the app (served at /): upload this folder to host it
   js/views-comments.js  comments under chapters and on novel pages, counts beside paragraphs, posting
   js/ebook.js        Download as e-book: what goes in, pictures, the book (with lib/epub.js, the spec's EPUB builder)
   js/views-ebook.js  the "Download as e-book" button on novel pages
+  js/library-tools.js  search, sort and filters for the Library's Following list
   js/stats.js        Your reading: days, time, words, chapters, streaks and the goal (rules only)
   js/views-stats.js  counting while reading, the Library card and the "Your reading" screen
   js/views-listen.js the Listening sheet (voice, speed, sleep timer) and lock-screen controls
