@@ -4,8 +4,10 @@
 //
 //   - In it: chapters and side stories the reader can open (free ones, and ones they unlocked), in
 //     reading order, with volumes, the author's notes, the cover and the pictures chapters use.
+//   - Chapters the author removed that the reader bought (monetization 6.9) are theirs to keep: in their
+//     usual place, with the same line as in the app under the heading.
 //   - Never in it: locked chapters the reader doesn't have (the book's first page says how many were
-//     left out), drafts, news, and chapters the author removed (monetization 6.9: not part of the story).
+//     left out), drafts and news.
 //   - Pictures only from each chapter's own site, as on screen. Chapter text goes through the reference
 //     parser and is written out from its structure, never passed through as markup.
 //   - The book's "read online" link is the novel's public page: never a personal link.
@@ -33,9 +35,11 @@ const sameOrigin = (a, b) => {
   }
 };
 
-// Which chapters go in, in reading order (chapters as buildEntries gives them).
+export const REMOVED_LINE = 'Removed by the author. You keep it because you bought it.';
+
+// Which chapters go in, in reading order (chapters: inReadingOrder(entries), so removed ones are in place).
 export function bookEntries(chapters) {
-  const story = chapters.filter((c) => !c.draft && !c.removed);
+  const story = chapters.filter((c) => !c.draft);
   const include = story.filter((c) => c.contentAddress);
   return { include, lockedLeftOut: story.length - include.length };
 }
@@ -109,7 +113,8 @@ export async function makeEbook({ d, novelAddress, chapters, load, onProgress = 
       id: e.id,
       title: e.title || entryLabel(e, words),
       label: entryLabel(e, words),
-      text: got.text,
+      // A removed chapter says so first, as in the app (the builder has no place for a line of our own).
+      text: e.removed ? `*${REMOVED_LINE}*\n\n${got.text}` : got.text,
       published: e.published || undefined,
       volume: (e.volume && volumes.get(e.volume)) || undefined,
       notes,

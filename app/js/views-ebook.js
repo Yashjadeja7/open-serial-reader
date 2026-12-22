@@ -6,6 +6,7 @@ import { getNovel } from './app.js';
 import { loadChapterText } from './service.js';
 import { isAllowedAddress, toNetwork } from './net.js';
 import { bookEntries, makeEbook } from './ebook.js';
+import { inReadingOrder } from './novel.js';
 
 // A picture's bytes: from the browser's own cache if it has them (pictures already seen work offline).
 async function pictureBytes(address) {
@@ -31,7 +32,7 @@ function download(bytes, fileName) {
 const count = (n, words) => `${n} ${n === 1 ? words.one : words.many}`;
 
 export function ebookPanel(address, loaded, words) {
-  const { include, lockedLeftOut } = bookEntries(loaded.entries.chapters);
+  const { include, lockedLeftOut } = bookEntries(inReadingOrder(loaded.entries));
   if (!include.length) return null;
   const box = h('div', { class: 'ebook-panel' });
   let controller = null;
@@ -64,7 +65,7 @@ export function ebookPanel(address, loaded, words) {
       result = await makeEbook({
         d: full.data,
         novelAddress: full.fetchedAddress,
-        chapters: full.entries.chapters,
+        chapters: inReadingOrder(full.entries),
         signal: controller.signal,
         load: { text: (e) => loadChapterText(e, { novel: address }), bytes: pictureBytes },
         onProgress: (done, all) => {

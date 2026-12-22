@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../app/js/ebook.js';
-import { buildEntries } from '../app/js/novel.js';
+import { buildEntries, inReadingOrder } from '../app/js/novel.js';
 import { readZip } from '../app/js/zip.js';
 import { example, specExamplesAvailable } from './helpers.js';
 
@@ -13,7 +13,7 @@ const NOVEL = 'https://saltlantern.example/novel.json';
 const PRIVATE = 'https://saltlantern.example/r/k7Qx2mPz9wLsT4vB8nYc/novel.json';
 const json = (p) => JSON.parse(new TextDecoder().decode(example(p)));
 
-test('what goes in: chapters the reader can open; never drafts, removed ones or locked ones they don’t have', () => {
+test('what goes in: chapters the reader can open, removed ones they bought included; never drafts or locked ones they don’t have', () => {
   const chapters = [
     { id: 'a', contentAddress: 'https://x.example/a.md' },
     { id: 'b' }, // locked, not owned
@@ -22,8 +22,31 @@ test('what goes in: chapters the reader can open; never drafts, removed ones or 
     { id: 'e', contentAddress: 'https://x.example/r/K/e.md', removed: true },
   ];
   const { include, lockedLeftOut } = E.bookEntries(chapters);
-  assert.deepEqual(include.map((c) => c.id), ['a', 'c']);
+  assert.deepEqual(include.map((c) => c.id), ['a', 'c', 'e']);
   assert.equal(lockedLeftOut, 1);
+});
+
+test('a bought chapter the author removed: in its usual place, with the same line as in the app (6.9)', async () => {
+  const P = 'https://vell.example/r/Zq8vN2kLp4xW7mRt9bYc3d/novel.json';
+  const pub = { entries: [
+    { id: 'c1', type: 'chapter', number: 1, title: 'The Keeper', access: 'free', content: 'c1.md', published: '2026-11-01T09:00:00Z' },
+    { id: 'c2b', type: 'chapter', number: 2, title: 'Low Water, retold', access: 'free', content: 'c2b.md', published: '2026-12-02T09:00:00Z' },
+    { id: 'c3', type: 'chapter', number: 3, title: 'The Bell', access: 'locked', published: '2026-12-03T09:00:00Z' },
+  ] };
+  const priv = { entries: [{ id: 'c2', type: 'chapter', number: 2, title: 'Low Water', access: 'locked', content: 'texts/c2.md', published: '2026-11-08T09:00:00Z', removed: true }] };
+  const entries = buildEntries([{ address: 'https://vell.example/novel.json', data: pub }], { address: P, data: priv });
+  const texts = { c1: 'The lamp burned.', c2b: 'A new chapter two.', c2: 'SECRET-LOW-WATER first paragraph.' };
+  const r = await E.makeEbook({ d: { id: 'urn:uuid:vell', title: 'The Lamp at Vell' }, novelAddress: 'https://vell.example/novel.json', chapters: inReadingOrder(entries), load: { text: async (e) => ({ text: texts[e.id] }), bytes: async () => null } });
+  assert.equal(r.included, 3);
+  assert.equal(r.lockedLeftOut, 1);
+  const files = await readZip(r.bytes);
+  const page = (n) => new TextDecoder().decode(files.get(`OEBPS/text/c00${n}.xhtml`));
+  assert.match(page(2), /<h1 id="h">Low Water<\/h1>[\s\S]*<p><em>Removed by the author\. You keep it because you bought it\.<\/em><\/p>\s*<p>SECRET-LOW-WATER/, 'by number then date: the removed one before its replacement, labelled under its heading');
+  assert.match(page(3), /Low Water, retold/);
+  assert.doesNotMatch(page(1) + page(3), /Removed by the author/);
+  const all = [...files.values()].map((b) => new TextDecoder().decode(b)).join('\n');
+  assert.match(all, /This copy has 3 chapters\. 1 more is on the author's site\./, 'the count matches');
+  assert.ok(!all.includes('Zq8vN2kLp4xW7mRt9bYc3d'), 'no personal link');
 });
 
 test('pictures: only from the chapter’s own site, each once', () => {

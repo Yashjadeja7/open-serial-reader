@@ -24,7 +24,7 @@ Notes from building the first Open Serial reader app, from the app maker's point
 17. **A sync that runs while the reader keeps reading** can come back to a Library that changed meanwhile. Merge the result with the current Library (the same reference merge) instead of replacing it, and sync again soon.
 18. **When the account's permission for unlock links changes, the app can't just stop sending them.** A provider treats an app *with* the permission that leaves a link out as removing it. To stop sharing links, sign in again without the permission (7.3.1 then protects the stored links).
 19. **Reuse the EPUB builder.** The spec's `tools/lib/epub.js` runs in the browser unchanged except for its module lines. Feed it only chapters the reader can open, only pictures from the chapter's own site, and the public page as the book's link: an e-book is easy to pass around, so it must never carry a personal link.
-20. **Removed chapters a reader owns** (monetization 6.9) share a number with whatever replaced them. Keep them out of the story list used for counts, "new" and next/previous, and put them back only where the reader browses (the chapter list), ordered by number then date.
+20. **Removed chapters a reader owns** (monetization 6.9) share a number with whatever replaced them. Keep them out of the story list used for counts, "new" and next/previous, and put them back where the reader browses (the chapter list) and in their own e-book, ordered by number then date. The EPUB builder has no field for a line under a chapter heading, so the e-book puts "Removed by the author…" as the chapter's first paragraph; a `note` field per chapter in `tools/lib/epub.js` would be cleaner.
 
 ## Problems and suggestions for the standard
 
