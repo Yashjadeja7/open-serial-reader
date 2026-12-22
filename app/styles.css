@@ -377,8 +377,8 @@ main { max-width: 72rem; margin: 0 auto; padding: 1rem max(1rem, env(safe-area-i
 .summary-teaser { font: italic 1.05rem/1.5 var(--serif); color: var(--muted); }
 
 /* ---------- storage: save for offline, Settings card ---------- */
-.offline-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; flex: 1 1 18rem; min-height: 44px; }
-.offline-panel > button:first-child { flex: none; }
+.offline-panel, .ebook-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; flex: 1 1 18rem; min-height: 44px; }
+.offline-panel > button:first-child, .ebook-panel > button:first-child { flex: none; }
 .offline-state.done { color: var(--good); font-weight: 600; }
 .offline-progress { display: grid; gap: 0.3rem; flex: 1 1 12rem; min-width: 10rem; }
 .offline-progress .progress span { width: 0; transition: width 0.2s; }

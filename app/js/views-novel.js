@@ -13,6 +13,7 @@ import { shareLink } from './lib/share.js';
 import { moveBanner, handleMove, coverTile } from './views-library.js';
 import { bundleSection, isUnchecked, UNCHECKED_WARNING } from './bundle-view.js';
 import { offlinePanel } from './views-storage.js';
+import { ebookPanel } from './views-ebook.js';
 import { removeFiles } from './store.js';
 import { formatDate } from './money.js';
 import { supportSection, restoreButton } from './views-connect.js';
@@ -165,6 +166,7 @@ export async function renderNovel(root, params) {
       shelfPicker(address, root, () => renderNovel(root, params)),
       marksCount(address) ? h('a', { class: 'button', href: link('marks', { a: address }) }, `Your highlights and notes (${marksCount(address)})`) : null,
       loaded.preview ? null : offlinePanel(address, loaded, words),
+      loaded.preview ? null : ebookPanel(address, loaded, words),
     ),
     newsSection(loaded, words),
     chapterList(address, loaded, words, follow, isNew, params),
