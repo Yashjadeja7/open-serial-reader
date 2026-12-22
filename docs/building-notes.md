@@ -16,6 +16,15 @@ Notes from building the first Open Serial reader app, from the app maker's point
 
 10. **Make one folder that runs anywhere.** Put the host's choices (which catalogs, which writing desk) in a settings file the app reads at start, with defaults in the code, so the same folder works with or without a build step. Keep one list of security headers and write each host's own file from it; a test that compares them stops them drifting apart. Hash-based screens (`#/novel?...`) mean no host needs rewrite rules.
 11. **A preview handoff needs `window.opener`.** The writing desk opens the reader in a new window and passes the novel file with `postMessage`. Accept only messages from the window that opened you, answer only to the origin that sent them, and never send `Cross-Origin-Opener-Policy: same-origin` from either app: it silently cuts the link.
+12. **One client info file serves every sign-in.** Buying on an author's site and signing in to a reader account both identify the app by `openserial-client.json` next to `index.html`, and both come back to the app's own address with `?code&state`. Tell them apart by which trip the `state` belongs to (each kept in the tab that started it), clear the code from the address bar before anything else runs, and swap it at once. A copy that can't be sent back to (no address set) can still buy: the author's site shows the unlock link to paste.
+13. **Send token requests as forms.** OAuth token endpoints expect `application/x-www-form-urlencoded`; a JSON body works with some servers and fails with others.
+14. **Check an id_token's signature with WebCrypto, but take the algorithm from the key.** ES256 and RS256 work in every browser; Ed25519 only in newer ones, so treat "this browser can't use that key" as "not checked" rather than "wrong", and still check `iss`, `aud`, `exp` and `nonce` (readers 6.1.1 allows this, since the token came straight from the provider).
+15. **Don't keep a second copy of the Library just to know whether to upload.** A short fingerprint of the last copy both sides agreed on (ignoring `exported` and `app`) is enough to skip unchanged uploads and to answer a `304` without fetching.
+16. **Refresh tokens rotate, so refresh in one tab.** The Web Locks API makes the other tabs wait and then read the new tokens from storage; save the new refresh token before using the new access token.
+17. **A sync that runs while the reader keeps reading** can come back to a Library that changed meanwhile. Merge the result with the current Library (the same reference merge) instead of replacing it, and sync again soon.
+18. **When the account's permission for unlock links changes, the app can't just stop sending them.** A provider treats an app *with* the permission that leaves a link out as removing it. To stop sharing links, sign in again without the permission (7.3.1 then protects the stored links).
+19. **Reuse the EPUB builder.** The spec's `tools/lib/epub.js` runs in the browser unchanged except for its module lines. Feed it only chapters the reader can open, only pictures from the chapter's own site, and the public page as the book's link: an e-book is easy to pass around, so it must never carry a personal link.
+20. **Removed chapters a reader owns** (monetization 6.9) share a number with whatever replaced them. Keep them out of the story list used for counts, "new" and next/previous, and put them back only where the reader browses (the chapter list), ordered by number then date.
 
 ## Problems and suggestions for the standard
 
@@ -83,6 +92,16 @@ Everything works with `application/vnd.openserial+json`, but every app and autho
 ### 16. "Preview before publishing" isn't described (readers, author tools)
 This reader and the Open Serial author app agree on a small message exchange (`open-serial/preview-ready`, `-bundle`, `-opened`, `-failed`, version 1; see `app/js/preview.js`) so an author can see an unpublished novel in a reader app. Other reader and author apps would have to copy it from the code.
 **Suggest:** describe it next to bundles (permanence §5), as optional, with the safety rules: only the opening window, answer only its origin, the same checks as any copy, and never added to the Library on its own.
+
+### 17. The reference provider's forms failed in real browsers (fixed)
+`Referrer-Policy: no-referrer` on every page makes browsers send `Origin: null` with form posts, and the provider refused those as cross-site, so sign-up and sign-in broke in Chromium while interop (with a pretend browser) passed. Fixed in the spec repo (pages now send `same-origin`). Lesson for anyone running end-to-end tests: drive at least one real browser through every form.
+
+### 18. Reviews don't say which ones are "mine" (community 3.2.5)
+`reviewer.id` is a stable public id, and with the reference provider it equals the id_token's `sub`, so an app can find the reader's own review. The spec doesn't promise that they match.
+**Suggest:** say that `reviewer.id` equals the `sub` the provider gives apps, or give apps a "my reviews" address; a `409` with `existing` already helps when posting twice.
+
+### 19. Comments need the host's address in the author app
+The author app only writes `comments` (and `connect`) into a novel when the author set the host's address, so a novel uploaded to a plain web host never has comments even if the author later moves to a host that supports them. Apps can't do anything about it; the author app could explain it next to the setting.
 
 ## What the standard adopted
 
