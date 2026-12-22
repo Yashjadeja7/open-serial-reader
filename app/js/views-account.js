@@ -2,8 +2,8 @@
 // readers come back to after signing in, and the sync itself, which runs when the app opens, soon after
 // a chapter is finished, and at most once a minute while reading (7.1). account.js does the careful parts.
 
-import { h, clear, toast, domainOf } from './dom.js';
-import { state, now, updateLibrary, onLibraryChange } from './app.js';
+import { h, clear, toast } from './dom.js';
+import { state, now, updateLibrary, onLibraryChange, currentRoute } from './app.js';
 import { mergeLibraries } from './lib/library-merge.js';
 import { toNetwork } from './net.js';
 import { ownClient } from './views-connect.js';
@@ -18,6 +18,14 @@ const storageOf = (kind) => {
   }
 };
 const device = () => storageOf('localStorage');
+// The service's site as the reader would type it (with the port, for one on this computer).
+const siteOf = (address) => {
+  try {
+    return new URL(address).host;
+  } catch {
+    return String(address || '');
+  }
+};
 const tab = () => storageOf('sessionStorage');
 
 // ---------- the saved sign-in (this device only) ----------
@@ -173,7 +181,8 @@ function schedule(reason) {
 // Called once at start (main.js).
 export function startAccount() {
   onLibraryChange(schedule);
-  if (signedIn()) syncNow();
+  // (Back from signing in, the sign-in screen syncs with the new sign-in instead.)
+  if (signedIn() && currentRoute().route !== 'signed-in') syncNow();
   // Back to the app after a while away counts as opening it again.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && signedIn() && Date.now() - lastRun > 5 * 60000) syncNow();
@@ -248,13 +257,13 @@ export function accountSection() {
   const status = h('p', { class: 'muted', 'aria-live': 'polite' });
 
   const signedOut = (s) => {
-    const field = h('input', { type: 'text', name: 'provider', inputmode: 'url', autocomplete: 'url', spellcheck: 'false', autocapitalize: 'off', placeholder: 'accounts.example.org', value: s ? domainOf(s.provider.issuer) : '' });
+    const field = h('input', { type: 'text', name: 'provider', inputmode: 'url', autocomplete: 'url', spellcheck: 'false', autocapitalize: 'off', placeholder: 'accounts.example.org', value: s ? siteOf(s.provider.issuer) : '' });
     const keepLinks = h('input', { type: 'checkbox', name: 'private', checked: Boolean(s && s.wantPrivate) });
     const suggested = ((state.config && state.config.providers) || []).filter((p) => typeof p === 'string');
     return [
       h('h2', {}, 'Sync your Library'),
       s && s.problem ? h('p', { class: 'problem' }, A.accountProblem(s.problem)) : h('p', {}, 'Keep your Library, places and marks the same on all your devices and apps, with a free reader account. You pick who looks after it, like choosing an email service.'),
-      suggested.length ? h('p', { class: 'chip-row' }, 'Try: ', suggested.map((p) => h('button', { type: 'button', class: 'chip', onclick: () => ((field.value = domainOf(p)), field.focus()) }, domainOf(p)))) : null,
+      suggested.length ? h('p', { class: 'chip-row' }, 'Try: ', suggested.map((p) => h('button', { type: 'button', class: 'chip', onclick: () => ((field.value = siteOf(p)), field.focus()) }, siteOf(p)))) : null,
       h('label', {}, 'Your account service ', field),
       h('label', { class: 'check' }, keepLinks, 'Also sync links to chapters you unlocked'),
       h('p', { class: 'muted small' }, PRIVATE_WORDS, ' Without this, they stay on this device and in your saved Library file.'),
@@ -267,7 +276,7 @@ export function accountSection() {
 
   const signedInCard = (s) => {
     const privateOk = A.hasScope(s, A.PRIVATE_SCOPE);
-    const where = s.provider.name || domainOf(s.provider.issuer);
+    const where = s.provider.name || siteOf(s.provider.issuer);
     const again = (wantPrivate) => signIn(s.provider.issuer, wantPrivate, status);
     return [
       h('h2', {}, 'Sync your Library'),

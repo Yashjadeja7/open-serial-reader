@@ -1,6 +1,6 @@
 # Serial Reader
 
-The first reader app for the **Open Serial** standard: follow web novels from any author's own site, read them, and keep your Library yourself. No account, no lock-in.
+The first reader app for the **Open Serial** standard: follow web novels from any author's own site, read them, and keep your Library yourself. No account needed, no lock-in.
 
 It is a plain web app (HTML, CSS and JavaScript, no packages) built to **prove the standard works in a real app** before the standard is marked 1.0 final. It follows the "basic reader app" rules (readers §1) and the app-maker guide steps 1–6, plus the reader side of permanence (checking files are genuine, saving and sharing copies).
 
@@ -15,12 +15,14 @@ It is a plain web app (HTML, CSS and JavaScript, no packages) built to **prove t
 - **Hands-free and keyboard reading:** arrow keys and Space turn pages or chapters, letters for bookmark, listen, contents and full screen (`?` lists them); swipe sideways for the next chapter; **Auto** scrolls by itself at a speed you set (a finger on the screen holds it); the screen stays on while you read; full screen where the browser allows.
 - **Buy, gift and restore on the author's own site:** every way to unlock a chapter has its own button (buy the chapter, join a membership, wait for it free, the whole book); the reader pays on the author's site and comes straight back to the chapter, unlocked. Give a novel as a gift and send the link; open a gift link to accept one. **Restore access** brings purchases back on a new phone, or when an unlock link stops working. The app never sees a card.
 - **Comments, the author's own:** read and join the conversation under each chapter and on the novel page, with counts beside paragraphs (tap one to see what readers said there, or select words and press **💬 Comment**). Replies two levels deep, the author highlighted, supporter labels, spoilers hidden until tapped, likes, reporting, and deleting your own. You write first, then sign in on the author's site and come back to post. Novels without comments never get a comment section.
+- **Your Library on every device, if you like:** sign in to a reader account at a service you choose (like choosing an email service), and your Library, places, marks and shelves stay the same on all your devices and apps. Links to chapters you bought only sync if you tick a box. Signed-in readers can **write, change and delete reviews** of a story or a chapter.
+- **What you buy stays yours:** if an author later removes a chapter you bought, it stays in your list, labelled, and still opens.
 - **Highlights, notes, bookmarks and shelves**, saved in your Library file so they move with you.
 - **Read aloud** with the device's voices; recorded readings and voice notes when the author provides them.
 - **Discover** stories in signed catalogs, searched on the device.
 - **Connected to the writing desk:** authors press *Preview in Serial Reader* in the [author app](https://github.com/Yashjadeja7/open-serial-author) to see their novel here, as readers will, before uploading anything. Readers who'd like to write find **Write your own story** in the Library and Settings.
 - **Host it anywhere:** one plain folder, set up with environment variables or a small settings file: Vercel, Netlify, Cloudflare Pages, GitHub Pages, Docker or any web server (see [Host it anywhere](#host-it-anywhere)).
-- **Private by design:** no account, no analytics; nothing leaves the device except requests to authors' own sites.
+- **Private by design:** no account needed, no analytics; nothing leaves the device except requests to authors' own sites (and to the account service, if you sign in to one).
 
 ## Why this exists
 
@@ -79,7 +81,7 @@ Every setting is optional: with none at all, the app shows the live demo's stori
 | `FEATURED_LIST` | `featured` | A reading list shown as "Stories to try" |
 | `CATALOGS` | `catalogs` | Catalog links added the first time Discover opens (`…/catalog.json#key=…` pins the maintainer's key); separate several with commas or spaces |
 | `DIRECTORIES` | `directories` | Directory info addresses whose online search and lists are shown too |
-| `PROVIDERS` | `providers` | Reader-account services whose reviews are shown |
+| `PROVIDERS` | `providers` | Reader-account services suggested under **Sync your Library**, whose reviews are shown |
 | `AUTHOR_APP_URL` | `authorApp` | The writing desk: **Write your own story** links to it, and its previews open without asking |
 | `AUTHOR_APPS` | `authorApps` | Other writing desks whose previews open without asking |
 | `APP_URL` | (writes `openserial-client.json`) | Where this copy lives, like `https://reader.example/` or `https://you.github.io/open-serial-reader/`. Vercel and Netlify fill it in themselves; set it on other hosts. See below |
@@ -101,6 +103,24 @@ Without that file (an upload to a plain web server with no build step, or a test
 How it stays safe: a fresh secret and a random check value for every trip (PKCE S256 and `state`), kept only in that browser tab; the one-time code leaves the address bar at once and is swapped within minutes; the connect page and token address must be on the novel's own site; the reader's existing unlock link is sent only to its own site; sign-in tokens are kept per site and only ever sent back to that site.
 
 What readers buy stays theirs: if the author later deletes a chapter a reader bought, the author's site keeps it in that reader's personal copy marked as removed (monetization 6.9). The app shows it to that reader in its old place, labelled "Removed by the author", still readable and savable for offline, but it no longer counts as part of the story: it's never "new", Next and Previous skip it, and it has no comments or reviews.
+
+### Reader accounts (Library sync and reviews)
+
+**Settings → Sync your Library** signs the reader in to an account service of their choice (readers §6–7): any service running the Open Serial account rules, such as the spec repo's reference provider. The reader types its address or picks one of `providers`. Signing in uses the same `openserial-client.json` as buying, so it works on any copy with `APP_URL` set; the service needs nothing else from you.
+
+- The app checks the service's two small files, signs in with PKCE, `state` and `nonce`, checks that the answer came from that service, and checks the sign-in's signature with the service's published key where the browser can (ES256, RS256 or EdDSA).
+- It syncs when it opens, soon after a chapter is finished, and at most once a minute otherwise: fetch, merge (the spec's reference merge), save only if something changed, and fetch-merge-save again if another device saved in between. One tab at a time does it.
+- Links to chapters the reader bought are only sent if they tick **Also sync links to chapters you unlocked** (off by default, explained in plain words). Without it they never leave the device, and the service keeps any it already has.
+- The service's key is only ever sent to that service. Signing out ends the sign-in there too.
+
+To try it on your computer, run the spec repo's provider and tell the dev server about it:
+
+```
+OPENSERIAL_ISSUER=http://localhost:7200 OPENSERIAL_DEV_LOCALHOST=1 node "../Web novel/provider/server.mjs"
+DEV_PROVIDERS=http://localhost:7200 npm start
+```
+
+`DEV_PROVIDERS` adds it to the suggestions and lets this copy reach a plain `http://localhost` address (a real copy only reaches `https` ones).
 
 ### Connecting the writing desk
 
@@ -132,6 +152,7 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 | `tests/preview.test.js` | "Preview in Serial Reader": only the window that opened the app counts, previews that can't be used are refused in plain words, the writing desk from the settings opens straight away and any other is asked about, "Write your own story" hidden without a desk, a novel being previewed reads from the device even where an older version is online, and pictures from novel files kept on the device. |
 | `tests/hosting.test.js` | Hosting anywhere: settings from environment variables (defaults, lists, "none", typos stop the build), the GitHub Pages workflow reproducing the live demo, one header policy carried by `vercel.json` and `app/_headers` and matching the page's own, Vercel and Netlify set-up, the Docker image using the production server, and that server sending only the app's files with the headers. |
 | `tests/connect.test.js` | Buying, gifts, restoring and signing in on authors' sites: this copy's address and client info (any folder, a second address), the connect page only on the novel's own site, gift links, PKCE against the RFC example, every parameter of the trip and the secret kept in the tab, matching the return by `state`, old trips forgotten, the code swap's exact fields, personal links only sent to and accepted from their own site, sign-in tokens per site, plain words for every problem, client info from `APP_URL`/Vercel/Netlify, and the reference host accepting it. |
+| `tests/account.test.js` | Reader accounts: the address typed, finding the service (every address on its own site), signing in (PKCE, state, nonce, the granted permissions read back), the sign-in checked with real ES256, RS256 and EdDSA keys and every way it can be wrong (another service or app, old, replayed, an algorithm the key doesn't have), refresh tokens rotating, signing out, Library sync against a pretend service (first save, nothing to send, 304, another device saving in between, unlock links never sent or wiped without permission), review requests only to the service, plain words. |
 | `tests/comments.test.js` | Comments: a chapter's own comments before the novel's, none means no section, posting only where the sign-in counts, page and item addresses, the spec's example page, careful reading (broken, repeated, oversized and removed comments), two-level threads (and loops), counts beside paragraphs only for the current version, the text rules (matching the reference host), reading without a token, posting/liking/deleting/reporting with the token only on the comments site, and comment text shown with inline styles only. |
 | `tests/novel-cache.test.js` | A novel the reader opens again is fetched fresh after a minute (the 15-minute rule is only for automatic checks). |
 
@@ -143,13 +164,14 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 4. Go to **Open a link**, open *For testers: sample links*, and tap **An unlock link**. Chapter 4 now opens, and appears under **Unlocked** in your Library.
 5. In **Settings**, press **Save my Library**, then **Add a saved Library** with that file: nothing is lost or doubled.
 6. In a chapter, press **▶ Read aloud**, and try **Aa**: change the colours, font, size and spacing and watch the chapter change behind the panel; choose **Turn pages** and tap the right side of the screen. Select some words to highlight them (pick a colour, add a note), press **🔖 Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **My highlights and notes** in the Library.
-7. On *The Salt Lantern*, chapter 2 (*The Second Path*) has readers' comments at the end: the author's reply is highlighted, a spoiler waits for a tap, and paragraph 15 has a 💬 count beside it. With the spec repo's host running (see step 3), write a comment, press **Sign in and post**, and you come back with your words still there.
-8. Still in a chapter, press **⇣ Auto**: the text scrolls by itself (− and + change the speed; touch the screen to hold it). On a computer, press `?` for the keyboard shortcuts, then try → and Space. On a phone, swipe sideways for the next chapter.
-9. On a novel page, use **Add to a shelf**; open the shelf from the Library and try **Share this shelf**. Open *Alice* chapter 5 after a long break to see **Previously…**.
-10. On *Pride and Prejudice*, press **Save for offline**: all 61 chapters are saved on the device. **Settings → Storage on this device** shows the space used per novel, with **Free up space** (finished chapters and novels you don't follow) and **Remove**.
-11. On *The Salt Lantern* page, open **Read offline or share** and **Save a copy**. Then open http://localhost:8080/dev-sites/down/saltlantern.example to pretend the author's site is down, and reload the novel: it still works from the saved copy, and **Get a backup copy** fetches a checked copy from another site. Bring it back with `/dev-sites/up/saltlantern.example`.
-12. Unusual and hostile novels: open the *edge-case list* link on the Open screen and paste any of its links.
-13. With the [author app](https://github.com/Yashjadeja7/open-serial-author) running and its `READER_APP_URL` pointing here, press **Preview in Serial Reader** on a novel: this app opens in a new window, checks the copy, and shows it with a "Preview from your writing desk" banner. A desk other than the one in the settings is asked about first.
+7. With the spec repo's provider running (see [Reader accounts](#reader-accounts-library-sync-and-reviews)), go to **Settings → Sync your Library**, pick it and sign in (create an account there). Open the app in a second browser and sign in again: your Library arrives. On a novel page, **Review this story**, then **Change it** or **Delete**.
+8. On *The Salt Lantern*, chapter 2 (*The Second Path*) has readers' comments at the end: the author's reply is highlighted, a spoiler waits for a tap, and paragraph 15 has a 💬 count beside it. With the spec repo's host running (see step 3), write a comment, press **Sign in and post**, and you come back with your words still there.
+9. Still in a chapter, press **⇣ Auto**: the text scrolls by itself (− and + change the speed; touch the screen to hold it). On a computer, press `?` for the keyboard shortcuts, then try → and Space. On a phone, swipe sideways for the next chapter.
+10. On a novel page, use **Add to a shelf**; open the shelf from the Library and try **Share this shelf**. Open *Alice* chapter 5 after a long break to see **Previously…**.
+11. On *Pride and Prejudice*, press **Save for offline**: all 61 chapters are saved on the device. **Settings → Storage on this device** shows the space used per novel, with **Free up space** (finished chapters and novels you don't follow) and **Remove**.
+12. On *The Salt Lantern* page, open **Read offline or share** and **Save a copy**. Then open http://localhost:8080/dev-sites/down/saltlantern.example to pretend the author's site is down, and reload the novel: it still works from the saved copy, and **Get a backup copy** fetches a checked copy from another site. Bring it back with `/dev-sites/up/saltlantern.example`.
+13. Unusual and hostile novels: open the *edge-case list* link on the Open screen and paste any of its links.
+14. With the [author app](https://github.com/Yashjadeja7/open-serial-author) running and its `READER_APP_URL` pointing here, press **Preview in Serial Reader** on a novel: this app opens in a new window, checks the copy, and shows it with a "Preview from your writing desk" banner. A desk other than the one in the settings is asked about first.
 
 ## Test novels
 
@@ -185,6 +207,8 @@ app/                 the app (served at /): upload this folder to host it
   js/views-preview.js  the #/preview screen
   js/connect.js      buying, gifts, restoring and signing in on authors' sites: PKCE, state, the code swap, tokens per site
   js/views-connect.js  the buttons, the screen readers come back to, gift links, "Support the author"
+  js/account.js      reader accounts: finding the service, signing in, checking the sign-in, tokens, Library sync, review requests
+  js/views-account.js  "Sync your Library" in Settings, the screen after signing in, when to sync
   js/comments.js     comments: where they are, reading pages safely, threads, paragraph counts, text rules, requests
   js/views-comments.js  comments under chapters and on novel pages, counts beside paragraphs, posting
   js/pictures.js     pictures from novel files and previews, kept on the device and shown when the site has none
@@ -215,7 +239,7 @@ app/                 the app (served at /): upload this folder to host it
   js/text-map.js     links the chapter on screen to its plain text, so highlights can be saved and found again
   js/novel-cache.js  how long a downloaded novel is reused when the reader opens it again
   js/views-*.js      the screens
-server/dev-server.js tiny local server for the app and the test hosts
+server/dev-server.js tiny local server for the app and the test hosts (DEV_HOSTS, DEV_PROVIDERS for real local servers)
 server/static-server.js  the production server (Docker): the app's files with the headers, nothing else
 hosting/headers.json the one header policy for every host
 tools/write-config.mjs   environment variables -> app/config.json (and app/openserial-client.json from APP_URL)
@@ -257,4 +281,4 @@ The app's code is under the **Apache License 2.0**, the same as the code in the 
 
 ## Not done yet
 
-Accounts and Library sync, writing reviews, music for moods, real network peer-to-peer (the app can save and open copies as files, but can't download magnet or similar links), confirming moves by signing key, and re-finding a novel through its author profile when the old host disappears. See the checklist for details.
+Download as e-book, music for moods, real network peer-to-peer (the app can save and open copies as files, but can't download magnet or similar links), confirming moves by signing key, and re-finding a novel through its author profile when the old host disappears. See the checklist for details.
