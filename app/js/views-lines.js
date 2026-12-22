@@ -15,10 +15,9 @@ import { icon } from './icons.js';
 
 const DECK = 12;
 
-// The opening line of a story: worked out once, then remembered on this device.
-export async function openingOf(item) {
-  const known = (state.local.firstLines = state.local.firstLines || {});
-  if (known[item.novel]) return known[item.novel];
+// The start of a story's first chapter: { chapter, blocks } (its paragraphs as elements), or null if it
+// can't be read (locked, gone, or one the author put a warning on).
+export async function startOf(item) {
   const loaded = await getNovel(item.novel);
   if (loaded.error || loaded.gone) return null;
   let first = loaded.entries.chapters[0];
@@ -29,8 +28,16 @@ export async function openingOf(item) {
   if (!first || isLocked(first) || !first.contentAddress || (first.warnings || []).length) return null;
   const got = await loadChapterText(first, { novel: item.novel });
   if (got.error) return null;
-  const blocks = buildText(document, got.text, { chapterAddress: first.contentAddress, imageSrc: (x) => x, pictures: false });
-  const line = firstLine(blocks.filter((b) => b.tagName === 'P' || b.tagName === 'BLOCKQUOTE').map((b) => speakableText(b)));
+  return { chapter: first, chapters: loaded.entries.chapters, blocks: buildText(document, got.text, { chapterAddress: first.contentAddress, imageSrc: (x) => x, pictures: false }) };
+}
+
+// The opening line of a story: worked out once, then remembered on this device.
+export async function openingOf(item) {
+  const known = (state.local.firstLines = state.local.firstLines || {});
+  if (known[item.novel]) return known[item.novel];
+  const start = await startOf(item);
+  if (!start) return null;
+  const line = firstLine(start.blocks.filter((b) => b.tagName === 'P' || b.tagName === 'BLOCKQUOTE').map((b) => speakableText(b)));
   if (!line) return null;
   known[item.novel] = line;
   saveLocalState();

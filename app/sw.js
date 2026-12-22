@@ -12,7 +12,7 @@
 //
 // VERSION and FILES are written by tools/stamp-sw.mjs; a test checks they match the files in app/.
 
-const VERSION = 'b5a626d89910';
+const VERSION = 'd70f59a8ac04';
 const FILES = [
   'alerts-sw.js',
   'fonts/LICENSE.txt',
@@ -104,6 +104,7 @@ const FILES = [
   'js/views-stats.js',
   'js/views-storage.js',
   'js/views-translate.js',
+  'js/views-welcome.js',
   'js/views-you.js',
   'js/zip.js',
   'manifest.webmanifest',

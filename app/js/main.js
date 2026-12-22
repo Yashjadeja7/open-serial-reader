@@ -7,6 +7,7 @@ import { startPwa, sharedLink, install, canInstall, onInstallChange } from './pw
 import { renderLibrary, renderOpen, renderList, startAlertChecks } from './views-library.js';
 import { renderHome } from './views-home.js';
 import { renderLines } from './views-lines.js';
+import { drawWelcome } from './views-welcome.js';
 import { renderYou, renderSettings } from './views-you.js';
 import { renderNovel, renderAuthor } from './views-novel.js';
 import { renderReader, leaveReader } from './views-reader.js';
@@ -48,7 +49,7 @@ const ROUTES = {
 // Which tab a screen belongs to.
 const TAB = { home: 'home', lines: 'home', discover: 'discover', sources: 'discover', library: 'library', open: 'library', list: 'library', shelf: 'library', you: 'you', settings: 'you', stats: 'you', marks: 'you' };
 
-// The front page (static, in index.html) shows at the plain address for someone new, and at #/about.
+// The front page (words in index.html, stories from views-welcome.js) shows at the plain address for someone new, and at #/about.
 function showWelcome() {
   const page = document.documentElement;
   const wanted = currentRoute().route === 'about' || (location.hash.length < 2 && page.dataset.start === 'welcome');
@@ -70,7 +71,7 @@ async function show() {
   if (showWelcome()) {
     root.replaceChildren();
     window.scrollTo(0, 0);
-    return;
+    return drawWelcome();
   }
   drawStreakChip(document.getElementById('streak'));
   for (const a of document.querySelectorAll('.app-nav a')) a.setAttribute('aria-current', a.dataset.route === TAB[route] ? 'page' : 'false');

@@ -33,14 +33,7 @@
         <h1>Web novels, straight from the people who write them.</h1>
         <p>Start one in a tap. No account, no ads, and it works offline.</p>
         <p class="w-go"><a class="button primary" href="#/home">Start reading</a></p>
-        <a class="w-covers" href="#/discover" aria-label="Browse the stories">
-          <img src="welcome/mars.svg" alt="The War of the Worlds" width="300" height="450">
-          <img src="welcome/pride.svg" alt="Pride and Prejudice" width="300" height="450">
-          <img src="welcome/alice.svg" alt="Alice in Wonderland" width="300" height="450">
-          <img src="welcome/sherlock.svg" alt="The Adventures of Sherlock Holmes" width="300" height="450">
-          <img src="welcome/frankenstein.svg" alt="Frankenstein" width="300" height="450">
-          <img src="welcome/time.svg" alt="The Time Machine" width="300" height="450">
-        </a>
+        <div class="w-covers" data-part="covers"></div>
       </section>
       <section class="w-lines">
         <div>
@@ -48,10 +41,10 @@
           <p>You see one sentence. No title, no cover, no stars. Skip it, or turn it over to find out what you just fell for.</p>
           <p><a class="button" href="#/lines">Try First lines</a></p>
         </div>
-        <img class="w-shot" src="welcome/lines.webp" alt="First lines: a single opening sentence filling the screen" width="780" height="1688" loading="lazy">
+        <div class="w-line tone" data-part="line" aria-live="polite"></div>
       </section>
       <section class="w-half">
-        <img class="w-shot" src="welcome/read.webp" alt="A chapter open in the app" width="780" height="1688" loading="lazy">
+        <div class="w-shot w-page" data-part="page" aria-hidden="true"></div>
         <div>
           <h2>Then everything else gets out of the way.</h2>
           <p>Just the words. Tap for fonts, colours, listening, highlights and notes. Tap again and they’re gone.</p>
@@ -62,7 +55,7 @@
           <h2>Follow it. The next chapter finds you.</h2>
           <p>Every new chapter lands in your Library, from any writer’s own website, in one place.</p>
         </div>
-        <img class="w-shot" src="welcome/story.webp" alt="A story’s page, in the colour of its cover" width="780" height="1688" loading="lazy">
+        <div class="w-shot w-story" data-part="story" aria-hidden="true"></div>
       </section>
       <section class="w-asks">
         <h2>Fair questions</h2>

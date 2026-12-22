@@ -62,15 +62,17 @@ test('the page links the manifest and icons, and still has no inline scripts or 
   assert.doesNotMatch(html, /\sstyle="/, 'no inline style');
 });
 
-test('the front page is plain HTML in index.html, its pictures exist, and they stay out of the offline copy', () => {
+test('the front page: its words are in index.html, and every story on it comes from the catalogs, never from the page', () => {
   const html = read('index.html');
   const page = html.slice(html.indexOf('<div class="welcome">'), html.indexOf('<header class="app-bar">'));
   assert.match(page, /<h1>[^<]+<\/h1>/);
   assert.match(page, /href="#\/home"/);
   const pictures = [...page.matchAll(/src="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(pictures.length > 5);
-  for (const p of pictures) assert.ok(fs.existsSync(new URL(p, APP)), p);
-  assert.ok(!shellFiles().some((f) => f.startsWith('welcome/')));
+  assert.deepEqual(pictures, ['icon.svg'], 'no story pictures placed by hand');
+  const parts = [...page.matchAll(/data-part="([^"]+)"/g)].map((m) => m[1]);
+  const code = read('js/views-welcome.js');
+  assert.deepEqual(parts, ['covers', 'line', 'page', 'story']);
+  for (const p of parts) assert.match(code, new RegExp(`part\\('${p}'\\)`), `${p} is filled in`);
   assert.ok(html.indexOf('js/boot.js') < html.indexOf('styles.css'), 'which face to show is decided before anything is drawn');
 });
 
