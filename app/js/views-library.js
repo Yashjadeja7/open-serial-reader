@@ -501,7 +501,8 @@ function backupSection(redraw) {
 
 export function exportLibraryFile() {
   // Reading stats ride along as an extension keyed by this app's own address (spec README, V5).
-  const data = { ...L.exportLibrary(state.lib, { now: now() }), extensions: { [STATS_EXTENSION]: exportStats() } };
+  const base = L.exportLibrary(state.lib, { now: now() });
+  const data = { ...base, extensions: { ...(base.extensions || {}), [STATS_EXTENSION]: exportStats() } };
   const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
   const a = h('a', { href: URL.createObjectURL(blob), download: 'library.json' });
   document.body.appendChild(a);

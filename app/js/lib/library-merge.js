@@ -119,6 +119,23 @@ function mergeLibraries(a, b, { now = new Date().toISOString(), tombstoneDays = 
   const shelves = mergeById(a.shelves, b.shelves, now, tombstoneDays);
   if (annotations.length) out.annotations = annotations;
   if (shelves.length) out.shelves = shelves;
+  const extensions = mergeExtensions(a, b);
+  if (extensions) out.extensions = extensions;
+  return out;
+}
+
+// §8.10: keep every extension, even unknown ones; per key, the copy exported later wins (ties as 8.7).
+function mergeExtensions(a, b) {
+  const ea = a.extensions && typeof a.extensions === 'object' ? a.extensions : {};
+  const eb = b.extensions && typeof b.extensions === 'object' ? b.extensions : {};
+  const keys = [...new Set([...Object.keys(ea), ...Object.keys(eb)])].sort();
+  if (!keys.length) return undefined;
+  const out = {};
+  for (const k of keys) {
+    if (!(k in eb)) out[k] = ea[k];
+    else if (!(k in ea)) out[k] = eb[k];
+    else out[k] = pick(ea[k], a.exported, eb[k], b.exported);
+  }
   return out;
 }
 

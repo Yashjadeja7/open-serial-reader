@@ -265,3 +265,15 @@ test('problems in plain words', () => {
     assert.doesNotMatch(A.accountProblem(code), /\b(JSON|token|OIDC|OpenID|scope|ETag|412|URL|issuer|nonce)\b/i, code);
   }
 });
+
+test('sync: other apps\u2019 extensions travel on (readers 8.10); this app\u2019s reading stats never reach the account', async () => {
+  const STATS = 'https://github.com/Yashjadeja7/open-serial-reader/blob/main/docs/reading-stats.md';
+  const OTHER = 'https://other-app.example/ext/v1';
+  const server = libraryServer({ privateOk: true });
+  server.otherDevice(() => ({ ...lib([{ novel: 'https://a.example/novel.json', followed: T(1), updated: T(1) }]), exported: T(1), extensions: { [OTHER]: { theme: 'sepia' }, [STATS]: { leaked: true } } }));
+  const local = { ...lib([{ novel: 'https://b.example/novel.json', followed: T(2), updated: T(2) }]), extensions: { [STATS]: { days: 3 } } };
+  const done = await A.syncLibrary(local, { fresh: true }, server.call, { privateOk: true, now: T(3) });
+  assert.equal(done.uploaded, true);
+  assert.deepEqual(server.stored.extensions, { [OTHER]: { theme: 'sepia' } }, 'the other app\u2019s extension is kept; stats are not uploaded');
+  assert.deepEqual(done.library.extensions, { [OTHER]: { theme: 'sepia' } }, 'and stats are not kept in the Library itself');
+});

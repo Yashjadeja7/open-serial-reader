@@ -13,7 +13,7 @@
 // The provider's tokens go to the provider only (6.4): every request here is checked against its site.
 
 import { mergeLibraries } from './lib/library-merge.js';
-import { exportLibrary } from './library.js';
+import { exportLibrary, othersExtensions } from './library.js';
 import { randomText, challengeFor } from './connect.js';
 
 export const SCOPE = 'openid profile openserial:library openserial:reviews';
@@ -342,8 +342,9 @@ export async function syncLibrary(local, mark, call, { privateOk = false, now = 
     if (got.error) return { error: got.error };
     if (got.status === 200) {
       if (!looksLikeLibrary(got.data)) return { error: 'bad-answer' };
-      const { exported, app, ...merged } = mergeLibraries(lib, got.data, { now });
-      const next = { ...merged, follows: merged.follows, authors: merged.authors || [] };
+      const { exported, app, extensions, ...merged } = mergeLibraries(lib, got.data, { now });
+      const kept = othersExtensions(extensions); // other apps' extensions travel on; never this app's stats
+      const next = { ...merged, ...(kept ? { extensions: kept } : {}), follows: merged.follows, authors: merged.authors || [] };
       if (fingerprint(next) !== fingerprint(lib)) changedHere = true;
       lib = next;
       base = got.etag || null;
