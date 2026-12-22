@@ -5,7 +5,7 @@
 // `doc` is passed in (the page's document in the browser, a tiny fake in tests) so the exact
 // same code is tested against the shared text vectors.
 
-import { parse, parseNote, sameOrigin } from './lib/serial-markdown.js';
+import { parse, parseNote, parseInline, sameOrigin } from './lib/serial-markdown.js';
 
 function inline(doc, nodes, parent, opts) {
   for (const n of nodes) {
@@ -118,6 +118,24 @@ export function buildBlocks(doc, blocks, opts = {}) {
 
 export const buildText = (doc, text, opts) => buildBlocks(doc, parse(text), opts);
 export const buildNote = (doc, text, opts) => buildBlocks(doc, parseNote(text), opts);
+
+// A reader's comment (community 2.5.1): paragraphs, line breaks and inline styles only. Links,
+// headings and pictures stay plain text, even if a site sends them.
+export function buildComment(doc, text) {
+  return String(text || '')
+    .replace(/\r\n?/g, '\n')
+    .split(/\n[ \t]*\n/)
+    .filter((p) => p.trim())
+    .slice(0, 200)
+    .map((para) => {
+      const p = doc.createElement('p');
+      para.split('\n').forEach((line, i) => {
+        if (i) p.appendChild(doc.createElement('br'));
+        inline(doc, parseInline(line, null, { allowLinks: false }), p, {});
+      });
+      return p;
+    });
+}
 
 // What read-aloud should say for one block: the text, and picture descriptions (readers 4.2).
 export function speakableText(el) {

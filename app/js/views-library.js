@@ -1,16 +1,28 @@
 // The Library home (readers 3.2), the "Open a link" screen, and Settings (with Library export/import).
 
-import { h, clear, toast } from './dom.js';
+import { notificationsAvailable, badgeAvailable, permission, backgroundChecks, turnOn, turnOff, saveWatchList, showBadge, announceNew } from './alerts.js';
+import * as T from './library-tools.js';
+import { readingCard, exportStats, importStats } from './views-stats.js';
+import { STATS_EXTENSION } from './stats.js';
+import { h, clear, toast, domainOf } from './dom.js';
 import { state, now, link, go, message, updateLibrary, updateSettings, saveLocalState, getNovel, metaEntries } from './app.js';
 import * as L from './library.js';
 import { openLink } from './open-link.js';
+import { parseGiftLink, connectAddresses } from './connect.js';
+import { startTrip } from './views-connect.js';
+import { accountSection } from './views-account.js';
 import { canCheck, afterCheck } from './checker.js';
 import { fetchFile, parseJson, toNetwork } from './net.js';
 import { getProfile, getFile } from './service.js';
-import { ratingInfo } from './novel.js';
+import { ratingInfo, byOrder } from './novel.js';
 import { voices, speechAvailable, onVoicesChanged } from './speech.js';
 import { openBundleFile } from './bundle-view.js';
 import { shelvesSection, marksCount } from './views-marks.js';
+import { storageSection } from './views-storage.js';
+import { readingSettingsCard } from './views-display.js';
+import { canInstall, install, isInstalled, installsFromShareMenu, onInstallChange } from './pwa.js';
+import { writingDesk } from './preview.js';
+import { canKeepScreenOn } from './screen.js';
 
 const SAMPLES = [
   ['The Salt Lantern (author web page)', 'https://saltlantern.example/'],
@@ -24,6 +36,9 @@ const SAMPLES = [
 
 export async function openAndGo(input, statusEl) {
   if (statusEl) clear(statusEl, h('span', { class: 'muted' }, 'Opening…'));
+  // A gift link someone sent: the author's connect page with a gift code (monetization 7.7).
+  const gift = parseGiftLink(input);
+  if (gift) return offerGift(gift, statusEl);
   const result = await openLink(input);
   if (result.error) {
     if (statusEl) clear(statusEl, h('p', { class: 'problem', role: 'alert' }, message(result.error)));
@@ -44,6 +59,25 @@ export async function openAndGo(input, statusEl) {
   state.novels.delete(result.address);
   if (result.entry) return go('read', { a: result.address, e: result.entry, p: result.paragraph });
   return go('novel', { a: result.address });
+}
+
+async function offerGift(gift, statusEl) {
+  const say = (...c) => (statusEl ? clear(statusEl, ...c) : null);
+  const loaded = await getNovel(gift.novel);
+  if (loaded.error) return say(h('p', { class: 'problem', role: 'alert' }, message(loaded.error)));
+  const d = loaded.data;
+  const connect = connectAddresses(d, loaded.address);
+  // The gift must come from the novel's own connect page, or it isn't the author's gift.
+  if (!connect || connect.page !== gift.page) return say(h('p', { class: 'problem', role: 'alert' }, "This gift link isn't from the novel's own site, so it can't be trusted."));
+  say(
+    h(
+      'div',
+      { class: 'card gift-card' },
+      h('h2', {}, '🎁 A gift for you'),
+      h('p', {}, `Someone gave you ${d.title ? `“${d.title}”` : 'a novel'}. Accept it on the author's site (${domainOf(loaded.address)}); you won't pay anything.`),
+      h('p', { class: 'button-row' }, h('button', { type: 'button', class: 'primary', onclick: () => startTrip(loaded.address, d, { action: 'unlock', gift: gift.gift, back: link('novel', { a: loaded.address }) }) }, 'Accept the gift'), h('a', { class: 'button', href: link('novel', { a: loaded.address }) }, 'See the novel first')),
+    ),
+  );
 }
 
 function openBox({ autofocus } = {}) {
@@ -77,10 +111,6 @@ export function renderOpen(root, params) {
   if (params.link) openAndGo(params.link, root.querySelector('.open-status'));
 }
 
-// "Stories to try": a reading list chosen by whoever runs this app: config.json { "featured": "<list address>" }, else FEATURED_LIST below.
-// Locally it's the test list of public-domain classics; a real app would point at its own list.
-export const FEATURED_LIST = 'https://library.example/featured.json';
-
 async function loadList(address) {
   const res = await getFile(address);
   const list = res.ok ? parseJson(res.text) : null;
@@ -106,12 +136,30 @@ function listItems(list) {
   );
 }
 
+// "Stories to try": a reading list chosen by whoever runs this app (config.json "featured", config.js).
+// Locally it's the test list of public-domain classics.
 function discover() {
   const box = h('section', { class: 'discover' });
-  loadList((state.config && state.config.featured) || FEATURED_LIST).then((list) => {
+  if (!state.config.featured) return box;
+  loadList(state.config.featured).then((list) => {
     if (list && list.items.length) clear(box, h('h2', {}, list.title || 'Stories to try'), list.description ? h('p', { class: 'muted' }, list.description) : null, listItems(list));
   });
   return box;
+}
+
+// The sister app for writers, if this copy of the app points to one (config.json "authorApp").
+function writeYourOwn(long = false) {
+  const desk = writingDesk(state.config);
+  if (!desk) return null;
+  const open = (words, cls) => h('a', { class: cls, href: desk, target: '_blank', rel: 'noopener' }, words);
+  if (!long) return h('p', { class: 'write-own small' }, 'Like writing? ', open('Write your own story ↗'));
+  return h(
+    'section',
+    { class: 'card write-own' },
+    h('h2', {}, 'Write your own story'),
+    h('p', { class: 'muted' }, "The writing desk is Serial Reader's sister app for writers. Write your chapters, see them here as readers will, then put your novel online on your own website. It's free and needs no account."),
+    open('Open the writing desk ↗', 'button'),
+  );
 }
 
 export async function renderList(root, params) {
@@ -179,7 +227,16 @@ async function checkFollowed(force) {
     changed = true;
   }
   saveLocalState();
+  if (changed) await announceNew().catch(() => {});
+  saveWatchList();
   return changed;
+}
+
+// While the app is open with alerts on, look every 30 minutes (only due novels are asked, as always).
+export function startAlertChecks() {
+  setInterval(() => {
+    if (state.settings.alerts && document.visibilityState === 'hidden') checkFollowed(false);
+  }, 30 * 60e3);
 }
 
 export function handleMove(address, moved) {
@@ -245,6 +302,7 @@ function draw(root) {
     for (const e of L.unlockedEntries(f, entries, seen)) unlocked.push({ f, e });
   }
   fresh.sort((a, b) => Date.parse(b.e.published) - Date.parse(a.e.published));
+  showBadge(fresh.filter(({ e }) => e.type !== 'notice').length);
 
   const moves = follows.filter((f) => state.local.moves[f.novel]);
   const authorNews = Object.entries(state.local.authorNovels).flatMap(([profile, v]) => (v.fresh || []).map((n) => ({ profile, novel: n, name: v.name })));
@@ -252,6 +310,7 @@ function draw(root) {
   clear(
     root,
     h('div', { class: 'library-head' }, h('h1', {}, 'Library'), follows.length ? h('button', { type: 'button', onclick: () => checkFollowed(true).then(() => draw(root)) }, 'Check for new chapters') : null),
+    readingCard(),
     !follows.length
       ? h(
           'section',
@@ -260,6 +319,7 @@ function draw(root) {
           h('ol', { class: 'steps' }, h('li', {}, 'Find a story you like on its author\'s website.'), h('li', {}, 'Copy the page\'s link and paste it below.'), h('li', {}, 'Press ', h('strong', {}, 'Follow'), '. New chapters will show up here.')),
           openBox(),
           h('p', { class: 'muted small' }, 'No account needed. Everything stays on this device unless you save it.'),
+          writeYourOwn(),
           discover(),
         )
       : null,
@@ -279,34 +339,82 @@ function draw(root) {
         )
       : null,
     unlocked.length ? h('section', {}, h('h2', {}, 'Unlocked'), h('ul', { class: 'list new-list card' }, unlocked.map(({ f, e }) => h('li', {}, h('a', { href: link('read', { a: f.novel, e: e.id }) }, h('span', { class: 'tag unlocked' }, entryName(f.novel, e)), ' ', e.title, h('span', { class: 'muted' }, ` · ${novelTitle(f.novel)}`)))))) : null,
-    follows.length
-      ? h(
-          'section',
-          {},
-          h('h2', {}, 'Following'),
-          h(
-            'div',
-            { class: 'shelf' },
-            follows.map((f) => {
-              const m = state.local.meta[f.novel] || {};
-              const c = state.local.checks[f.novel] || {};
-              const note = m.gone || c.status === 'gone' ? 'No longer available' : c.status === 'unavailable' ? 'Not available' : c.status === 'retrying' ? "Couldn't check recently" : null;
-              const pct = novelProgress(f);
-              return h(
-                'a',
-                { class: 'shelf-item', href: link('novel', { a: f.novel }) },
-                cover(f.novel),
-                h('span', { class: 'shelf-title' }, novelTitle(f.novel)),
-                pct !== null ? h('span', { class: 'progress', role: 'img', 'aria-label': `${pct}% read` }, h('span', { style: `width:${pct}%` })) : null,
-                note ? h('span', { class: 'muted small' }, note) : pct !== null ? h('span', { class: 'muted small' }, pct ? `${pct}% read` : 'Not started') : null,
-              );
-            }),
-          ),
-        )
-      : null,
+    follows.length ? followingSection(follows) : null,
     follows.length || L.followedNovels(state.lib).length ? shelvesSection(() => draw(root)) : null,
     marksCount() ? h('section', {}, h('h2', {}, 'Highlights and notes'), h('a', { class: 'button', href: link('marks') }, `🖍 My highlights and notes (${marksCount()})`)) : null,
     backupSection(() => draw(root)),
+  );
+}
+
+// "Following": every followed novel, with search, sort, filters and a grid or list (library-tools.js).
+// Typing in the search redraws only the results, so the field keeps its focus.
+function followingSection(follows) {
+  const rows = follows.map((f) => ({ f, row: T.libraryRow(f, state.local.meta[f.novel], metaEntries(f.novel), state.local.seen[f.novel]) }));
+  const s = () => state.settings; // read fresh: updateSettings replaces the object
+  let query = '';
+  const tools = rows.length >= 3;
+  const results = h('div', { class: 'following-results', 'aria-live': 'polite' });
+  const filterBox = h('div', { class: 'choice-group library-filters', role: 'group', 'aria-label': 'Show' });
+  const viewBox = h('div', { class: 'view-toggle', role: 'group', 'aria-label': 'Show as' });
+
+  function item(row) {
+    const m = state.local.meta[row.novel] || {};
+    const c = state.local.checks[row.novel] || {};
+    const note = m.gone || c.status === 'gone' ? 'No longer available' : c.status === 'unavailable' ? 'Not available' : c.status === 'retrying' ? "Couldn't check recently" : null;
+    const pct = row.progress;
+    const badge = row.fresh ? h('span', { class: 'unread-badge', 'aria-hidden': 'true' }, row.fresh > 99 ? '99+' : String(row.fresh)) : null;
+    const bar = pct !== null ? h('span', { class: 'progress', role: 'img', 'aria-label': `${pct}% read` }, h('span', { style: `width:${pct}%` })) : null;
+    const words = (m.words || 'Chapters').toLowerCase();
+    const where = note || (pct === null ? null : row.read >= row.total ? 'Finished' : row.read ? `${row.read} of ${row.total} ${words} read` : row.started ? 'Started' : 'Not started');
+    if (s().libraryView === 'list') {
+      return h(
+        'a',
+        { class: 'library-row', href: link('novel', { a: row.novel }) },
+        h('span', { class: 'row-cover' }, cover(row.novel), badge),
+        h('span', { class: 'row-text' }, h('strong', {}, row.title), row.authors.length ? h('span', { class: 'muted small' }, row.authors.join(', ')) : null, bar, h('span', { class: 'muted small' }, where, row.fresh ? h('span', { class: 'tag new' }, `${row.fresh} new`) : null)),
+      );
+    }
+    return h('a', { class: 'shelf-item', href: link('novel', { a: row.novel }) }, h('span', { class: 'shelf-cover' }, cover(row.novel), badge), h('span', { class: 'shelf-title' }, row.title), bar, where ? h('span', { class: 'muted small' }, pct && !note && row.read < row.total ? `${pct}% read` : where) : null, row.fresh ? h('span', { class: 'visually-hidden' }, `${row.fresh} new`) : null);
+  }
+
+  function drawResults() {
+    const list = T.arrange(rows.map((r) => r.row), { query, sort: s().librarySort, filter: tools ? s().libraryFilter : 'all' });
+    const counts = T.filterCounts(rows.map((r) => r.row), query);
+    if (tools)
+      clear(
+        filterBox,
+        T.FILTERS.map(([id, label]) =>
+          h('button', { type: 'button', class: 'choice', 'aria-pressed': String(id === s().libraryFilter), onclick: () => (updateSettings({ libraryFilter: id }), drawResults()) }, label, id === 'all' ? null : h('span', { class: 'count' }, ` ${counts[id]}`)),
+        ),
+      );
+    clear(
+      viewBox,
+      T.VIEWS.map((v) => h('button', { type: 'button', class: 'choice', 'aria-pressed': String(v === s().libraryView), 'aria-label': v === 'grid' ? 'Covers' : 'List', title: v === 'grid' ? 'Covers' : 'List', onclick: () => (updateSettings({ libraryView: v }), drawResults()) }, v === 'grid' ? '▦' : '☰')),
+    );
+    clear(
+      results,
+      list.length
+        ? h('div', { class: s().libraryView === 'list' ? 'library-list card' : 'shelf' }, list.map(item))
+        : h(
+            'div',
+            { class: 'empty' },
+            h('strong', {}, query ? `Nothing matches "${query}"` : 'Nothing here'),
+            h('button', { type: 'button', onclick: () => { query = ''; search.value = ''; updateSettings({ libraryFilter: 'all' }); drawResults(); } }, 'Show everything'),
+          ),
+      h('p', { class: 'visually-hidden' }, `${list.length} of ${rows.length} novels shown`),
+    );
+  }
+
+  const search = h('input', { type: 'search', class: 'library-search', placeholder: 'Search by title, author or tag', 'aria-label': 'Search your Library', oninput: (ev) => { query = ev.target.value; drawResults(); } });
+  const sort = h('label', { class: 'library-sort' }, h('span', { class: 'muted small' }, 'Sort'), h('select', { onchange: (ev) => (updateSettings({ librarySort: ev.target.value }), drawResults()) }, T.SORTS.map(([id, label]) => h('option', { value: id, selected: id === s().librarySort }, label))));
+  drawResults();
+  return h(
+    'section',
+    { class: 'following' },
+    h('div', { class: 'following-head' }, h('h2', {}, 'Following', h('span', { class: 'muted count-note' }, ` ${rows.length}`)), viewBox),
+    tools ? h('div', { class: 'library-tools' }, search, sort) : null,
+    tools ? filterBox : null,
+    results,
   );
 }
 
@@ -319,20 +427,21 @@ function dismissAuthorNews(n, root) {
 
 // How much of a novel the reader has finished, as a whole percentage (null if unknown).
 function novelProgress(f) {
-  const chapters = metaEntries(f.novel).filter((e) => e.type !== 'notice');
+  const chapters = metaEntries(f.novel).filter((e) => e.type !== 'notice' && !e.removed);
   if (!chapters.length) return null;
   return Math.round((chapters.filter((e) => L.isRead(f, e)).length / chapters.length) * 100);
 }
 
 function continueCard(f, big = false) {
   const entries = metaEntries(f.novel);
-  const story = entries.filter((x) => x.type !== 'notice').sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity));
+  const story = entries.filter((x) => x.type !== 'notice').sort(byOrder);
   let e = entries.find((x) => x.id === f.progress.entry);
   let pct = Math.round((f.progress.position || 0) * 100);
   let upNext = false;
   // Finished this chapter? Offer the next one instead of the end of the old one.
   if (e && L.isRead(f, e) && pct >= 90) {
-    const next = story[story.findIndex((x) => x.id === e.id) + 1];
+    // The next one in the story (never one the author removed, monetization 6.9).
+    const next = story.slice(story.findIndex((x) => x.id === e.id) + 1).find((x) => !x.removed);
     if (next) {
       e = next;
       pct = 0;
@@ -391,7 +500,9 @@ function backupSection(redraw) {
 }
 
 export function exportLibraryFile() {
-  const data = L.exportLibrary(state.lib, { now: now() });
+  // Reading stats ride along as an extension keyed by this app's own address (spec README, V5).
+  const base = L.exportLibrary(state.lib, { now: now() });
+  const data = { ...base, extensions: { ...(base.extensions || {}), [STATS_EXTENSION]: exportStats() } };
   const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
   const a = h('a', { href: URL.createObjectURL(blob), download: 'library.json' });
   document.body.appendChild(a);
@@ -410,6 +521,7 @@ export async function importLibraryFile(file, status, redraw) {
     clear(status, h('span', { class: 'problem' }, message(result.error)));
     return;
   }
+  importStats(incoming.extensions && incoming.extensions[STATS_EXTENSION]);
   // Import merges, never replaces (5.3).
   const before = new Map(state.lib.follows.map((f) => [f.novel, f.private]));
   updateLibrary(() => result.library);
@@ -436,14 +548,16 @@ export function renderSettings(root) {
   clear(
     root,
     h('h1', {}, 'Settings'),
+    readingSettingsCard(),
     h(
       'section',
       { class: 'card form' },
       h('h2', {}, 'Reading'),
-      h('label', {}, 'Theme ', select('theme', s.theme, [['system', 'Same as my device'], ['light', 'Light'], ['dark', 'Dark']], (v) => updateSettings({ theme: v }))),
-      h('label', {}, 'Text size ', h('input', { type: 'range', min: '0.8', max: '1.6', step: '0.1', value: s.textSize, oninput: (ev) => updateSettings({ textSize: Number(ev.target.value) }) })),
       check('Show pictures in chapters', 'pictures'),
       check('Show novels for adults (18+) and novels with an unknown rating', 'showAdult'),
+      canKeepScreenOn() ? [check('Keep the screen on while reading', 'keepScreenOn'), h('p', { class: 'muted small' }, 'It can still sleep after 10 minutes without a touch, unless the chapter is being read aloud or is scrolling by itself.')] : null,
+      h('p', {}, h('a', { href: link('stats') }, 'Your reading: time, streak and a daily goal')),
+      matchMedia('(hover: hover) and (pointer: fine)').matches ? h('p', { class: 'muted small' }, 'While reading, press ', h('kbd', {}, '?'), ' to see the keyboard shortcuts.') : null,
       h('label', {}, 'Show prices in ', select('currency', s.currency, [['', 'My region'], ['INR', 'Indian rupees'], ['USD', 'US dollars'], ['EUR', 'Euros'], ['GBP', 'British pounds']], (v) => updateSettings({ currency: v }))),
     ),
     h(
@@ -452,9 +566,12 @@ export function renderSettings(root) {
       h('h2', {}, 'Read aloud'),
       speechAvailable() ? null : h('p', { class: 'problem' }, "This browser can't read aloud."),
       h('label', {}, 'Voice ', voiceSelect),
-      h('label', {}, 'Speed ', h('input', { type: 'range', min: '0.6', max: '1.8', step: '0.1', value: s.rate, oninput: (ev) => updateSettings({ rate: Number(ev.target.value) }) })),
+      h('label', {}, 'Speed ', h('input', { type: 'range', min: '0.6', max: '2', step: '0.1', value: s.rate, oninput: (ev) => updateSettings({ rate: Number(ev.target.value) }) })),
       check("Also read the author's notes", 'readNotesAloud'),
+      check('Keep going into the next chapter', 'listenContinue'),
+      h('p', { class: 'muted small' }, 'While listening, tap ⋯ for a sleep timer and the same choices.'),
     ),
+    installSection(),
     h(
       'section',
       { class: 'card form' },
@@ -463,8 +580,65 @@ export function renderSettings(root) {
       h('button', { type: 'button', onclick: () => registerFollowLinks(status) }, 'Open Follow buttons with this app'),
       status,
     ),
+    alertsSection(),
+    accountSection(),
+    storageSection(),
     backupSection(() => renderSettings(root)),
+    writeYourOwn(true),
   );
+}
+
+// New chapter alerts: asked for only when the reader presses the button (alerts.js).
+function alertsSection() {
+  const body = h('div', {});
+  const status = h('p', { class: 'small', role: 'status' });
+  const draw = async () => {
+    const on = state.settings.alerts && permission() === 'granted';
+    const bg = on ? await backgroundChecks() : null;
+    clear(
+      body,
+      !notificationsAvailable()
+        ? h('p', {}, "This browser can't show alerts. New chapters still show up in your Library.")
+        : on
+          ? [
+              h('p', {}, h('strong', {}, '✓ Alerts are on.')),
+              h('p', { class: 'muted small' }, bg === 'background' ? "Your device checks the novels you follow about twice a day, straight with each author's site, even when the app is closed." : "This browser only lets the app check while it's open (in any tab). Installed from Chrome or Edge, it can also check when it's closed."),
+              h('button', { type: 'button', onclick: async () => { await turnOff(); status.textContent = 'Alerts are off.'; draw(); } }, 'Turn off alerts'),
+            ]
+          : permission() === 'denied'
+            ? h('p', {}, "Alerts are blocked for this app. To get them, allow notifications for this site in your browser's settings, then come back here.")
+            : [
+                h('p', {}, 'Get a notification when a novel you follow has a new chapter.'),
+                h('p', { class: 'muted small' }, "Your device does the checking, straight with each author's site. Nothing about you is sent anywhere else."),
+                h('button', { type: 'button', class: 'primary', onclick: async () => {
+                  const r = await turnOn();
+                  status.textContent = r.ok ? '' : r.error === 'blocked' ? 'Alerts were blocked. You can allow them in your browser settings.' : r.error === 'unsupported' ? "This browser can't show alerts." : 'Alerts stay off.';
+                  draw();
+                } }, 'Turn on alerts'),
+              ],
+      badgeAvailable() ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: state.settings.alertsBadge !== false, onchange: (ev) => { updateSettings({ alertsBadge: ev.target.checked }); if (!ev.target.checked) showBadge(0); saveWatchList(); } }), 'Show the number of new chapters on the app icon') : null,
+    );
+  };
+  draw();
+  return h('section', { class: 'card form' }, h('h2', {}, 'New chapter alerts'), body, status);
+}
+
+// Installing gives the app its own icon and window, and makes it open without internet.
+function installSection() {
+  if (isInstalled()) return null;
+  const body = h('div', {});
+  const draw = () =>
+    clear(
+      body,
+      canInstall()
+        ? h('button', { type: 'button', class: 'primary', onclick: () => install() }, 'Install app')
+        : installsFromShareMenu()
+          ? h('p', {}, 'On iPhone or iPad: in Safari, tap ', h('strong', {}, 'Share'), ', then ', h('strong', {}, 'Add to Home Screen'), '.')
+          : h('p', { class: 'muted small' }, "If your browser offers it, use its menu: Install app, or Add to Home screen. Some browsers can't install apps."),
+    );
+  draw();
+  const stop = onInstallChange(() => (body.isConnected ? draw() : stop()));
+  return h('section', { class: 'card' }, h('h2', {}, 'Install the app'), h('p', {}, 'Get Serial Reader on your home screen or desktop, in its own window. It opens even without internet.'), body);
 }
 
 function registerFollowLinks(status) {

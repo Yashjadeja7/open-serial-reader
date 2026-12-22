@@ -1,9 +1,9 @@
 // The novel page (app-maker step 2) with its chapter list (step 3), and the author profile.
 
 import { h, clear, externalLink, toast } from './dom.js';
-import { state, now, link, go, message, updateLibrary, saveLocalState, getNovel } from './app.js';
+import { state, now, link, go, message, updateLibrary, saveLocalState, getNovel, setPreview } from './app.js';
 import * as L from './library.js';
-import { kindWords, ratingInfo, statusLabel, roleLabel, linkType, relLabel, textDirection, groupByVolume, entryLabel, isLocked, isVerifiedBy, translationIsOfficial, chapterCount as countChapters, licenseInWords, rightsContact } from './novel.js';
+import { kindWords, ratingInfo, statusLabel, roleLabel, linkType, relLabel, textDirection, groupByVolume, inReadingOrder, entryLabel, isLocked, isVerifiedBy, translationIsOfficial, chapterCount as countChapters, licenseInWords, rightsContact } from './novel.js';
 import { shelfPicker, marksCount } from './views-marks.js';
 import { reviewsSection } from './views-reviews.js';
 import { getProfile, getFile, loadNotice } from './service.js';
@@ -12,7 +12,13 @@ import { buildText } from './text-view.js';
 import { shareLink } from './lib/share.js';
 import { moveBanner, handleMove, coverTile } from './views-library.js';
 import { bundleSection, isUnchecked, UNCHECKED_WARNING } from './bundle-view.js';
+import { offlinePanel } from './views-storage.js';
+import { ebookPanel } from './views-ebook.js';
+import { findPanel } from './views-find.js';
+import { removeFiles } from './store.js';
 import { formatDate } from './money.js';
+import { supportSection, restoreButton } from './views-connect.js';
+import { commentsPanel } from './views-comments.js';
 
 const resolve = (l, base) => {
   try {
@@ -128,6 +134,7 @@ export async function renderNovel(root, params) {
   clear(
     root,
     moveBanner(address, () => renderNovel(root, params)),
+    previewBanner(address, loaded, () => (following ? renderNovel(root, params) : go('library'))),
     problemsBox(loaded),
     h(
       'header',
@@ -159,14 +166,19 @@ export async function renderNovel(root, params) {
       { class: 'novel-extras' },
       shelfPicker(address, root, () => renderNovel(root, params)),
       marksCount(address) ? h('a', { class: 'button', href: link('marks', { a: address }) }, `Your highlights and notes (${marksCount(address)})`) : null,
+      loaded.preview ? null : offlinePanel(address, loaded, words),
+      loaded.preview ? null : ebookPanel(address, loaded, words),
     ),
     newsSection(loaded, words),
+    loaded.preview ? null : findPanel(address, loaded, words),
     chapterList(address, loaded, words, follow, isNew, params),
+    loaded.preview ? null : supportSection(address, d, { owned: Boolean(follow && follow.private) }),
     reviewsSection(d, base, loaded.entries.chapters, words),
+    loaded.preview ? null : commentsPanel({ address, d })?.el,
     glossarySection(address, d, base, loaded, follow),
     connectedNovels(address, d, base),
     d.links && d.links.length ? h('section', {}, h('h2', {}, 'Links'), h('ul', { class: 'list' }, d.links.slice(0, 20).map((l) => l && l.url && /^https:/.test(l.url) ? h('li', {}, h('span', { class: 'tag' }, linkType(l.type)), ' ', externalLink(l.url, l.title || l.url)) : null))) : null,
-    bundleSection(address, loaded),
+    loaded.preview ? null : bundleSection(address, loaded),
     rightsSection(d),
   );
 }
@@ -208,14 +220,37 @@ function goneView(root, address, d) {
   );
 }
 
+// A novel sent from the author's writing desk (views-preview.js), shown from this device until they stop it.
+function previewBanner(address, loaded, after) {
+  if (!loaded.preview) return null;
+  const stop = async () => {
+    setPreview(address, false);
+    await removeFiles((info) => info.preview && info.novel === address);
+    after();
+  };
+  return h(
+    'div',
+    { class: 'banner preview-banner', role: 'note' },
+    h('p', {}, h('strong', {}, 'Preview from your writing desk.'), ' Readers will see this once you upload it.'),
+    h('button', { type: 'button', onclick: stop }, 'Stop previewing'),
+  );
+}
+
 function problemsBox(loaded) {
   const items = [...new Set(loaded.problems || [])];
-  if (loaded.fromCache) items.unshift('offline');
+  if (loaded.fromCache && !loaded.preview) items.unshift('offline');
   // A copy nobody could check keeps its warning until the author's own site confirms the novel (5.2.1a).
   if (loaded.fromCache && isUnchecked(loaded.address)) items.unshift('unchecked');
   if (!items.length) return null;
   const text = (p) => (p === 'unchecked' ? h('strong', {}, UNCHECKED_WARNING) : p === 'offline' ? "Showing the copy saved on this device. The author's site couldn't be reached." : message(p));
-  return h('div', { class: 'banner' }, items.map((p) => h('p', {}, text(p))), items.includes('private-stopped') ? h('p', {}, h('button', { type: 'button', disabled: true, title: 'Coming later' }, 'Restore access'), h('span', { class: 'muted small' }, ' Restoring access needs the author\'s site; this app can\'t do that yet.')) : null);
+  return h('div', { class: 'banner' }, items.map((p) => h('p', {}, text(p))), items.includes('private-stopped') ? restoreRow(loaded) : null);
+}
+
+// 410 link_stopped (monetization 9.1): get a new personal link through the author's site (7.6).
+function restoreRow(loaded) {
+  const button = loaded.data && restoreButton(loaded.address, loaded.data);
+  if (button) return h('p', {}, button, h('span', { class: 'muted small' }, " Meanwhile you can still read the free chapters."));
+  return h('p', { class: 'muted small' }, "This novel's site can't restore access from an app. Ask the author, or paste a new unlock link under Open a link.");
 }
 
 function signatureNote(sig) {
@@ -282,9 +317,12 @@ function newsSection(loaded, words) {
   );
 }
 
+export const REMOVED_WORDS = 'The author took this out of the story. You keep it because you bought it.';
+
 function chapterList(address, loaded, words, follow, isNew, params) {
   const d = loaded.data;
-  const chapters = loaded.entries.chapters;
+  // With any the author removed that this reader bought, in their old place (monetization 6.9).
+  const chapters = inReadingOrder(loaded.entries);
   if (!chapters.length) return h('section', {}, h('h2', {}, words.Many), h('p', { class: 'muted' }, `No ${words.many} yet.`));
   const groups = groupByVolume(chapters, d.volumes || []);
   const more = !loaded.archivesLoaded && d.archives && d.archives.length;
@@ -305,19 +343,21 @@ function chapterList(address, loaded, words, follow, isNew, params) {
             const read = follow && L.isRead(follow, c);
             return h(
               'li',
-              { class: read ? 'read' : '' },
+              { class: [read ? 'read' : '', c.removed ? 'removed' : ''].filter(Boolean).join(' ') },
               h(
                 'a',
                 { href: link('read', { a: address, e: c.id }) },
                 h('span', { class: 'num' }, entryLabel(c, words)),
                 h('span', { class: 'title' }, c.title),
                 c.draft ? h('span', { class: 'tag draft' }, 'Draft') : null,
-                isNew(c) ? h('span', { class: 'tag new' }, 'New') : null,
+                c.removed ? h('span', { class: 'tag removed' }, 'Removed by the author') : null,
+                !c.removed && isNew(c) ? h('span', { class: 'tag new' }, 'New') : null,
                 c.revision && c.revision.major ? h('span', { class: 'tag' }, 'Revised') : null,
-                locked ? h('span', { class: 'tag locked' }, '🔒 Locked') : c.fromPrivate ? h('span', { class: 'tag unlocked' }, 'Unlocked') : null,
+                c.removed ? null : locked ? h('span', { class: 'tag locked' }, '🔒 Locked') : c.fromPrivate ? h('span', { class: 'tag unlocked' }, 'Unlocked') : null,
                 read ? h('span', { class: 'read-mark', 'aria-label': 'Read' }, '✓') : null,
                 // The entry's short teaser, if the author wrote one (readers 13.3).
                 typeof c.summary === 'string' && c.summary.trim() ? h('span', { class: 'entry-summary' }, c.summary) : null,
+                c.removed ? h('span', { class: 'entry-summary' }, REMOVED_WORDS) : null,
               ),
             );
           }),
@@ -336,7 +376,7 @@ function glossarySection(address, d, base, loaded, follow) {
   details.addEventListener(
     'toggle',
     async () => {
-      const res = await getFile(resolve(d.glossary, base));
+      const res = await getFile(resolve(d.glossary, base), { keep: { novel: address } });
       const g = res.ok ? parseJson(res.text) : null;
       if (!g || !Array.isArray(g.terms)) return clear(body, h('p', { class: 'muted' }, "The glossary couldn't be loaded."));
       const order = loaded.entries.chapters.map((c) => c.id);

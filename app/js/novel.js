@@ -70,7 +70,8 @@ const resolve = (link, base) => {
   }
 };
 
-const byOrder = (a, b) => {
+// Reading order: by number, then by date.
+export const byOrder = (a, b) => {
   const na = typeof a.number === 'number' ? a.number : Infinity;
   const nb = typeof b.number === 'number' ? b.number : Infinity;
   if (na !== nb) return na - nb;
@@ -78,8 +79,11 @@ const byOrder = (a, b) => {
 };
 
 // files: [{ address, data }] for the main file first, then archives.
-// privateCopy: { address, data } or null. Returns { chapters, notices, all }.
+// privateCopy: { address, data } or null. Returns { chapters, removed, notices, all }.
 // Each entry gets: source (address its links are resolved against), contentAddress, fromPrivate, draft.
+// removed: chapters the author deleted that this reader bought, kept in their private copy only
+// (monetization 6.9). They aren't part of the story any more (not counted, never "new", skipped by
+// next and previous) but stay listed and readable for this reader. inReadingOrder() puts them back in place.
 export function buildEntries(files, privateCopy) {
   const byId = new Map();
   for (const { address, data } of files) {
@@ -92,16 +96,25 @@ export function buildEntries(files, privateCopy) {
   if (privateCopy && privateCopy.data && Array.isArray(privateCopy.data.entries)) {
     for (const e of privateCopy.data.entries) {
       if (!e || typeof e.id !== 'string') continue;
-      if (byId.has(e.id)) byId.set(e.id, { ...e, source: privateCopy.address, fromPrivate: true });
-      else if (e.draft === true) byId.set(e.id, { ...e, source: privateCopy.address, fromPrivate: true, draft: true });
+      if (byId.has(e.id)) {
+        // Still in the public copy, so not removed, whatever the private copy says.
+        const { removed, ...rest } = e;
+        byId.set(e.id, { ...rest, source: privateCopy.address, fromPrivate: true });
+      } else if (e.draft === true) byId.set(e.id, { ...e, source: privateCopy.address, fromPrivate: true, draft: true });
+      else if (e.removed === true && CHAPTER_TYPES.has(e.type) && typeof e.content === 'string') byId.set(e.id, { ...e, source: privateCopy.address, fromPrivate: true, removed: true });
       // otherwise: a private copy may not invent chapters, so it is ignored
     }
   }
   const all = [...byId.values()].map((e) => ({ ...e, contentAddress: e.content ? resolve(e.content, e.source) : null }));
-  const chapters = all.filter((e) => CHAPTER_TYPES.has(e.type)).sort(byOrder);
+  const chapters = all.filter((e) => CHAPTER_TYPES.has(e.type) && !e.removed).sort(byOrder);
+  const removed = all.filter((e) => e.removed).sort(byOrder);
   const notices = all.filter((e) => e.type === 'notice').sort((a, b) => Date.parse(b.published || 0) - Date.parse(a.published || 0));
-  return { chapters, notices, all: [...chapters, ...notices] };
+  return { chapters, removed, notices, all: [...chapters, ...removed, ...notices] };
 }
+
+// Chapters with the reader's removed ones back in place: by number, then by date (a removed chapter's
+// number may now belong to a newer one).
+export const inReadingOrder = (entries) => [...entries.chapters, ...(entries.removed || [])].sort(byOrder);
 
 // Group chapters by volume, in reading order. Consecutive chapters of one volume form one group.
 export function groupByVolume(chapters, volumes = []) {
@@ -204,14 +217,29 @@ export function entryLabel(entry, words) {
   return typeof entry.number === 'number' ? `${words.One} ${entry.number}` : words.One;
 }
 
+export const WORDS_PER_MINUTE = 230;
+export const minutesFor = (wordCount) => (typeof wordCount === 'number' && wordCount > 0 ? Math.max(1, Math.round(wordCount / WORDS_PER_MINUTE)) : null);
+
+// The "Up next" card at the end of a chapter: read on, unlock first, or all caught up.
+export function upNext(next) {
+  if (!next) return { kind: 'caught-up' };
+  return { kind: next.contentAddress ? 'read' : 'locked', minutes: minutesFor(next.word_count), words: typeof next.word_count === 'number' ? next.word_count : null };
+}
+
 // The reader's place was in an entry that no longer exists: move to the next one by number (core 3.2.4).
 export function nextAfterDeleted(chapters, oldNumber) {
   if (typeof oldNumber !== 'number') return chapters[0] || null;
   return chapters.find((c) => typeof c.number === 'number' && c.number > oldNumber) || chapters[chapters.length - 1] || null;
 }
 
-export function neighbours(chapters, id) {
+// The chapters before and after one. A removed chapter (6.9) sits between the story's chapters by its
+// number and date; next and previous never lead into one.
+export function neighbours(chapters, id, entry = null) {
   const i = chapters.findIndex((c) => c.id === id);
+  if (i < 0 && entry && entry.removed) {
+    const after = chapters.findIndex((c) => byOrder(c, entry) > 0);
+    return { prev: after === 0 ? null : chapters[after < 0 ? chapters.length - 1 : after - 1] || null, next: after < 0 ? null : chapters[after] };
+  }
   return { prev: i > 0 ? chapters[i - 1] : null, next: i >= 0 && i < chapters.length - 1 ? chapters[i + 1] : null };
 }
 

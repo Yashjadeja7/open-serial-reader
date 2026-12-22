@@ -3,11 +3,12 @@
 // peer-to-peer: the file checks itself, so it doesn't matter who passed it on.
 
 import { h, clear, toast } from './dom.js';
-import { state, go, saveLocalState } from './app.js';
+import { state, go, saveLocalState, setPreview } from './app.js';
 import { collectPublicFiles, verifyCopy } from './copies.js';
 import { readZip, writeZip } from './zip.js';
 import { getProfile } from './service.js';
 import { cacheFile, cachedFile } from './store.js';
+import { pictureData } from './pictures.js';
 
 const dec = new TextDecoder('utf-8', { ignoreBOM: true });
 
@@ -39,34 +40,59 @@ const UNCHECKED_WHY = {
   'cannot-check': 'It was signed in a way this app can\'t check yet.',
 };
 
-// Keep the accepted files on this device, at their original addresses, for offline reading.
+// Keep the accepted files on this device, at their original addresses, for offline reading (pictures
+// too, shown when the author's site can't provide them: pictures.js).
 // Unchecked copies are remembered as such, so every screen keeps showing the warning.
-function keep(result) {
+// A preview from a writing desk is marked as one, so its files are shown instead of the online version.
+function keep(result, { preview = false } = {}) {
   const dir = new URL('.', result.address).href;
-  for (const [rel, bytes] of result.accepted) if (/\.(json|md|sig)$/.test(rel)) cacheFile(new URL(rel, dir).href, dec.decode(bytes));
+  const extra = preview ? { novel: result.address, preview: true } : { novel: result.address };
+  for (const [rel, bytes] of result.accepted) {
+    const address = new URL(rel, dir).href;
+    if (/\.(json|md|sig)$/.test(rel)) cacheFile(address, dec.decode(bytes), extra);
+    else {
+      const picture = pictureData(rel, bytes);
+      if (picture) cacheFile(address, picture, { ...extra, picture: true });
+    }
+  }
   state.local.unchecked = state.local.unchecked || {};
   if (result.how === 'unchecked') state.local.unchecked[result.address] = true;
   else delete state.local.unchecked[result.address];
-  state.novels.delete(result.address);
+  setPreview(result.address, preview); // also forgets this tab's loaded copy and saves
   saveLocalState();
 }
 
 export const isUnchecked = (address) => Boolean(state.local.unchecked && state.local.unchecked[address]);
 
-async function check(files) {
-  return verifyCopy(files, { local: state.local, getProfile, trusted: (address) => (cachedFile(address) || {}).text || null });
+// A preview may replace an earlier preview of the same novel, and doesn't count as "the newest version
+// seen" (the author may never upload it), so the device's own copy isn't used to judge it.
+async function check(files, { preview = false } = {}) {
+  const local = preview ? { ...state.local, newest: { ...state.local.newest } } : state.local;
+  const trusted = preview ? async () => null : async (address) => ((await cachedFile(address)) || {}).text || null;
+  return verifyCopy(files, { local, getProfile, trusted });
 }
 
-export async function openBundleFile(file, status) {
+// Open a novel file the reader chose (or a writing desk sent, with preview: true).
+// onOpened() / onFailed(reason) say how it ended, for the writing desk.
+export async function openBundleFile(file, status, { preview = false, onOpened = () => {}, onFailed = () => {} } = {}) {
+  const fail = (words) => {
+    clear(status, h('span', { class: 'problem' }, words));
+    onFailed(words);
+  };
   clear(status, 'Checking…');
   let files;
   try {
     files = await readZip(new Uint8Array(await file.arrayBuffer()));
   } catch (e) {
-    return clear(status, h('span', { class: 'problem' }, copyMessage(e.message)));
+    return fail(copyMessage(e.message));
   }
-  const result = await check(files);
-  if (result.error) return clear(status, h('span', { class: 'problem' }, copyMessage(result.error)));
+  const result = await check(files, { preview });
+  if (result.error) return fail(copyMessage(result.error));
+  const open = () => {
+    keep(result, { preview });
+    onOpened(result);
+    go('novel', { a: result.address });
+  };
   if (result.how === 'unchecked') {
     // Ask first: the reader decides whether to open a copy nobody could check.
     return clear(
@@ -76,15 +102,14 @@ export async function openBundleFile(file, status) {
         { class: 'warning', role: 'alert' },
         h('p', {}, h('strong', {}, UNCHECKED_WARNING)),
         h('p', { class: 'small' }, UNCHECKED_WHY[result.uncheckedReason] || ''),
-        h('button', { type: 'button', onclick: () => { keep(result); go('novel', { a: result.address }); } }, 'Open anyway'),
+        h('button', { type: 'button', onclick: open }, 'Open anyway'),
         ' ',
-        h('button', { type: 'button', onclick: () => clear(status) }, 'Cancel'),
+        h('button', { type: 'button', onclick: () => { clear(status); onFailed("You chose not to open a copy that couldn't be checked."); } }, 'Cancel'),
       ),
     );
   }
-  keep(result);
-  toast('Checked: this really is the author\'s novel. It\'s saved on this device.');
-  go('novel', { a: result.address });
+  if (!preview) toast('Checked: this really is the author\'s novel. It\'s saved on this device.');
+  open();
 }
 
 async function saveBundle(address, title, button) {

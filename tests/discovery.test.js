@@ -193,10 +193,10 @@ test('reviews: chapter reviews show on their chapter and stay out of the novel a
   const novel = JSON.parse(new TextDecoder().decode(example('the-salt-lantern/novel.json')));
   const { reviews, replies } = await reviewsFor([provider], novel, NOVEL, { fetchFile });
   assert.equal(reviews.length, 3);
-  assert.deepEqual(chapterReviews(reviews, 'second-path').map((r) => r.id), ['https://accounts.readers.example/reviews/r-77']);
+  assert.deepEqual(chapterReviews(reviews, 'second-path').map((r) => r.id), ['https://accounts.readers.example/api/reviews/r-77']);
   assert.equal(novelReviews(reviews).length, 2);
   assert.deepEqual(average(reviews), { stars: 4, count: 2 }, '5 and 3, not counting the chapter review');
-  assert.match(replies.get('https://accounts.readers.example/reviews/r-61').text, /longer/);
+  assert.match(replies.get('https://accounts.readers.example/api/reviews/r-61').text, /longer/);
 });
 
 test('author replies are only accepted from the novel\'s own host (community 3.5.3)', { skip: reviewSkip }, async () => {

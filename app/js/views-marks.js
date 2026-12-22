@@ -14,30 +14,12 @@ import { isRead, findFollow } from './library.js';
 import { getFile } from './service.js';
 import { parseJson } from './net.js';
 import { shareLink, quoteAllowed, LOCKED_QUOTE_LIMIT } from './lib/share.js';
+import { openSheet, closeSheet } from './sheet.js';
+import { openQuoteCard } from './views-quote.js';
 
 const COLOR_NAMES = { yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink', purple: 'Purple' };
 const canPaint = () => typeof Highlight !== 'undefined' && typeof CSS !== 'undefined' && CSS.highlights;
 const PAINT_NAMES = [...M.COLORS.map((c) => 'osr-' + c), 'osr-term', 'osr-flash'];
-
-// ---------- the bottom sheet (one at a time) ----------
-
-let sheetEl = null;
-export function closeSheet() {
-  if (sheetEl) sheetEl.remove();
-  sheetEl = null;
-}
-function openSheet(title, ...content) {
-  closeSheet();
-  sheetEl = h(
-    'div',
-    { class: 'sheet', role: 'dialog', 'aria-label': title, onkeydown: (ev) => ev.key === 'Escape' && closeSheet() },
-    h('div', { class: 'sheet-head' }, h('strong', {}, title), h('button', { type: 'button', class: 'icon-button', 'aria-label': 'Close', onclick: closeSheet }, '✕')),
-    ...content,
-  );
-  document.body.appendChild(sheetEl);
-  (sheetEl.querySelector('textarea, button:not(.icon-button)') || sheetEl.querySelector('button')).focus({ preventScroll: true });
-  return sheetEl;
-}
 
 function share(url, text, title) {
   if (navigator.share) navigator.share({ title, text, url }).catch(() => {});
@@ -48,8 +30,24 @@ const quoteBox = (text) => h('blockquote', { class: 'sheet-quote' }, text.length
 
 // ---------- marks inside a chapter ----------
 
+// A quote as a picture, with the share link to its paragraph (readers 10.2; locked chapters: 300
+// characters, kept by quote-card.js).
+function quotePicture(ctx, entry, words, paragraph) {
+  const d = ctx.novel;
+  openQuoteCard({
+    words,
+    entry,
+    source: [entryLabel(entry, kindWords(d.kind)), entry.title].filter(Boolean).join(': '),
+    novel: d.title || 'A novel',
+    by: (d.authors || []).map((a) => a && a.name).filter(Boolean).join(', '),
+    link: shareLink({ ...d, self: ctx.fetchedAddress }, paragraph ? { entry: entry.id, paragraph } : { entry: entry.id }),
+    rtl: ctx.rtl,
+  });
+}
+
 // Called by the reading screen once the chapter text is on the page.
-// ctx: { textEl, address, entry, novel (data), fetchedAddress, chapters, words }
+// ctx: { textEl, address, entry, novel (data), fetchedAddress, chapters, changedBox, onChange,
+//        reveal(el), topParagraph(), position() }
 export function enhanceChapter(ctx) {
   const { textEl, address, entry } = ctx;
   let map = buildTextMap([...textEl.children]);
@@ -149,16 +147,10 @@ export function enhanceChapter(ctx) {
     return made;
   }
 
-  function topParagraph() {
-    for (const el of textEl.querySelectorAll('[data-paragraph]')) if (el.getBoundingClientRect().bottom > 80) return Number(el.dataset.paragraph);
-    return 1;
-  }
-
-  function position() {
-    const rect = textEl.getBoundingClientRect();
-    const total = rect.height - window.innerHeight * 0.5;
-    return total <= 0 ? 0 : Math.min(1, Math.max(0, -rect.top / total));
-  }
+  // The reading view says where the reader is (it knows about scrolling and pages).
+  const topParagraph = () => ctx.topParagraph();
+  const position = () => ctx.position();
+  const reveal = (el) => ctx.reveal(el);
 
   function addBookmark() {
     save({ type: 'bookmark', paragraph: topParagraph(), position: position() });
@@ -201,6 +193,34 @@ export function enhanceChapter(ctx) {
         openSheet('Highlight with a note', quoteBox(keep.exact), area, h('div', { class: 'actions' }, h('button', { type: 'button', class: 'primary', onclick: () => { pending = keep; highlightPending('yellow', area.value); closeSheet(); toast('Saved'); } }, 'Save')));
       },
     }, 'Add note'),
+    h('button', {
+      type: 'button',
+      onpointerdown: (ev) => ev.preventDefault(),
+      onclick: () => {
+        if (!pending) return;
+        const keep = pending;
+        const block = blockAt(map, keep.start);
+        pending = null;
+        hideBar();
+        getSelection().removeAllRanges();
+        quotePicture(ctx, entry, keep.exact, block && block.paragraph);
+      },
+    }, 'Share'),
+    // Comment on the paragraph the words are in (community 2.4), where the novel takes comments.
+    ctx.commentOn
+      ? h('button', {
+          type: 'button',
+          onpointerdown: (ev) => ev.preventDefault(),
+          onclick: () => {
+            const block = pending && blockAt(map, pending.start);
+            if (!block || !block.paragraph) return;
+            pending = null;
+            hideBar();
+            getSelection().removeAllRanges();
+            ctx.commentOn(block.paragraph);
+          },
+        }, '💬 Comment')
+      : null,
   );
   document.body.appendChild(bar);
   const hideBar = () => (bar.hidden = true);
@@ -211,6 +231,7 @@ export function enhanceChapter(ctx) {
     selTimer = setTimeout(() => {
       const sel = getSelection();
       if (!sel || sel.isCollapsed || !sel.rangeCount) return hideBar();
+      if (textEl.hasAttribute('data-translated')) return hideBar(); // marks are on the author's own words
       const r = sel.getRangeAt(0);
       if (!textEl.contains(r.commonAncestorContainer)) return hideBar();
       const q = M.makeQuote(map.text, offsetOf(map, r.startContainer, r.startOffset), offsetOf(map, r.endContainer, r.endOffset));
@@ -236,7 +257,7 @@ export function enhanceChapter(ctx) {
   }
 
   const onClick = (ev) => {
-    if (ev.target.closest('button, a, [data-ui]')) return;
+    if (ev.target.closest('button, a, [data-ui]') || textEl.hasAttribute('data-translated')) return;
     const sel = getSelection();
     if (sel && !sel.isCollapsed) return;
     const p = pointAt(ev.clientX, ev.clientY);
@@ -287,7 +308,8 @@ export function enhanceChapter(ctx) {
         'div',
         { class: 'actions' },
         as !== 'bookmark' ? h('button', { type: 'button', class: 'primary', onclick: saveNote }, 'Save') : null,
-        as !== 'note' ? h('button', { type: 'button', onclick: shareIt }, 'Share') : null,
+        as === 'highlight' && fresh.quote ? h('button', { type: 'button', onclick: () => quotePicture(ctx, entry, fresh.quote.exact, fresh.paragraph) }, 'Share as a picture') : null,
+        as !== 'note' ? h('button', { type: 'button', onclick: shareIt }, as === 'highlight' ? 'Share the link' : 'Share') : null,
         h('button', { type: 'button', onclick: del }, 'Remove'),
       ),
     );
@@ -310,7 +332,7 @@ export function enhanceChapter(ctx) {
     const r = spot && range(spot.start, spot.end);
     if (r) {
       const el = r.startContainer.parentElement;
-      el.scrollIntoView({ block: 'center' });
+      reveal(el);
       if (canPaint()) {
         CSS.highlights.set('osr-flash', new Highlight(r));
         setTimeout(() => CSS.highlights.delete('osr-flash'), 2500);
@@ -319,7 +341,7 @@ export function enhanceChapter(ctx) {
     }
     const block = blockForParagraph(a.paragraph);
     if (block) {
-      block.scrollIntoView({ block: 'center' });
+      reveal(block);
       block.classList.add('highlight');
       return true;
     }
@@ -330,7 +352,7 @@ export function enhanceChapter(ctx) {
 
   async function loadTerms() {
     if (!ctx.novel.glossary) return;
-    const res = await getFile(new URL(ctx.novel.glossary, ctx.fetchedAddress).href);
+    const res = await getFile(new URL(ctx.novel.glossary, ctx.fetchedAddress).href, { keep: { novel: address } });
     const g = res.ok ? parseJson(res.text) : null;
     if (!g || !Array.isArray(g.terms)) return;
     const f = findFollow(state.lib, address);
@@ -347,6 +369,7 @@ export function enhanceChapter(ctx) {
     addBookmark,
     addNote,
     jumpTo,
+    repaint: paint, // after the chapter's own words come back (views-translate.js)
     cleanup() {
       document.removeEventListener('selectionchange', onSelection);
       textEl.removeEventListener('click', onClick);

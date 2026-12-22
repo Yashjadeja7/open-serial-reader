@@ -1,0 +1,8 @@
+# Netlify: writes app/config.json from the site's environment variables (tools/write-config.mjs), then
+# publishes app/. The headers are in app/_headers (made from hosting/headers.json).
+[build]
+  command = "node tools/write-config.mjs"
+  publish = "app"
+
+[build.environment]
+  NODE_VERSION = "22"

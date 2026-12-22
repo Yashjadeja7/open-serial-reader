@@ -3,3 +3,6 @@ node_modules/
 Thumbs.db
 *.log
 .claude/
+# Written by tools/write-config.mjs when a host builds the app
+app/config.json
+app/openserial-client.json

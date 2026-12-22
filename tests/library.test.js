@@ -208,3 +208,13 @@ test('export passes the spec repo Library schema (skipped if the spec repo is no
   lib = L.followAuthor(lib, 'https://tamsinvale.example/author.json', { name: 'Tamsin Vale', now: T1 });
   assert.deepEqual(validate(L.exportLibrary(lib, { now: T3 })), []);
 });
+
+test('import keeps other apps\u2019 extensions (readers 8.10) but never puts this app\u2019s stats into the Library', () => {
+  const STATS = 'https://github.com/Yashjadeja7/open-serial-reader/blob/main/docs/reading-stats.md';
+  const OTHER = 'https://other-app.example/ext/v1';
+  const file = { spec: '1.0', kind: 'library', exported: T1, follows: [{ novel: A, followed: T1, updated: T1 }], extensions: { [OTHER]: { theme: 'sepia' }, [STATS]: { days: 3 }, 'not-an-address': 1 } };
+  const { library } = L.importLibrary(L.emptyLibrary(), file, { now: T2 });
+  assert.deepEqual(library.extensions, { [OTHER]: { theme: 'sepia' } });
+  assert.deepEqual(L.exportLibrary(library, { now: T2 }).extensions, { [OTHER]: { theme: 'sepia' } }, 'saved again, the other app\u2019s data goes with it');
+  assert.equal('extensions' in L.exportLibrary(L.emptyLibrary(), { now: T2 }), false, 'nothing to keep: no extensions field');
+});

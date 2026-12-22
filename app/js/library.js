@@ -8,6 +8,7 @@
 
 import { mergeLibraries, isRead } from './lib/library-merge.js';
 import { nextAfterDeleted } from './novel.js';
+import { STATS_EXTENSION } from './stats.js';
 
 export const APP_INFO = { name: 'Serial Reader (example app)' };
 
@@ -149,6 +150,7 @@ export function applyMove(lib, oldAddress, newAddress, { now }) {
 // Bookmarks, highlights, notes and shelves go with it (readers §11–12), including removed ones
 // (they carry a `deleted` time so other copies learn about the removal).
 export function exportLibrary(lib, { now }) {
+  const extensions = othersExtensions(lib.extensions);
   return {
     spec: '1.0',
     kind: 'library',
@@ -158,7 +160,17 @@ export function exportLibrary(lib, { now }) {
     authors: lib.authors || [],
     ...(lib.annotations && lib.annotations.length ? { annotations: lib.annotations } : {}),
     ...(lib.shelves && lib.shelves.length ? { shelves: lib.shelves } : {}),
+    ...(extensions ? { extensions } : {}),
   };
+}
+
+// Other apps' extensions are kept and passed on (readers 8.10). This app's own reading stats are
+// kept apart (stats.js): they go into saved files only, never into the Library itself or an account.
+export function othersExtensions(ext) {
+  if (!ext || typeof ext !== 'object' || Array.isArray(ext)) return undefined;
+  const out = {};
+  for (const [k, v] of Object.entries(ext)) if (k !== STATS_EXTENSION && /^https:\/\//.test(k)) out[k] = v;
+  return Object.keys(out).length ? out : undefined;
 }
 
 // Import always MERGES with the current Library (5.3), using the reference merge (§8).
@@ -171,8 +183,9 @@ export function importLibrary(lib, incoming, { now }) {
   const listOf = (x) => (Array.isArray(x) ? x.filter((i) => i && typeof i.id === 'string') : []);
   const merged = mergeLibraries(lib, { follows: [], authors: [], ...incoming, annotations: listOf(incoming.annotations), shelves: listOf(incoming.shelves) }, { now });
   const added = merged.follows.filter((f) => !before.has(f.novel) && !(f.previous || []).some((p) => before.has(p))).length;
-  const { exported, app, ...rest } = merged;
-  return { library: { ...rest, follows: merged.follows, authors: merged.authors }, added, total: merged.follows.length };
+  const { exported, app, extensions, ...rest } = merged;
+  const kept = othersExtensions(extensions);
+  return { library: { ...rest, ...(kept ? { extensions: kept } : {}), follows: merged.follows, authors: merged.authors }, added, total: merged.follows.length };
 }
 
 // ---------- the Library home (readers 3.2) ----------
@@ -181,7 +194,7 @@ export function importLibrary(lib, incoming, { now }) {
 // Without a record (e.g. just imported), "new" means published after the reader followed.
 export function newEntries(follow, entries, seen) {
   return entries.filter((e) => {
-    if (isRead(follow, e)) return false;
+    if (e.removed || isRead(follow, e)) return false;
     if (seen) return !seen.ids.includes(e.id);
     return follow.followed && Date.parse(e.published) > Date.parse(follow.followed);
   });
@@ -189,7 +202,7 @@ export function newEntries(follow, entries, seen) {
 
 // Unlocked: entries the reader has through their private copy, or that turned free since they last looked.
 export function unlockedEntries(follow, entries, seen) {
-  return entries.filter((e) => !isRead(follow, e) && !e.draft && ((e.fromPrivate && e.contentAddress) || (seen && (seen.turnedFree || []).includes(e.id) && e.access === 'free')));
+  return entries.filter((e) => !isRead(follow, e) && !e.draft && !e.removed && ((e.fromPrivate && e.contentAddress) || (seen && (seen.turnedFree || []).includes(e.id) && e.access === 'free')));
 }
 
 // What the reader has seen now. Remembers entries that were locked, to notice when they turn free.

@@ -19,8 +19,18 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Point "Stories to try" and Discover at the demo novels and the demo catalog
-        run: echo '{"featured":"https://yashjadeja7.github.io/open-serial/demo/featured.json","catalogs":["https://yashjadeja7.github.io/open-serial/demo/catalog.json#key=icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8"]}' > app/config.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The same step as every other host (README, "Host it anywhere"). GitHub Pages can't send headers;
+      # the page's own security policy still applies.
+      - name: Point "Stories to try" and Discover at the demo novels and the demo catalog, and link the writing desk
+        run: node tools/write-config.mjs
+        env:
+          FEATURED_LIST: 'https://yashjadeja7.github.io/open-serial/demo/featured.json'
+          CATALOGS: 'https://yashjadeja7.github.io/open-serial/demo/catalog.json#key=icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8'
+          AUTHOR_APP_URL: 'https://yashjadeja7.github.io/open-serial-author/'
+          APP_URL: 'https://yashjadeja7.github.io/open-serial-reader/'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

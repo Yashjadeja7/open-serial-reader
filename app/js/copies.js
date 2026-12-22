@@ -105,7 +105,7 @@ export async function collectPublicFiles(novelAddress, { fetchFile = defaultFetc
 
 // Check a copy. files: Map(path -> bytes) with "novel.json" at the top.
 // local: { pins, newest } from the app. getProfile(address) -> { address, profile } or { error }.
-// trusted(address): text of a novel file this device already trusts, or null.
+// trusted(address): text of a novel file this device already trusts, or null (or a promise of either).
 export async function verifyCopy(files, { local, getProfile, trusted = () => null }) {
   const novelBytes = files.get('novel.json');
   if (!novelBytes) return { error: 'copy-no-novel' };
@@ -115,6 +115,7 @@ export async function verifyCopy(files, { local, getProfile, trusted = () => nul
   if (versionProblem(data)) return { error: versionProblem(data) };
   const home = data.self; // a verified copy keeps its original address (permanence 5.2.3)
   if (!isAllowedAddress(home)) return { error: 'unreadable' };
+  const known = (await trusted(home)) || null; // the device's saved copy may need a moment to read
 
   // how: 'signature' (genuine), 'matches-trusted' (same as a version this device trusts), or
   // 'unchecked' (can't be checked: may only be opened with a clear warning, never as genuine, 5.2.1a).
@@ -149,14 +150,14 @@ export async function verifyCopy(files, { local, getProfile, trusted = () => nul
         uncheckedReason = 'cannot-check';
       } else return { error: 'copy-signature-failed' }; // provably changed: never opened
     }
-  } else if (trusted(home) === text) {
+  } else if (known === text) {
     how = 'matches-trusted';
   } else {
     how = 'unchecked';
     uncheckedReason = 'unsigned';
   }
   // An unchecked copy must never replace a version this device already has.
-  if (how === 'unchecked' && trusted(home) && trusted(home) !== text) return { error: 'copy-unchecked-have-one' };
+  if (how === 'unchecked' && known && known !== text) return { error: 'copy-unchecked-have-one' };
   const idKey = data.id || home;
   if (isOlderThanSeen(data, local.newest[idKey])) return { error: 'older-copy' };
   // Only checked copies move "the newest version seen" forward, so an unchecked copy with a future
