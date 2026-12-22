@@ -7,11 +7,14 @@
 // - Novel files, chapters and pictures from authors' sites are never touched here. The app fetches them
 //   itself, asking the host "has this changed?" each time (core 12.3.1), and keeps its own offline copies.
 // - On this computer (localhost) the network comes first, so changes show up while developing.
+// - New-chapter alerts, if the reader turned them on, ask authors' sites for their novel files now and
+//   then (alerts-sw.js), and nothing else.
 //
 // VERSION and FILES are written by tools/stamp-sw.mjs; a test checks they match the files in app/.
 
-const VERSION = 'db41429ed840';
+const VERSION = '1b60cb76c31d';
 const FILES = [
+  'alerts-sw.js',
   'icon.svg',
   'icons/apple-touch-icon.png',
   'icons/icon-192.png',
@@ -20,6 +23,8 @@ const FILES = [
   'icons/maskable-512.png',
   'index.html',
   'js/account.js',
+  'js/alert-list.js',
+  'js/alerts.js',
   'js/app.js',
   'js/autoscroll.js',
   'js/bundle-view.js',
@@ -84,6 +89,9 @@ const FILES = [
   'manifest.webmanifest',
   'styles.css',
 ];
+
+// New-chapter alerts (periodic background sync, notifications, the number on the icon): alerts-sw.js.
+if (typeof importScripts === 'function') importScripts('alerts-sw.js');
 
 const SHELL = `shell-${VERSION}`;
 const RUNTIME = 'runtime'; // the host's config.json: newest when online, last copy when offline

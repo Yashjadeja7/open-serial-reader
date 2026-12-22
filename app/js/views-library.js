@@ -1,5 +1,6 @@
 // The Library home (readers 3.2), the "Open a link" screen, and Settings (with Library export/import).
 
+import { notificationsAvailable, badgeAvailable, permission, backgroundChecks, turnOn, turnOff, saveWatchList, showBadge, announceNew } from './alerts.js';
 import * as T from './library-tools.js';
 import { readingCard, exportStats, importStats } from './views-stats.js';
 import { STATS_EXTENSION } from './stats.js';
@@ -226,7 +227,16 @@ async function checkFollowed(force) {
     changed = true;
   }
   saveLocalState();
+  if (changed) await announceNew().catch(() => {});
+  saveWatchList();
   return changed;
+}
+
+// While the app is open with alerts on, look every 30 minutes (only due novels are asked, as always).
+export function startAlertChecks() {
+  setInterval(() => {
+    if (state.settings.alerts && document.visibilityState === 'hidden') checkFollowed(false);
+  }, 30 * 60e3);
 }
 
 export function handleMove(address, moved) {
@@ -292,6 +302,7 @@ function draw(root) {
     for (const e of L.unlockedEntries(f, entries, seen)) unlocked.push({ f, e });
   }
   fresh.sort((a, b) => Date.parse(b.e.published) - Date.parse(a.e.published));
+  showBadge(fresh.filter(({ e }) => e.type !== 'notice').length);
 
   const moves = follows.filter((f) => state.local.moves[f.novel]);
   const authorNews = Object.entries(state.local.authorNovels).flatMap(([profile, v]) => (v.fresh || []).map((n) => ({ profile, novel: n, name: v.name })));
@@ -568,11 +579,47 @@ export function renderSettings(root) {
       h('button', { type: 'button', onclick: () => registerFollowLinks(status) }, 'Open Follow buttons with this app'),
       status,
     ),
+    alertsSection(),
     accountSection(),
     storageSection(),
     backupSection(() => renderSettings(root)),
     writeYourOwn(true),
   );
+}
+
+// New chapter alerts: asked for only when the reader presses the button (alerts.js).
+function alertsSection() {
+  const body = h('div', {});
+  const status = h('p', { class: 'small', role: 'status' });
+  const draw = async () => {
+    const on = state.settings.alerts && permission() === 'granted';
+    const bg = on ? await backgroundChecks() : null;
+    clear(
+      body,
+      !notificationsAvailable()
+        ? h('p', {}, "This browser can't show alerts. New chapters still show up in your Library.")
+        : on
+          ? [
+              h('p', {}, h('strong', {}, '✓ Alerts are on.')),
+              h('p', { class: 'muted small' }, bg === 'background' ? "Your device checks the novels you follow about twice a day, straight with each author's site, even when the app is closed." : "This browser only lets the app check while it's open (in any tab). Installed from Chrome or Edge, it can also check when it's closed."),
+              h('button', { type: 'button', onclick: async () => { await turnOff(); status.textContent = 'Alerts are off.'; draw(); } }, 'Turn off alerts'),
+            ]
+          : permission() === 'denied'
+            ? h('p', {}, "Alerts are blocked for this app. To get them, allow notifications for this site in your browser's settings, then come back here.")
+            : [
+                h('p', {}, 'Get a notification when a novel you follow has a new chapter.'),
+                h('p', { class: 'muted small' }, "Your device does the checking, straight with each author's site. Nothing about you is sent anywhere else."),
+                h('button', { type: 'button', class: 'primary', onclick: async () => {
+                  const r = await turnOn();
+                  status.textContent = r.ok ? '' : r.error === 'blocked' ? 'Alerts were blocked. You can allow them in your browser settings.' : r.error === 'unsupported' ? "This browser can't show alerts." : 'Alerts stay off.';
+                  draw();
+                } }, 'Turn on alerts'),
+              ],
+      badgeAvailable() ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: state.settings.alertsBadge !== false, onchange: (ev) => { updateSettings({ alertsBadge: ev.target.checked }); if (!ev.target.checked) showBadge(0); saveWatchList(); } }), 'Show the number of new chapters on the app icon') : null,
+    );
+  };
+  draw();
+  return h('section', { class: 'card form' }, h('h2', {}, 'New chapter alerts'), body, status);
 }
 
 // Installing gives the app its own icon and window, and makes it open without internet.

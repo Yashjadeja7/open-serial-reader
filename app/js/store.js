@@ -44,6 +44,8 @@ export const DEFAULT_SETTINGS = {
   librarySort: 'recent', // the Library's Following list (library-tools.js)
   libraryFilter: 'all',
   libraryView: 'grid',
+  alerts: false, // new-chapter notifications, only after the reader turns them on (alerts.js)
+  alertsBadge: true, // the number of new chapters on the app icon
   voice: '',
   rate: 1,
   currency: '',

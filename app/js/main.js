@@ -4,7 +4,7 @@ import { state, applySettings, currentRoute, updateSettings } from './app.js';
 import { loadTestHosts } from './net.js';
 import { prepareFiles, loadSettings } from './store.js';
 import { startPwa, sharedLink, install, canInstall, onInstallChange } from './pwa.js';
-import { renderLibrary, renderOpen, renderSettings, renderList } from './views-library.js';
+import { renderLibrary, renderOpen, renderSettings, renderList, startAlertChecks } from './views-library.js';
 import { renderNovel, renderAuthor } from './views-novel.js';
 import { renderReader, leaveReader } from './views-reader.js';
 import { renderMarks, renderShelf } from './views-marks.js';
@@ -83,6 +83,7 @@ async function start() {
   // Library sync with the reader's account, if they signed in (readers §7). New things from other
   // devices show on the Library at once; other screens pick them up next time they open.
   startAccount();
+  startAlertChecks();
   window.addEventListener('osr-synced', () => {
     if (['library', 'list'].includes(currentRoute().route)) show();
   });
