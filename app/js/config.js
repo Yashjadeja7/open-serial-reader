@@ -6,6 +6,7 @@
 //
 //   featured    a reading list shown as "Stories to try"
 //   catalogs    catalog links added the first time Discover opens (…/catalog.json#key=… pins the key)
+//   clubs       the club service: where codes are looked up and new clubs are started
 //   directories directory addresses whose online search and lists are shown too
 //   providers   reader-account services whose reviews are shown
 //   authorApp   the writing desk ("Write your own story", and previews it sends are opened without asking)
@@ -13,7 +14,8 @@
 
 export const DEFAULT_CONFIG = {
   featured: 'https://yashjadeja7.github.io/open-serial/demo/featured.json',
-  catalogs: ['https://yashjadeja7.github.io/open-serial/demo/catalog.json#key=icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8'],
+  catalogs: ['https://yashjadeja7.github.io/open-serial/demo/catalog.json#key=icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8', 'https://serialclubs.vercel.app/c/100000/catalog.json'],
+  clubs: 'https://serialclubs.vercel.app/',
   directories: [],
   providers: [],
   authorApp: 'https://writing-desk-iota.vercel.app/',

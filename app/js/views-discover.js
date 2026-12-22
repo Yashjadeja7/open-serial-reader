@@ -1,17 +1,18 @@
 // Discover (spec 8-discovery.md): search, genres, how long you've got, and shelves of covers. Everything
 // is searched on the device, from the catalogs the reader has (stories.js); optionally a directory's
-// online search too. Where the stories come from has a screen of its own (#/sources).
+// online search too. Clubs the reader is in have shelves of their own (views-clubs.js).
 
-import { h, clear, toast } from './dom.js';
+import { h, clear } from './dom.js';
 import { icon } from './icons.js';
-import { state, now, link, go, saveLocalState } from './app.js';
+import { state, now, link, go } from './app.js';
 import { searchParams, STANDARD_LISTS, listSearch, topTags, loadDirectory, directorySearch, directoryList } from './catalogs.js';
-import { loadStories, savedCatalogs, addCatalog, catalogMessage, TIMES, fitsTime, oneOfEach } from './stories.js';
+import { loadStories, savedCatalogs, storiesIn, TIMES, fitsTime, oneOfEach } from './stories.js';
+import { clubOf } from './clubs.js';
+import { codeBox, openStart, forEveryone } from './views-clubs.js';
 import { rail, bookCard, sectionHead } from './covers.js';
 import { genreTiles } from './views-home.js';
 import { openAndGo } from './views-library.js';
 import { openSheet, closeSheet } from './sheet.js';
-import { formatDate } from './money.js';
 
 const SORTS = [
   ['', 'Best match'],
@@ -63,7 +64,7 @@ export async function renderDiscover(root, params) {
   const directoryBox = h('div', {});
   clear(
     root,
-    h('div', { class: 'discover' }, searching ? h('div', { class: 'page-head' }, h('a', { class: 'back-link', href: link('discover'), 'aria-label': 'Back to Discover' }, icon('back')), h('h1', {}, headline(form, params))) : h('h1', {}, 'Discover'), searchRow(form, index), !index.items.length ? nothingYet() : searching ? results(index, form, params, directoryBox) : shelves(index, directoryBox), directoryBox, h('a', { class: 'quiet-link', href: '#/sources' }, icon('layers'), 'Where these stories come from', icon('right'))),
+    h('div', { class: 'discover' }, searching ? h('div', { class: 'page-head' }, h('a', { class: 'back-link', href: link('discover'), 'aria-label': 'Back to Discover' }, icon('back')), h('h1', {}, headline(form, params))) : h('h1', {}, 'Discover'), searchRow(form, index), !index.items.length ? nothingYet() : searching ? results(index, form, params, directoryBox) : shelves(index, directoryBox), directoryBox, searching ? null : clubsPart()),
   );
   // Straight to typing when that's what was asked for (the search button in the top bar).
   if (params.find) setTimeout(() => root.querySelector('input[type="search"]')?.focus(), 0);
@@ -172,7 +173,15 @@ function shelves(index, directoryBox) {
   );
 }
 
-const nothingYet = () => h('div', { class: 'empty' }, icon('compass'), h('strong', {}, 'No stories here yet'), 'Paste a link to a story above, or add a catalog.', h('div', {}, h('a', { class: 'button primary', href: '#/sources' }, 'Add a catalog')));
+const nothingYet = () => h('div', { class: 'empty' }, icon('compass'), h('strong', {}, 'No stories here yet'), 'Paste a link to a story above, or join a club.', h('div', {}, h('a', { class: 'button primary', href: '#/clubs' }, 'Join a club')));
+
+// Clubs: a shelf for each one the reader joined, then the way into another.
+function clubsPart() {
+  const box = h('div', {});
+  const joined = Object.keys(savedCatalogs()).filter((a) => clubOf(a));
+  Promise.all(joined.map(async (a) => [a, (await storiesIn(a)).filter((i) => state.settings.showAdult || forEveryone(i))])).then((clubs) => clear(box, clubs.filter(([, items]) => items.length).map(([a, items]) => h('section', {}, sectionHead(savedCatalogs()[a].name, h('a', { href: link('club', { a }) }, 'Open club')), rail(items.slice(0, 12))))));
+  return h('div', {}, box, h('section', { class: 'clubs-door' }, sectionHead('Clubs', h('a', { href: '#/clubs' }, 'Your clubs')), codeBox({ label: 'Read what your friends read' }), h('button', { type: 'button', class: 'start-club', onclick: () => openStart() }, icon('plus'), 'Start a club')));
+}
 
 // Optional online directories from config.json (8-discovery §3).
 async function directoryResults(box, { params, list }) {
@@ -183,58 +192,6 @@ async function directoryResults(box, { params, list }) {
     const r = list ? await directoryList(dir, list) : await directorySearch(dir, params);
     if (r && r.items.length) box.append(h('section', {}, sectionHead(`From ${dir.name}`), rail(r.items.slice(0, 12))));
   }
-}
-
-// ---------- where stories come from (#/sources) ----------
-
-export async function renderSources(root) {
-  await loadStories();
-  const redraw = () => renderSources(root);
-  const input = h('input', { type: 'text', inputmode: 'url', placeholder: 'Paste a catalog link', 'aria-label': 'Catalog link' });
-  const status = h('p', { class: 'small', 'aria-live': 'polite' });
-  clear(
-    root,
-    h(
-      'div',
-      { class: 'narrow' },
-      h('div', { class: 'page-head' }, h('a', { class: 'back-link', href: link('discover'), 'aria-label': 'Back to Discover' }, icon('back')), h('h1', {}, 'Story sources')),
-      h('p', { class: 'muted' }, 'Catalogs are lists of stories, made by readers, communities and publishers. You choose which ones to use, and nobody sees what you search for.'),
-      h(
-        'ul',
-        { class: 'catalog-list' },
-        Object.entries(savedCatalogs()).map(([address, m]) =>
-          h(
-            'li',
-            {},
-            h('div', {}, h('strong', {}, m.name), h('p', { class: 'small muted' }, m.signed ? null : h('span', { class: 'tag draft' }, 'Not signed'), `${m.total || 0} stories · updated ${formatDate(m.updated)}${m.signed && m.maintainer ? ` · by ${m.maintainer}` : ''}`)),
-            h(
-              'div',
-              { class: 'actions' },
-              h('button', { type: 'button', class: 'icon-button', 'aria-label': `Check ${m.name} for updates`, title: 'Check for updates', onclick: async () => { const r = await addCatalog(m.link || address); toast(r.error ? catalogMessage(r.error) : 'Up to date'); redraw(); } }, icon('refresh')),
-              h('button', { type: 'button', class: 'icon-button', 'aria-label': `Remove ${m.name}`, title: 'Remove', onclick: () => { delete savedCatalogs()[address]; saveLocalState(); toast('Catalog removed'); redraw(); } }, icon('trash')),
-            ),
-          ),
-        ),
-      ),
-      h(
-        'form',
-        {
-          class: 'open-box',
-          onsubmit: async (ev) => {
-            ev.preventDefault();
-            clear(status, 'Checking…');
-            const r = await addCatalog(input.value);
-            if (r.error) return clear(status, h('span', { class: 'problem' }, catalogMessage(r.error)));
-            toast(r.signed ? 'Catalog added. Its signature checked out.' : "Catalog added. It isn't signed, so be careful.");
-            redraw();
-          },
-        },
-        input,
-        h('button', { type: 'submit', class: 'primary' }, 'Add catalog'),
-      ),
-      status,
-    ),
-  );
 }
 
 function languageName(code) {

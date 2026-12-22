@@ -33,6 +33,7 @@ const CLIENT_OUT = path.join(APP, CLIENT_FILE);
 export const SETTINGS = [
   ['featured', 'FEATURED_LIST', 'one'],
   ['catalogs', 'CATALOGS', 'list'],
+  ['clubs', 'CLUBS_URL', 'one'],
   ['directories', 'DIRECTORIES', 'list'],
   ['providers', 'PROVIDERS', 'list'],
   ['authorApp', 'AUTHOR_APP_URL', 'one'],

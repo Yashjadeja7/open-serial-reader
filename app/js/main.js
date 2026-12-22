@@ -14,7 +14,8 @@ import { renderReader, leaveReader } from './views-reader.js';
 import { renderMarks, renderShelf } from './views-marks.js';
 import { closeSheet } from './sheet.js';
 import { shownTheme, isDarkTheme } from './reading-settings.js';
-import { renderDiscover, renderSources } from './views-discover.js';
+import { renderDiscover } from './views-discover.js';
+import { renderClubs, renderClub, renderJoin } from './views-clubs.js';
 import { renderPreview } from './views-preview.js';
 import { renderConnected, takeReturn } from './views-connect.js';
 import { renderSignedIn, startAccount } from './views-account.js';
@@ -29,7 +30,10 @@ const ROUTES = {
   home: renderHome,
   lines: renderLines,
   you: renderYou,
-  sources: renderSources,
+  clubs: renderClubs,
+  club: renderClub,
+  join: renderJoin,
+  sources: renderClubs, // the address older versions used
   library: renderLibrary,
   open: renderOpen,
   settings: renderSettings,
@@ -47,7 +51,7 @@ const ROUTES = {
 };
 
 // Which tab a screen belongs to.
-const TAB = { home: 'home', lines: 'home', discover: 'discover', sources: 'discover', library: 'library', open: 'library', list: 'library', shelf: 'library', you: 'you', settings: 'you', stats: 'you', marks: 'you' };
+const TAB = { home: 'home', lines: 'home', discover: 'discover', sources: 'discover', clubs: 'discover', club: 'discover', join: 'discover', library: 'library', open: 'library', list: 'library', shelf: 'library', you: 'you', settings: 'you', stats: 'you', marks: 'you' };
 
 // The front page (words in index.html, stories from views-welcome.js) shows at the plain address for someone new, and at #/about.
 function showWelcome() {

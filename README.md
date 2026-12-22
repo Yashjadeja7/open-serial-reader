@@ -101,6 +101,7 @@ Every setting is optional: with none at all, the app shows the live demo's stori
 |---|---|---|
 | `FEATURED_LIST` | `featured` | A reading list shown as "Stories to try" |
 | `CATALOGS` | `catalogs` | Catalog links added the first time Discover opens (`…/catalog.json#key=…` pins the maintainer's key); separate several with commas or spaces |
+| `CLUBS_URL` | `clubs` | The club service: where six-digit codes are looked up and new clubs start. `none` hides **Start a club**; links to clubs still work |
 | `DIRECTORIES` | `directories` | Directory info addresses whose online search and lists are shown too |
 | `PROVIDERS` | `providers` | Reader-account services suggested under **Sync your Library**, whose reviews are shown |
 | `AUTHOR_APP_URL` | `authorApp` | The writing desk: **Write your own story** links to it, and its previews open without asking |
@@ -157,7 +158,7 @@ npm test
 
 After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the list of files the installed app keeps for offline use, and its version, so installed copies offer "Reload" for the new version. (A test reminds you if you forget.)
 
-371 automated tests, no packages needed:
+385 automated tests, no packages needed:
 
 | File | What it checks |
 |---|---|
@@ -178,6 +179,7 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 | `tests/library-tools.test.js` | Finding things in a big Library: what each novel shows (chapters read, new ones but never news, progress), search across title, authors and tags ignoring case and accents, the filters and their counts, and every sort (titles without a leading "The"). |
 | `tests/find.test.js` | Find in this novel: paragraph numbers that match the reader's (checked against the real page builder), case and accents that don't matter (also for accents written as two characters), snippets cut at whole words, and results across chapters in reading order with a limit. |
 | `tests/translate.test.js` | Translate on your device: which languages are offered (yours first, never the novel's own), hidden without a translator, the novel's language as written or detected on the device, ready versus needs a download, and paragraphs translated with the one on screen first, failures kept as written, and Stop. |
+| `tests/clubs.test.js` | Clubs: codes however they are typed, one link for people and apps, a plain catalog joined the same way |
 | `tests/quote-card.test.js` | Quote pictures: at most 300 characters from a locked chapter (counted in characters, cut at a word), line breaking (also for writing without spaces), the biggest type that fits, the card's layout with the chapter, novel, author and share link inside the margins, and right-to-left drawing. |
 | `tests/alerts.test.js` | New chapter alerts: the watch list (every id the device has seen, where to fetch, nothing announced twice, off unless turned on), and the service worker's part run in a sandbox: what counts as new (not news or drafts), one notification per novel opening the chapter, a whole background check that asks only the listed sites and counts on the icon, nothing without permission, and taps that only ever open the app. |
 | `tests/stats.test.js` | Your reading: local calendar days, time and words adding up, each chapter once a day, streaks (today not read yet, gaps, the best), the daily goal and the last 7 days, merging two devices' numbers from a backup, cleaning what comes from storage or a file, counting only active time and words passed the first time, and the stats riding in the backup file as an extension without entering the Library. |
@@ -236,6 +238,7 @@ app/                 the app (served at /): upload this folder to host it
   js/views-welcome.js  fills the front page from the catalogs
   js/views-home.js, views-lines.js, views-discover.js, views-library.js, views-you.js   the main screens
   js/stories.js      the stories the app knows right now, from every catalog, and the rows made from them
+  js/clubs.js, js/views-clubs.js   clubs: codes and links, joining, starting one, its owner's screens
   js/covers.js, js/art.js   covers, the colour taken from them, and a drawn cover when a novel has none
   js/icons.js        the one icon set
   js/pwa.js          installing ("Install app"), "A new version is ready: Reload", links shared in from other apps
@@ -310,6 +313,8 @@ Safety, in short: chapter text is never inserted as HTML; pictures must be on th
 The **Discover** tab searches the catalogs you add (signed lists of stories, spec section 8) on your device, so it's private and works offline. It shows the standard lists (New, Recently updated, Popular, Rising, Completed, Free to start), genre chips, and a search box with filters and sorts.
 
 Which catalogs, reading list, directories and review services the app starts with is up to whoever hosts it: see [Settings](#settings).
+
+**Clubs** are lists people share: *Discover → Clubs* joins one with a six-digit code, a link or a QR code, and *Start one* makes a new one from just a name. A club's stories show up on Home, in Discover and in search. Put a story in from its own page (**•••**, then *Add to a club*). The app comes with one, the main club of the public service, which is where new novels appear. How they work: `clubs/` in the spec repo.
 
 ## Docs
 

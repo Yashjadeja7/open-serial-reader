@@ -114,6 +114,9 @@ export async function openLink(input, { fetchFile = defaultFetch } = {}) {
     return { type: 'novel', address: pub.res.address, novel, privateAddress: address, privateCopy: data, ...target };
   }
   if (data.kind === 'author') return { type: 'author', address, profile: data };
+  // A club or another directory, and a plain list of stories (8-discovery 10.1).
+  if (data.kind === 'directory') return { type: 'club', address, club: data };
+  if (data.kind === 'catalog') return { type: 'catalog', address, catalog: data, link };
   // A reading list (readers 10.4): titles and notes pointing at public novel addresses.
   if (data.kind === 'list') return { type: 'list', address, list: data };
   if (NOVEL_KINDS.has(data.kind)) return { type: 'novel', address, novel: data, ...target };

@@ -48,9 +48,11 @@ class Index {
   constructor() { this.items = []; }
 
   add(item) {
-    // One entry per novel (by permanent id, else address); a newer summary replaces the old one.
-    const key = item.id || item.novel;
-    this.items = this.items.filter((x) => (x.id || x.novel) !== key);
+    // One entry per novel. The same address again brings a newer summary. The same id at another address
+    // proves nothing by itself (8-discovery 10.3.1): the first one stays, unless only the new one is signed.
+    const twin = this.items.find((x) => x.novel === item.novel) || (item.id && this.items.find((x) => x.id === item.id));
+    if (twin && twin.novel !== item.novel && !(item.signed && !twin.signed)) return this;
+    if (twin) this.items = this.items.filter((x) => x !== twin);
     this.items.push({ ...item, _text: { title: fold(item.title), authors: fold((item.authors || []).join(' ')), summary: fold(item.summary), tags: (item.tags || []).map(fold) } });
     return this;
   }

@@ -6,7 +6,7 @@ import { state, now, saveLocalState } from './app.js';
 import { loadCatalog, indexFrom } from './catalogs.js';
 import { getProfile } from './service.js';
 import { cacheFile, cachedFile } from './store.js';
-import { parseJson } from './net.js';
+import { fetchFile, parseJson } from './net.js';
 import { WORDS_PER_MINUTE } from './novel.js';
 
 const CATALOG_MESSAGES = {
@@ -25,8 +25,10 @@ export const catalogMessage = (code) => CATALOG_MESSAGES[code] || 'Something wen
 
 export const savedCatalogs = () => (state.local.catalogs = state.local.catalogs || {});
 
-export async function addCatalog(linkText) {
-  const r = await loadCatalog(linkText, { local: state.local, getProfile });
+// fresh: a copy nobody in between has kept (after changing a club's list).
+export async function addCatalog(linkText, { fresh = false } = {}) {
+  const fetchNow = async (a) => { const res = await fetchFile(`${a}${a.includes('?') ? '&' : '?'}now=${Date.now()}`); return { ...res, address: a }; };
+  const r = await loadCatalog(linkText, { local: state.local, getProfile, ...(fresh ? { fetchFile: fetchNow } : {}) });
   if (r.error) return r;
   cacheFile(r.address, r.text);
   cacheFile(r.address + '#parts', JSON.stringify({ parts: r.parts }));
@@ -47,20 +49,34 @@ async function catalogsOnDevice() {
   return out;
 }
 
-// Catalogs the app comes with (config.json), added once. If none could be fetched (no connection), it
-// tries again on the next screen that needs them.
+// The stories one catalog (or club) lists, newest chapters first. fetchIt: also one that isn't kept yet.
+export async function storiesIn(address, { fetchIt = false } = {}) {
+  const got = (await catalogsOnDevice()).filter((c) => c.address === address);
+  if (!got.length && fetchIt) {
+    const r = await loadCatalog(address, { local: state.local, getProfile });
+    if (!r.error) got.push(r);
+  }
+  return indexFrom(got).items.sort((a, b) => Date.parse(b.updated || 0) - Date.parse(a.updated || 0));
+}
+
+// Catalogs the app comes with (config.json), added once. One that couldn't be fetched (no connection) is
+// tried again on the next screen that needs it.
 let seeding = null;
 async function seedCatalogs() {
-  if (state.local.catalogsSeeded) return;
+  const local = state.local;
   const links = (state.config && Array.isArray(state.config.catalogs) && state.config.catalogs) || [];
-  let reached = !links.length;
+  // Remembered by link, so one that joins the defaults later reaches readers who already use the app,
+  // and one a reader took out never comes back by itself.
+  if (!Array.isArray(local.seeded)) local.seeded = local.catalogsSeeded ? links.slice(0, 1) : [];
+  let reached = true;
   for (const l of links) {
+    if (local.seeded.includes(l) || (local.left || []).includes(l.split('#')[0])) continue;
     const r = await addCatalog(l);
-    if (r.error !== 'fetch-failed') reached = true;
+    if (r.error === 'fetch-failed') reached = false;
+    else local.seeded.push(l);
   }
-  if (!reached) return (seeding = null);
-  state.local.catalogsSeeded = true;
   saveLocalState();
+  if (!reached) seeding = null;
 }
 
 // Re-check added catalogs at most once an hour (they change rarely).
