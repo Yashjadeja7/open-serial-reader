@@ -177,6 +177,21 @@ export function enhanceChapter(ctx) {
         openSheet('Highlight with a note', quoteBox(keep.exact), area, h('div', { class: 'actions' }, h('button', { type: 'button', class: 'primary', onclick: () => { pending = keep; highlightPending('yellow', area.value); closeSheet(); toast('Saved'); } }, 'Save')));
       },
     }, 'Add note'),
+    // Comment on the paragraph the words are in (community 2.4), where the novel takes comments.
+    ctx.commentOn
+      ? h('button', {
+          type: 'button',
+          onpointerdown: (ev) => ev.preventDefault(),
+          onclick: () => {
+            const block = pending && blockAt(map, pending.start);
+            if (!block || !block.paragraph) return;
+            pending = null;
+            hideBar();
+            getSelection().removeAllRanges();
+            ctx.commentOn(block.paragraph);
+          },
+        }, '💬 Comment')
+      : null,
   );
   document.body.appendChild(bar);
   const hideBar = () => (bar.hidden = true);

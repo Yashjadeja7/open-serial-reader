@@ -155,7 +155,7 @@ test('coming back: the code or error is matched to the trip by state', async () 
 function tokenServer(answer) {
   const calls = [];
   const fetchImpl = async (address, init) => {
-    calls.push({ address, init, body: JSON.parse(init.body) });
+    calls.push({ address, init, body: Object.fromEntries(new URLSearchParams(init.body)) });
     if (answer instanceof Error) throw answer;
     const { status = 200, body } = typeof answer === 'function' ? answer() : answer;
     return { ok: status >= 200 && status < 300, status, json: async () => body };
@@ -173,6 +173,7 @@ test('swapping the code: exactly the fields the host checks, and the personal li
   assert.equal(call.address, CONNECT.token);
   assert.equal(call.init.method, 'POST');
   assert.equal(call.init.credentials, 'omit');
+  assert.equal(call.init.headers['Content-Type'], 'application/x-www-form-urlencoded', 'a plain form (7.8)');
   assert.deepEqual(call.body, { code: 'the-code', client_id: CLIENT.clientId, return_to: CLIENT.returnTo, code_verifier: 'v'.repeat(43), private: 'https://vell.example/r/OLD/novel.json' });
 });
 

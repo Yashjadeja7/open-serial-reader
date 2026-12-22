@@ -219,10 +219,11 @@ export async function swapCode(pending, { fetchImpl = fetch, privateLink = null,
   if (privateLink && (pending.action === 'unlock' || pending.action === 'restore') && sameOrigin(privateLink, pending.token)) body.private = privateLink;
   let res;
   try {
+    // An ordinary form, as in OAuth (monetization 7.8): no pre-flight request needed.
     res = await fetchImpl(toNetwork(pending.token), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: new URLSearchParams(body).toString(),
       credentials: 'omit',
       cache: 'no-store',
       redirect: 'error',

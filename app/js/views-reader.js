@@ -24,6 +24,7 @@ import { keyAction, shortcutList } from './reader-keys.js';
 import { watchSwipes } from './gestures.js';
 import { createAutoScroll, scrollMover, pageTurner, fasterSpeed, slowerSpeed, msPerPage } from './autoscroll.js';
 import { canConnect, startTrip, restoreButton } from './views-connect.js';
+import { commentsPanel } from './views-comments.js';
 import { canFullScreen, isFullScreen, toggleFullScreen, canKeepScreenOn, keepScreenOn } from './screen.js';
 
 let active = null; // cleanup for the chapter on screen
@@ -166,6 +167,9 @@ export async function renderReader(root, params) {
     ? h('details', { class: 'card recap', open: true }, h('summary', {}, 'Previously…'), h('ul', { class: 'list' }, recap.map((c) => h('li', {}, h('strong', {}, entryLabel(c, words), ': '), c.summary))))
     : null;
 
+  // The author's comments, with counts beside paragraphs (community §2). None if the novel has none.
+  const comments = commentsPanel({ address, d, entry, textEl: text, reveal: (el) => reveal(el), relayout: () => pager && pager.layout() });
+
   clear(
     page,
     header,
@@ -182,6 +186,7 @@ export async function renderReader(root, params) {
     changedBox,
     h('p', { class: 'chapter-end' }, `End of ${entryLabel(entry, words).toLowerCase() === words.one ? 'this ' + words.one : entryLabel(entry, words)}`),
     h('div', { class: 'notes-after' }, notesAfter, voiceBox('after')),
+    comments ? comments.el : null,
     reviewsSection(d, loaded.fetchedAddress, loaded.entries.chapters, words, { entryId: entry.id }),
     h('div', { class: 'share-row' }, h('button', { type: 'button', onclick: () => share(shareLink({ ...d, self: loaded.fetchedAddress }, { entry: entry.id }), entry.title) }, `Share this ${words.one}`), h('button', { type: 'button', onclick: () => share(shareLink({ ...d, self: loaded.fetchedAddress }, { entry: entry.id, paragraph: topSpot().paragraph }), entry.title) }, 'Share this spot')),
     h('p', { class: 'muted small select-hint' }, 'Tip: select words to highlight them. Underlined names show who or what they are.'),
@@ -189,7 +194,7 @@ export async function renderReader(root, params) {
   );
   const autoButton = h('button', { type: 'button', class: 'auto-button', 'aria-pressed': 'false', 'aria-label': 'Scroll by itself', title: 'Scroll by itself (A)', onclick: () => toggleAuto() }, '⇣', h('span', { class: 'label' }, 'Auto'));
   shell.fillBottom(speechBar, () => marks && marks.addBookmark(), () => marks && marks.addNote(), autoButton);
-  marks = enhanceChapter({ textEl: text, address, entry, novel: d, fetchedAddress: loaded.fetchedAddress, chapters: loaded.entries.chapters, changedBox, onChange: () => shell.drawMarks(() => marks), reveal, topParagraph: () => topSpot().paragraph, position: () => fraction() });
+  marks = enhanceChapter({ textEl: text, address, entry, novel: d, fetchedAddress: loaded.fetchedAddress, chapters: loaded.entries.chapters, changedBox, onChange: () => shell.drawMarks(() => marks), reveal, topParagraph: () => topSpot().paragraph, position: () => fraction(), commentOn: comments && comments.openParagraph });
 
   // Page-turn mode (Aa → Reading → Turn pages): pager.js lays the chapter out as pages.
   let pager = null;

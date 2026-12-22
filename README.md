@@ -14,6 +14,7 @@ It is a plain web app (HTML, CSS and JavaScript, no packages) built to **prove t
 - **Your way of reading:** five themes (device, light, sepia, dark, true black), four device fonts including an easy-to-read one, text size, line spacing, width, indented or spaced paragraphs, justified text, and **scroll or turn pages** (tap the sides, swipe, or use the mouse wheel; "3 of 12" at the bottom). Changes show live while you read.
 - **Hands-free and keyboard reading:** arrow keys and Space turn pages or chapters, letters for bookmark, listen, contents and full screen (`?` lists them); swipe sideways for the next chapter; **Auto** scrolls by itself at a speed you set (a finger on the screen holds it); the screen stays on while you read; full screen where the browser allows.
 - **Buy, gift and restore on the author's own site:** every way to unlock a chapter has its own button (buy the chapter, join a membership, wait for it free, the whole book); the reader pays on the author's site and comes straight back to the chapter, unlocked. Give a novel as a gift and send the link; open a gift link to accept one. **Restore access** brings purchases back on a new phone, or when an unlock link stops working. The app never sees a card.
+- **Comments, the author's own:** read and join the conversation under each chapter and on the novel page, with counts beside paragraphs (tap one to see what readers said there, or select words and press **💬 Comment**). Replies two levels deep, the author highlighted, supporter labels, spoilers hidden until tapped, likes, reporting, and deleting your own. You write first, then sign in on the author's site and come back to post. Novels without comments never get a comment section.
 - **Highlights, notes, bookmarks and shelves**, saved in your Library file so they move with you.
 - **Read aloud** with the device's voices; recorded readings and voice notes when the author provides them.
 - **Discover** stories in signed catalogs, searched on the device.
@@ -111,7 +112,7 @@ npm test
 
 After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the list of files the installed app keeps for offline use, and its version, so installed copies offer "Reload" for the new version. (A test reminds you if you forget.)
 
-292 automated tests, no packages needed:
+307 automated tests, no packages needed:
 
 | File | What it checks |
 |---|---|
@@ -129,6 +130,7 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 | `tests/preview.test.js` | "Preview in Serial Reader": only the window that opened the app counts, previews that can't be used are refused in plain words, the writing desk from the settings opens straight away and any other is asked about, "Write your own story" hidden without a desk, a novel being previewed reads from the device even where an older version is online, and pictures from novel files kept on the device. |
 | `tests/hosting.test.js` | Hosting anywhere: settings from environment variables (defaults, lists, "none", typos stop the build), the GitHub Pages workflow reproducing the live demo, one header policy carried by `vercel.json` and `app/_headers` and matching the page's own, Vercel and Netlify set-up, the Docker image using the production server, and that server sending only the app's files with the headers. |
 | `tests/connect.test.js` | Buying, gifts, restoring and signing in on authors' sites: this copy's address and client info (any folder, a second address), the connect page only on the novel's own site, gift links, PKCE against the RFC example, every parameter of the trip and the secret kept in the tab, matching the return by `state`, old trips forgotten, the code swap's exact fields, personal links only sent to and accepted from their own site, sign-in tokens per site, plain words for every problem, client info from `APP_URL`/Vercel/Netlify, and the reference host accepting it. |
+| `tests/comments.test.js` | Comments: a chapter's own comments before the novel's, none means no section, posting only where the sign-in counts, page and item addresses, the spec's example page, careful reading (broken, repeated, oversized and removed comments), two-level threads (and loops), counts beside paragraphs only for the current version, the text rules (matching the reference host), reading without a token, posting/liking/deleting/reporting with the token only on the comments site, and comment text shown with inline styles only. |
 | `tests/novel-cache.test.js` | A novel the reader opens again is fetched fresh after a minute (the 15-minute rule is only for automatic checks). |
 
 ## A five-minute tour (for testers)
@@ -139,12 +141,13 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 4. Go to **Open a link**, open *For testers: sample links*, and tap **An unlock link**. Chapter 4 now opens, and appears under **Unlocked** in your Library.
 5. In **Settings**, press **Save my Library**, then **Add a saved Library** with that file: nothing is lost or doubled.
 6. In a chapter, press **▶ Read aloud**, and try **Aa**: change the colours, font, size and spacing and watch the chapter change behind the panel; choose **Turn pages** and tap the right side of the screen. Select some words to highlight them (pick a colour, add a note), press **🔖 Bookmark**, and tap an underlined name to see who it is. Your marks are listed under **My highlights and notes** in the Library.
-7. Still in a chapter, press **⇣ Auto**: the text scrolls by itself (− and + change the speed; touch the screen to hold it). On a computer, press `?` for the keyboard shortcuts, then try → and Space. On a phone, swipe sideways for the next chapter.
-8. On a novel page, use **Add to a shelf**; open the shelf from the Library and try **Share this shelf**. Open *Alice* chapter 5 after a long break to see **Previously…**.
-9. On *Pride and Prejudice*, press **Save for offline**: all 61 chapters are saved on the device. **Settings → Storage on this device** shows the space used per novel, with **Free up space** (finished chapters and novels you don't follow) and **Remove**.
-10. On *The Salt Lantern* page, open **Read offline or share** and **Save a copy**. Then open http://localhost:8080/dev-sites/down/saltlantern.example to pretend the author's site is down, and reload the novel: it still works from the saved copy, and **Get a backup copy** fetches a checked copy from another site. Bring it back with `/dev-sites/up/saltlantern.example`.
-11. Unusual and hostile novels: open the *edge-case list* link on the Open screen and paste any of its links.
-12. With the [author app](https://github.com/Yashjadeja7/open-serial-author) running and its `READER_APP_URL` pointing here, press **Preview in Serial Reader** on a novel: this app opens in a new window, checks the copy, and shows it with a "Preview from your writing desk" banner. A desk other than the one in the settings is asked about first.
+7. On *The Salt Lantern*, chapter 2 (*The Second Path*) has readers' comments at the end: the author's reply is highlighted, a spoiler waits for a tap, and paragraph 15 has a 💬 count beside it. With the spec repo's host running (see step 3), write a comment, press **Sign in and post**, and you come back with your words still there.
+8. Still in a chapter, press **⇣ Auto**: the text scrolls by itself (− and + change the speed; touch the screen to hold it). On a computer, press `?` for the keyboard shortcuts, then try → and Space. On a phone, swipe sideways for the next chapter.
+9. On a novel page, use **Add to a shelf**; open the shelf from the Library and try **Share this shelf**. Open *Alice* chapter 5 after a long break to see **Previously…**.
+10. On *Pride and Prejudice*, press **Save for offline**: all 61 chapters are saved on the device. **Settings → Storage on this device** shows the space used per novel, with **Free up space** (finished chapters and novels you don't follow) and **Remove**.
+11. On *The Salt Lantern* page, open **Read offline or share** and **Save a copy**. Then open http://localhost:8080/dev-sites/down/saltlantern.example to pretend the author's site is down, and reload the novel: it still works from the saved copy, and **Get a backup copy** fetches a checked copy from another site. Bring it back with `/dev-sites/up/saltlantern.example`.
+12. Unusual and hostile novels: open the *edge-case list* link on the Open screen and paste any of its links.
+13. With the [author app](https://github.com/Yashjadeja7/open-serial-author) running and its `READER_APP_URL` pointing here, press **Preview in Serial Reader** on a novel: this app opens in a new window, checks the copy, and shows it with a "Preview from your writing desk" banner. A desk other than the one in the settings is asked about first.
 
 ## Test novels
 
@@ -180,6 +183,8 @@ app/                 the app (served at /): upload this folder to host it
   js/views-preview.js  the #/preview screen
   js/connect.js      buying, gifts, restoring and signing in on authors' sites: PKCE, state, the code swap, tokens per site
   js/views-connect.js  the buttons, the screen readers come back to, gift links, "Support the author"
+  js/comments.js     comments: where they are, reading pages safely, threads, paragraph counts, text rules, requests
+  js/views-comments.js  comments under chapters and on novel pages, counts beside paragraphs, posting
   js/pictures.js     pictures from novel files and previews, kept on the device and shown when the site has none
   js/net.js          fetching files (and mapping test hosts, only on this computer)
   js/open-link.js    step 1: open any link
@@ -250,4 +255,4 @@ The app's code is under the **Apache License 2.0**, the same as the code in the 
 
 ## Not done yet
 
-Accounts and Library sync, comments, writing reviews, music for moods, real network peer-to-peer (the app can save and open copies as files, but can't download magnet or similar links), confirming moves by signing key, and re-finding a novel through its author profile when the old host disappears. See the checklist for details.
+Accounts and Library sync, writing reviews, music for moods, real network peer-to-peer (the app can save and open copies as files, but can't download magnet or similar links), confirming moves by signing key, and re-finding a novel through its author profile when the old host disappears. See the checklist for details.

@@ -8,7 +8,8 @@
       ],
       "aliases": {
         "r/k7Qx2mPz9wLsT4vB8nYc/novel.json": "private/novel.reader-copy.json",
-        "r/k7Qx2mPz9wLsT4vB8nYc/004-the-drowned-bell.md": "private/004-the-drowned-bell.md"
+        "r/k7Qx2mPz9wLsT4vB8nYc/004-the-drowned-bell.md": "private/004-the-drowned-bell.md",
+        "api/comments": "comments-page.json"
       },
       "hidden": [
         "private/"

@@ -16,6 +16,7 @@ import { offlinePanel } from './views-storage.js';
 import { removeFiles } from './store.js';
 import { formatDate } from './money.js';
 import { supportSection, restoreButton } from './views-connect.js';
+import { commentsPanel } from './views-comments.js';
 
 const resolve = (l, base) => {
   try {
@@ -169,6 +170,7 @@ export async function renderNovel(root, params) {
     chapterList(address, loaded, words, follow, isNew, params),
     loaded.preview ? null : supportSection(address, d, { owned: Boolean(follow && follow.private) }),
     reviewsSection(d, base, loaded.entries.chapters, words),
+    loaded.preview ? null : commentsPanel({ address, d })?.el,
     glossarySection(address, d, base, loaded, follow),
     connectedNovels(address, d, base),
     d.links && d.links.length ? h('section', {}, h('h2', {}, 'Links'), h('ul', { class: 'list' }, d.links.slice(0, 20).map((l) => l && l.url && /^https:/.test(l.url) ? h('li', {}, h('span', { class: 'tag' }, linkType(l.type)), ' ', externalLink(l.url, l.title || l.url)) : null))) : null,
