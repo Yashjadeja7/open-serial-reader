@@ -18,6 +18,7 @@ import { Reader, speechAvailable, textRange, hasSentences, markSentence, sleepSt
 import { findAll } from './find.js';
 import { openListenSheet, mediaControls, mediaState } from './views-listen.js';
 import { startCounting } from './views-stats.js';
+import { translateTool } from './views-translate.js';
 import { loadingView, problemView, adultGate, share, REMOVED_WORDS } from './views-novel.js';
 import { openSheet, sheetOptions, sheetOpen } from './sheet.js';
 import { readingControls } from './views-display.js';
@@ -170,7 +171,8 @@ export async function renderReader(root, params) {
       const top = pager ? pager.topBlock(list) : null;
       from = pager ? Math.max(0, top ? list.indexOf(top.el) : 0) : Math.max(0, list.findIndex((el) => el.getBoundingClientRect().bottom > topOffset()));
     }
-    speaker.start(list, { from, voiceName: state.settings.voice, lang: d.language, rate: state.settings.rate });
+    const lang = (text.hasAttribute('data-translated') && text.querySelector('[lang]')?.getAttribute('lang')) || d.language; // a translation is read in its own language
+    speaker.start(list, { from, voiceName: state.settings.voice, lang, rate: state.settings.rate });
   }
   function toggleListening() {
     if (!speechAvailable()) return;
@@ -229,6 +231,9 @@ export async function renderReader(root, params) {
     ? h('details', { class: 'card recap', open: true }, h('summary', {}, 'Previously…'), h('ul', { class: 'list' }, recap.map((c) => h('li', {}, h('strong', {}, entryLabel(c, words), ': '), c.summary))))
     : null;
 
+  // Machine translation on this device, where the browser can (views-translate.js).
+  const translation = translateTool({ address, d, textEl: text, words, topBlock: () => text.querySelector(`[data-paragraph="${topSpot().paragraph}"]`), relayout: () => pager && pager.layout(), restored: () => marks && marks.repaint() });
+
   // "Up next" at the end of the chapter: one tap on, the way to unlock, or all caught up.
   const nextCard = upNextCard({ address, d, entry, next, words, chapters: loaded.entries.chapters });
 
@@ -245,7 +250,9 @@ export async function renderReader(root, params) {
       { class: 'reader-tools' },
       narration && narration.url ? audioPlayer(narration.url, entry.source, `Recorded reading${narration.by ? ' by ' + narration.by : ''}`) : narration ? h('p', { class: 'muted small' }, 'A recorded reading comes with unlocking.') : null,
       got.fromCache && isUnchecked(address) ? h('p', { class: 'warning small', role: 'note' }, UNCHECKED_WARNING) : got.fromCache ? h('p', { class: 'muted small' }, 'Reading the copy saved on this device.') : null,
+      translation ? translation.button : null,
     ),
+    translation ? translation.banner : null,
     h('div', { class: 'notes-before' }, notesBefore, voiceBox('before')),
     text,
     end,
@@ -578,6 +585,7 @@ export async function renderReader(root, params) {
     for (const ev of ['wheel', 'touchmove', 'keydown']) window.removeEventListener(ev, markMoved);
     observer.disconnect();
     counting.stop();
+    if (translation) translation.stop();
     speaker.stop();
     if (canMarkSentences()) CSS.highlights.delete('osr-found');
     if (stopMedia) stopMedia();

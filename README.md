@@ -11,6 +11,7 @@ It is a plain web app (HTML, CSS and JavaScript, no packages) built to **prove t
 - **Follow novels from any author's site** and see them together in a Library: Continue reading, New chapters, Unlocked. Search by title, author or tag; sort (recently read or updated, title, most left to read, recently followed); show only novels with new chapters, in progress, not started or finished; covers or a list, with progress bars and a count of new chapters on each. Your choices are remembered.
 - **Reads offline.** Chapters you open are kept on the device; **Save for offline** keeps a whole novel. Storage is shown per novel in Settings, with **Free up space**.
 - **Find in this novel:** search every chapter saved on the device for a name, a place or a line you remember (no internet needed); a result opens the chapter at that paragraph with the words marked.
+- **Translate on your device:** where the browser has a built-in translator, a chapter can be shown in your language, translated on the device (nothing is sent anywhere) and clearly labelled as a machine translation, with the author's own words one tap away. It can carry on for every chapter of that novel. Hidden in browsers that can't do it.
 - **Download as e-book:** the chapters you can read (free ones and ones you unlocked) as one EPUB file for Kobo, Apple Books, Kindle and other e-readers, with the cover, pictures, volumes and the author's notes, and any chapter you bought that the author later removed (labelled, in its usual place). Locked chapters you don't have are never in it.
 - **New chapter alerts, if you want them:** turn them on in Settings and your device checks the novels you follow (straight with each author's site, about twice a day, even with the app closed where the browser allows it) and shows a notification; the number of new chapters shows on the app icon.
 - **Installs like an app** (its own icon and window), starts without internet, and offers **Reload** when a new version is ready. Links shared from other apps open in it.
@@ -139,7 +140,7 @@ npm test
 
 After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the list of files the installed app keeps for offline use, and its version, so installed copies offer "Reload" for the new version. (A test reminds you if you forget.)
 
-362 automated tests, no packages needed:
+366 automated tests, no packages needed:
 
 | File | What it checks |
 |---|---|
@@ -159,6 +160,7 @@ After changing anything in `app/`, run `node tools/stamp-sw.mjs`: it updates the
 | `tests/connect.test.js` | Buying, gifts, restoring and signing in on authors' sites: this copy's address and client info (any folder, a second address), the connect page only on the novel's own site, gift links, PKCE against the RFC example, every parameter of the trip and the secret kept in the tab, matching the return by `state`, old trips forgotten, the code swap's exact fields, personal links only sent to and accepted from their own site, sign-in tokens per site, plain words for every problem, client info from `APP_URL`/Vercel/Netlify, and the reference host accepting it. |
 | `tests/library-tools.test.js` | Finding things in a big Library: what each novel shows (chapters read, new ones but never news, progress), search across title, authors and tags ignoring case and accents, the filters and their counts, and every sort (titles without a leading "The"). |
 | `tests/find.test.js` | Find in this novel: paragraph numbers that match the reader's (checked against the real page builder), case and accents that don't matter (also for accents written as two characters), snippets cut at whole words, and results across chapters in reading order with a limit. |
+| `tests/translate.test.js` | Translate on your device: which languages are offered (yours first, never the novel's own), hidden without a translator, the novel's language as written or detected on the device, ready versus needs a download, and paragraphs translated with the one on screen first, failures kept as written, and Stop. |
 | `tests/alerts.test.js` | New chapter alerts: the watch list (every id the device has seen, where to fetch, nothing announced twice, off unless turned on), and the service worker's part run in a sandbox: what counts as new (not news or drafts), one notification per novel opening the chapter, a whole background check that asks only the listed sites and counts on the icon, nothing without permission, and taps that only ever open the app. |
 | `tests/stats.test.js` | Your reading: local calendar days, time and words adding up, each chapter once a day, streaks (today not read yet, gaps, the best), the daily goal and the last 7 days, merging two devices' numbers from a backup, cleaning what comes from storage or a file, counting only active time and words passed the first time, and the stats riding in the backup file as an extension without entering the Library. |
 | `tests/listen.test.js` | Read aloud: sentences (not split after Mr. or initials; long ones cut at a comma; Chinese and Japanese stops), the voice chosen for the novel's language, going on into the next chapter only when it can be read, and a pretend speech engine for pause and go on, skipping, a new speed, the sleep timer and a sentence that gets cut off. |
@@ -228,6 +230,8 @@ app/                 the app (served at /): upload this folder to host it
   js/library-tools.js  search, sort and filters for the Library's Following list
   js/find.js         Find in this novel: paragraphs, matching, snippets (rules only)
   js/views-find.js   the Find box on novel pages
+  js/translate.js    the browser's own translator: languages, availability, translating paragraphs
+  js/views-translate.js  Translate while reading, labelled as a machine translation
   js/alerts.js       New chapter alerts: turning them on, background checks, the number on the icon
   js/alert-list.js   the list of novels the service worker checks
   alerts-sw.js       the service worker's part: checking in the background, notifications, taps

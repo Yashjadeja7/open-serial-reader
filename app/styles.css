@@ -883,3 +883,11 @@ kbd { font: 600 0.8rem/1 var(--ui); padding: 0.2rem 0.45rem; border: 1px solid v
 ::highlight(osr-found) { text-decoration: underline 2px var(--warn, #b88400); text-underline-offset: 0.2em; }
 .find-coverage { margin: 0 0 0.6rem; }
 .find-snippet mark { border-radius: 3px; padding: 0 0.1em; box-shadow: inset 0 -2px 0 var(--warn, #b88400); }
+
+/* Translate (views-translate.js) */
+.translate-button { margin-top: 0.25rem; }
+.translate-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem; padding: 0.6rem 0.9rem; margin: 0.5rem 0 1rem; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--text); font: 0.9rem/1.4 var(--ui); }
+.translate-banner[hidden] { display: none; }
+.translate-label { font-weight: 600; }
+.translate-banner > span:empty { display: none; }
+.translate-button[hidden] { display: none; }

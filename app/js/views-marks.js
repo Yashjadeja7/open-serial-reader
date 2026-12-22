@@ -202,6 +202,7 @@ export function enhanceChapter(ctx) {
     selTimer = setTimeout(() => {
       const sel = getSelection();
       if (!sel || sel.isCollapsed || !sel.rangeCount) return hideBar();
+      if (textEl.hasAttribute('data-translated')) return hideBar(); // marks are on the author's own words
       const r = sel.getRangeAt(0);
       if (!textEl.contains(r.commonAncestorContainer)) return hideBar();
       const q = M.makeQuote(map.text, offsetOf(map, r.startContainer, r.startOffset), offsetOf(map, r.endContainer, r.endOffset));
@@ -227,7 +228,7 @@ export function enhanceChapter(ctx) {
   }
 
   const onClick = (ev) => {
-    if (ev.target.closest('button, a, [data-ui]')) return;
+    if (ev.target.closest('button, a, [data-ui]') || textEl.hasAttribute('data-translated')) return;
     const sel = getSelection();
     if (sel && !sel.isCollapsed) return;
     const p = pointAt(ev.clientX, ev.clientY);
@@ -338,6 +339,7 @@ export function enhanceChapter(ctx) {
     addBookmark,
     addNote,
     jumpTo,
+    repaint: paint, // after the chapter's own words come back (views-translate.js)
     cleanup() {
       document.removeEventListener('selectionchange', onSelection);
       textEl.removeEventListener('click', onClick);
