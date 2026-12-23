@@ -12,7 +12,7 @@
 //
 // VERSION and FILES are written by tools/stamp-sw.mjs; a test checks they match the files in app/.
 
-const VERSION = 'c92e3dadaff7';
+const VERSION = '21e5883f3a5a';
 const FILES = [
   'alerts-sw.js',
   'fonts/LICENSE.txt',
@@ -57,6 +57,7 @@ const FILES = [
   'js/lib/directory.js',
   'js/lib/epub.js',
   'js/lib/library-merge.js',
+  'js/lib/moves.js',
   'js/lib/offers.js',
   'js/lib/serial-markdown.js',
   'js/lib/share.js',
@@ -80,6 +81,7 @@ const FILES = [
   'js/reading-settings.js',
   'js/report.js',
   'js/reviews.js',
+  'js/same-host.js',
   'js/screen.js',
   'js/service.js',
   'js/sheet.js',
