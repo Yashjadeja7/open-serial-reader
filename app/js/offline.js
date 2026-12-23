@@ -2,9 +2,10 @@
 // the reader wants space back. Plain functions; the screens are in views-storage.js.
 
 import { loadChapterText } from './service.js';
+import { cachedFile } from './store.js';
 
 // What "Free up space" removes, from the descriptions of saved copies (file-store.js list()):
-//   - copies that belong to novels the reader no longer follows (or never followed)
+//   - copies that belong to novels the reader neither follows nor is reading
 //   - chapters the reader has finished
 // It keeps: novel files of followed novels, unread chapters, anything the reader unlocked (owned),
 // and copies that belong to no novel (catalogs and reading lists, needed for searching offline).
@@ -41,4 +42,12 @@ export async function saveNovelOffline(address, chapters, infos, { onProgress = 
     onProgress(saved + failed, todo.length);
   }
   return { saved, failed, total: todo.length };
+}
+
+// Quietly keeps the next chapter while the reader is in this one, so "Next" works in a tunnel. Not with
+// the browser's data saver on, and not again when there's a copy already. Resolves to whether it's kept.
+export async function saveNext(address, next, { load = loadChapterText, saved = cachedFile, saveData = Boolean(globalThis.navigator && navigator.connection && navigator.connection.saveData) } = {}) {
+  if (!next || !next.contentAddress || saveData) return false;
+  if (await saved(next.contentAddress)) return true;
+  return !(await load(next, { novel: address })).error;
 }

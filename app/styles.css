@@ -143,12 +143,12 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .link-button:hover { background: none; }
 .icon-button { min-width: 46px; padding: 0.5rem; background: transparent; border-radius: 50%; }
 .icon-button:hover { background: var(--surface-2); }
-input[type='text'], input[type='search'], textarea, select {
+input:is([type='text'], [type='search'], [type='email'], [type='url']), textarea, select {
   font: inherit; color: var(--text); background: var(--surface-2);
   border: 2px solid transparent; border-radius: 12px;
   padding: 0.65rem 0.9rem; min-height: 48px; width: 100%;
 }
-:is(input[type='text'], input[type='search'], textarea, select):focus { outline: none; border-color: var(--accent); background: var(--bg); }
+:is(input:is([type='text'], [type='search'], [type='email'], [type='url']), textarea, select):focus { outline: none; border-color: var(--accent); background: var(--bg); }
 ::placeholder { color: var(--muted); opacity: 1; }
 textarea { min-height: 6rem; resize: vertical; line-height: 1.5; }
 input[type='range'] { accent-color: var(--fill); width: 12rem; max-width: 100%; vertical-align: middle; }
@@ -949,8 +949,6 @@ body.paged .reader-bottom { z-index: 40; }
 .waiting { display: flex; align-items: center; gap: 0.75rem; }
 .spinner { flex: none; width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.preview-banner { background: var(--accent-soft); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
-.preview-banner p { margin: 0; flex: 1 1 16rem; }
 
 /* Scrolling by itself (autoscroll.js): a small pill that stays while the bars hide */
 .autoscroll-bar { position: fixed; z-index: 45; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 0.75rem); transform: translateX(-50%); transition: bottom 0.25s ease; display: flex; align-items: center; gap: 0.15rem; padding: 0.25rem; border-radius: 16px; background: var(--text); color: var(--bg); box-shadow: var(--shadow-lift); }
@@ -1000,12 +998,10 @@ kbd { font: 600 0.8rem/1 var(--ui); padding: 0.2rem 0.45rem; border: 1px solid v
 .chapter-text .para-comments:hover, .chapter-text .para-comments:focus-visible { color: var(--accent); border-color: var(--accent); }
 @media print { .para-comments, .comments { display: none; } }
 
-/* ---------- Sync your Library (reader account) ---------- */
+/* ---------- Your account ---------- */
 .account input[name='provider'] { width: 100%; }
 .chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .account .signed { font-weight: 700; }
-.account-more { margin-top: 0.75rem; }
-.account-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 
 /* Find in this novel (views-find.js) */
 .find-panel { margin: 0.5rem 0; }
@@ -1082,7 +1078,7 @@ kbd { font: 600 0.8rem/1 var(--ui); padding: 0.2rem 0.45rem; border: 1px solid v
 .fan.big .cover, .fan.big .cover-tile { width: 7.6rem; box-shadow: 0 14px 30px rgb(0 0 0 / 0.3); }
 .fan.big .fan-none { width: 7rem; background: color-mix(in srgb, var(--hi) 86%, #000); grid-column: 1 / -1; justify-self: center; }
 .fan.big .fan-none .icon { width: 3rem; height: 3rem; }
-.code-box { display: grid; grid-template-columns: 1fr auto; gap: 0.6rem; align-items: end; margin: 0 0 1.5rem; max-width: 30rem; }
+.code-box { display: grid; grid-template-columns: 1fr auto; gap: 0.6rem; align-items: end; margin: 1.25rem 0 1.5rem; max-width: 30rem; }
 .code-box label { display: grid; gap: 0.5rem; }
 .code-box input { width: 100%; min-height: 60px; font: 800 1.5rem/1 var(--display); letter-spacing: 0.04em; padding-inline: 1.1rem; }
 .code-box button { min-height: 60px; padding-inline: 1.5rem; font-size: 1.05rem; }
@@ -1119,3 +1115,74 @@ kbd { font: 600 0.8rem/1 var(--ui); padding: 0.2rem 0.45rem; border: 1px solid v
 .waiting-list li { display: flex; gap: 1rem; padding: 0.9rem 0; border-bottom: 1px solid var(--line); }
 .waiting-list .cover, .waiting-list .cover-tile { width: 4rem; }
 .waiting-text { display: grid; gap: 0.35rem; align-content: start; }
+.waiting-text > * { min-width: 0; overflow-wrap: anywhere; }
+.waiting-text .said { display: grid; gap: 0.6rem; margin: 0.35rem 0; padding-left: 0.85rem; border-left: 3px solid var(--line); }
+.waiting-text .said li { display: grid; gap: 0.15rem; padding: 0; border: 0; font-size: 0.95rem; }
+.owner-link { display: grid; justify-items: center; gap: 0.6rem; margin-top: 0.75rem; padding-top: 1.1rem; border-top: 1px solid var(--line); text-align: center; }
+.owner-link p { margin: 0; max-width: 34ch; }
+
+/* ---------- where it's saved ---------- */
+.saved-card { display: flex; align-items: center; gap: 1rem; padding: 1.1rem 1.25rem; border-radius: var(--radius); background: var(--surface-2); color: var(--text); text-decoration: none; margin: 0 0 1.75rem; }
+.saved-card > span { display: grid; min-width: 0; }
+.saved-card strong { font: 800 1.2rem/1.2 var(--display); }
+.saved-card .icon.end { margin-left: auto; color: var(--muted); }
+.saved-card.stacked { display: grid; gap: 0.6rem; justify-items: start; }
+.saved-card h2, .saved-card p { margin: 0; }
+.saved-card.stacked p { max-width: 46ch; }
+.saved-card button:not(.primary, .link-button), .followed-note button:not(.primary, .link-button) { background: var(--bg); }
+.account-buttons p:empty { display: none; }
+.saved-where { font: 800 1.35rem/1.2 var(--display); letter-spacing: -0.02em; }
+.saved-line { margin-top: 2.5rem; }
+.followed-note { display: grid; gap: 1rem; padding: 1.1rem 1.25rem; margin: 1.25rem 0; border-radius: var(--radius); background: var(--surface-2); }
+.followed-note > * + * { padding-top: 1rem; border-top: 1px solid var(--line); }
+.followed-note p, .followed-note .button-row { margin: 0; }
+.followed-note p + * { margin-top: 0.6rem; }
+.followed-note .saved-line { margin-top: 0; }
+.alert-question > p:first-child { font-weight: 700; }
+.alert-question:empty { display: none; }
+/* The same words at the end of a chapter, on the story's own colour. */
+.up-next .followed-note, .up-next .saved-note { background: none; padding: 0.9rem 0 0; margin: 0.4rem 0 0; border-radius: 0; border-top: 1px solid color-mix(in srgb, var(--tone-ink) 30%, var(--tone)); }
+.up-next .followed-note > * + * { border-top-color: color-mix(in srgb, var(--tone-ink) 30%, var(--tone)); }
+.up-next .followed-note button:not(.primary, .link-button) { background: color-mix(in srgb, var(--tone-ink) 14%, var(--tone)); }
+.up-next .saved-line { margin-top: 0.4rem; color: inherit; }
+.up-next .saved-note .button-row { margin-top: 0.6rem; }
+.up-next > div:empty { display: none; }
+.elsewhere { display: grid; grid-template-columns: 1fr auto; gap: 0.6rem; align-items: end; padding-bottom: 0.75rem; }
+.elsewhere label { display: grid; gap: 0.35rem; font-weight: 700; }
+
+/* ---------- the Library: stories being read ---------- */
+.locked-panel .option-actions { margin-top: 0.75rem; }
+.reading-list li { display: flex; align-items: center; gap: 0.35rem; }
+.reading-list li > a { flex: 1; min-width: 0; }
+.small-button { min-height: 44px; padding: 0.4rem 0.9rem; font-size: 0.9rem; }
+.next-up { white-space: normal; }
+
+/* ---------- a novel: details, seal, what you may do ---------- */
+.coming-next { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; margin: 1rem 0 0.5rem; }
+.novel-details { margin-top: 1.5rem; }
+.seal-line > summary { font-weight: 400; min-height: 44px; }
+.novel-details .fold { margin-top: 0.5rem; }
+.rights .link-button, .warning .link-button { padding: 0; min-height: 28px; }
+.seal-question { padding: 1rem 1.15rem; border-radius: var(--radius); margin: 1rem 0; }
+.seal-question p { margin: 0 0 0.6rem; }
+.seal-question button { background: var(--bg); }
+.preview-ribbon { display: flex; align-items: center; gap: 0.75rem; margin-top: -0.75rem; padding-block: 0.15rem; white-space: nowrap; background: var(--hi); color: var(--hi-ink); }
+.preview-ribbon + .novel-hero { margin-top: 0; }
+.preview-ribbon button { margin-left: auto; min-height: 44px; padding: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.preview-word { color: var(--text); font-weight: 800; }
+.keep-copy > * { padding: 0.75rem 0; }
+
+/* ---------- a locked chapter ---------- */
+.locked-now { margin: 1rem 0 0; font-weight: 700; }
+.other-ways { border-color: color-mix(in srgb, var(--tone-ink) 30%, var(--tone)) !important; }
+
+/* ---------- reporting, help, and when a file didn't arrive ---------- */
+.report-form input:not([type='radio']), .report-form textarea { width: 100%; }
+.report-form textarea { resize: vertical; min-height: 5.5rem; }
+.report-form :is(textarea, input, label .small) { font-weight: 400; }
+.report-form p:empty { display: none; }
+.report-done h3 { margin-top: 1.5rem; }
+.help .fold > summary { font-size: 1.08rem; min-height: 58px; }
+.help .fold p { max-width: 56ch; margin: 0 0 0.9rem; }
+.not-loaded { position: sticky; top: 0; z-index: 90; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem 1rem; padding: 0.75rem var(--gutter); background: #111; color: #fff; font-weight: 600; }
+.not-loaded button { background: #fff; color: #111; }

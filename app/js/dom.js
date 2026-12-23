@@ -36,11 +36,19 @@ export const domainOf = (address) => {
   }
 };
 
+// Where to write to somebody: an email address opens in the mail app, a page outside this one.
+export const contactLink = (contact, text) => (contact.startsWith('mailto:') ? h('a', { href: contact }, text) : externalLink(contact, text));
+
 // External links always open outside the app, showing their domain (core §9, text 7.3).
 export const externalLink = (address, text) =>
   h('a', { href: address, target: '_blank', rel: 'noopener noreferrer nofollow', class: 'external' }, text, h('span', { class: 'domain' }, ` (${domainOf(address)})`));
 
+// Rarely used parts of the app are fetched when they're asked for: import('./x.js').then(…, didNotLoad).
+export const didNotLoad = () => toast('That part of the app didn’t load. Check your connection and try again.');
+
+// One message at a time: a new one takes the old one's place.
 export function toast(message) {
+  for (const old of document.querySelectorAll('.toast')) old.remove();
   const t = h('div', { class: 'toast', role: 'status' }, message);
   document.body.appendChild(t);
   setTimeout(() => t.remove(), 4000);

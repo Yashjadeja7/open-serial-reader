@@ -1,5 +1,5 @@
 // The #/preview screen: a writing desk opened this window to show the author their novel as readers
-// will see it (the steps are in preview.js). The novel file goes through the same checks as any other.
+// will see it, drafts included (the steps are in preview.js).
 
 import { h, clear } from './dom.js';
 import { state, link } from './app.js';

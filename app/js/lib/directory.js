@@ -1,5 +1,6 @@
 // Ported from the Open Serial spec repo: tools/lib/directory.js (reference code).
-// Only the module lines changed (require/module.exports -> export), so it runs in browsers and Node.
+// Changed here: the module lines (require/module.exports -> export), so it runs in browsers and Node; and
+// `score`, which also finds a tag by its beginning and a word by its singular ("vampire" = "vampires").
 // A reference directory (spec/8-discovery.md): turn novel files into search summaries, and search them.
 //
 //   const index = new Index();
@@ -69,8 +70,9 @@ class Index {
     if (!qs.length) return 1;
     let total = 0;
     for (const w of qs) {
-      const inWords = (text) => words(text).some((x) => x === w) ? 2 : words(text).some((x) => x.startsWith(w)) ? 1 : 0;
-      const s = inWords(t.title) * 5 + inWords(t.authors) * 3 + (t.tags.some((x) => x === w || words(x).includes(w)) ? 6 : 0) + inWords(t.summary);
+      const one = w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w;
+      const inWords = (text) => words(text).some((x) => x === w) ? 2 : words(text).some((x) => x.startsWith(one)) ? 1 : 0;
+      const s = inWords(t.title) * 5 + inWords(t.authors) * 3 + Math.max(0, ...t.tags.map(inWords)) * 3 + inWords(t.summary);
       if (!s) return 0; // every word must match somewhere
       total += s;
     }

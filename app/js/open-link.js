@@ -7,8 +7,9 @@
 // Returns { type: 'novel' | 'author', ... } or { error: <code> }. Error codes are turned into
 // plain-words messages by the screen (see messages in views.js).
 
+import { sameHost } from './same-host.js';
 import { parseFollowLink, parseShareLink } from './lib/share.js';
-import { fetchFile as defaultFetch, isAllowedAddress, parseJson } from './net.js';
+import { fetchFile as defaultFetch, isAllowedAddress, parseJson, withoutTag } from './net.js';
 
 export const NOVEL_KINDS = new Set(['novel', 'book', 'articles', 'documents']);
 export const DISCOVERY_TYPE = 'application/vnd.openserial+json';
@@ -47,14 +48,6 @@ export function versionProblem(data) {
 
 const looksLikeHtml = (res) => res.type.includes('text/html') || /^\s*(<!doctype html|<html|<head)/i.test(res.text.slice(0, 500));
 
-const sameHost = (a, b) => {
-  try {
-    return new URL(a).origin === new URL(b).origin;
-  } catch {
-    return false;
-  }
-};
-
 async function fetchData(address, fetchFile) {
   const res = await fetchFile(address);
   if (!res.ok) return { error: res.status === 410 ? 'gone' : res.status === 404 ? 'not-found' : 'fetch-failed', status: res.status };
@@ -72,6 +65,7 @@ export async function openLink(input, { fetchFile = defaultFetch } = {}) {
     link = address;
   }
   if (!isAllowedAddress(link)) return { error: 'not-a-link' };
+  link = withoutTag(link);
 
   // A share link: the page address plus an optional chapter and paragraph after "#".
   const { address: pageAddress, entry, paragraph } = parseShareLink(link);
@@ -98,7 +92,7 @@ export async function openLink(input, { fetchFile = defaultFetch } = {}) {
   const address = res.address;
 
   if (data.private === true) {
-    // A personal link. It must be on the same host as its public copy (monetization 6.3).
+    // A personal link. It must be on the same host as its public copy (monetization 6.3, core 13.1.6).
     let publicAddress;
     try {
       publicAddress = new URL(data.public, address).href;

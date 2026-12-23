@@ -2,7 +2,7 @@
 
 import { saveWatchList, showBadge, announceNew } from './alerts.js';
 import * as T from './library-tools.js';
-import { h, clear, toast, domainOf } from './dom.js';
+import { h, clear, toast, domainOf, didNotLoad } from './dom.js';
 import { icon } from './icons.js';
 import { state, now, link, go, currentRoute, message, updateLibrary, updateSettings, saveLocalState, getNovel, metaEntries } from './app.js';
 import * as L from './library.js';
@@ -12,10 +12,11 @@ import { startTrip } from './views-connect.js';
 import { canCheck, afterCheck } from './checker.js';
 import { parseJson, toNetwork } from './net.js';
 import { getProfile, getFile } from './service.js';
-import { openBundleFile } from './bundle-view.js';
 import { shelvesSection, marksCount } from './views-marks.js';
 import { rememberedCover, novelTitle, sectionHead } from './covers.js';
-import { hiddenForRating, entryName } from './views-home.js';
+import { hiddenForRating, entryName, whereNext, onTheGo } from './views-home.js';
+import { savedLine } from './views-saved.js';
+import { nextWords } from './author-says.js';
 
 const SAMPLES = [
   ['The Salt Lantern (author web page)', 'https://saltlantern.example/'],
@@ -103,7 +104,10 @@ export function renderOpen(root, params) {
     openAndGo(params.link, wait, { replace: true });
     return;
   }
-  const file = h('input', { type: 'file', accept: '.zip,application/zip', class: 'visually-hidden', 'aria-label': 'Choose a novel file', onchange: (ev) => ev.target.files[0] && openBundleFile(ev.target.files[0], status) });
+  const file = h('input', { type: 'file', accept: '.zip,application/zip', class: 'visually-hidden', 'aria-label': 'Choose a novel file', onchange: (ev) => {
+    const chosen = ev.target.files[0];
+    if (chosen) import('./bundle-view.js').then((m) => m.openBundleFile(chosen, status), didNotLoad);
+  } });
   clear(
     root,
     h(
@@ -176,8 +180,11 @@ function samples() {
 
 async function checkFollowed(force) {
   const t = Date.now();
-  const due = L.followedNovels(state.lib).filter((f) => {
+  // The stories they follow; and ones they only read, just to know the cover and the chapters (they may
+  // come from another device).
+  const due = state.lib.follows.filter((f) => {
     const c = state.local.checks[f.novel];
+    if (f.unfollowed) return L.inProgress(f) && !state.local.meta[f.novel] && canCheck(c, t);
     return force ? !c || c.status !== 'gone' : canCheck(c, t) || !state.local.meta[f.novel];
   });
   let changed = false;
@@ -254,6 +261,7 @@ function draw(root) {
   fresh.sort((a, b) => Date.parse(b.e.published) - Date.parse(a.e.published));
   showBadge(fresh.filter(({ e }) => e.type !== 'notice').length);
 
+  const reading = onTheGo();
   const moves = follows.filter((f) => state.local.moves[f.novel]);
   const authorNews = Object.entries(state.local.authorNovels).flatMap(([profile, v]) => (v.fresh || []).map((n) => ({ profile, novel: n, name: v.name })));
   const check = h('button', { type: 'button', class: 'icon-button', 'aria-label': 'Check for new chapters', title: 'Check for new chapters', onclick: async () => {
@@ -270,10 +278,39 @@ function draw(root) {
     authorNews.map((n) => h('div', { class: 'latest-news' }, icon('bell'), h('div', {}, h('a', { href: link('open', { link: n.novel }) }, `${n.name || 'An author you follow'} started a new novel`)), h('button', { type: 'button', class: 'icon-button', 'aria-label': 'Dismiss', onclick: () => dismissAuthorNews(n, root) }, icon('x')))),
     fresh.length ? newList('New chapters', fresh, ({ f, e }) => (e.type === 'notice' ? link('novel', { a: f.novel }) : link('read', { a: f.novel, e: e.id }))) : null,
     unlocked.length ? newList('Unlocked for you', unlocked, ({ f, e }) => link('read', { a: f.novel, e: e.id })) : null,
-    follows.length ? followingSection(follows) : h('div', { class: 'empty' }, icon('library'), h('strong', {}, 'Nothing on the shelf yet'), 'Stories you follow live here, with every new chapter.', h('div', {}, h('a', { class: 'button primary', href: link('discover') }, 'Find a story'))),
+    reading.length ? readingSection(reading, () => draw(root)) : null,
+    follows.length ? followingSection(follows) : reading.length ? null : h('div', { class: 'empty' }, icon('library'), h('strong', {}, 'Nothing here yet'), 'Stories you start reading or follow show up here.', h('div', {}, h('a', { class: 'button primary', href: link('discover') }, 'Find a story'))),
     follows.length ? shelvesSection(() => draw(root)) : null,
     marksCount() ? h('a', { class: 'quiet-link', href: link('marks') }, icon('highlighter'), 'Highlights and notes', h('span', { class: 'muted' }, String(marksCount())), icon('right')) : null,
+    state.lib.follows.length ? savedLine() : null,
   );
+}
+
+// The stories being read, followed or not, latest first. One that isn't followed says so with its Follow
+// button, and can be taken off the list.
+function readingSection(reading, redraw, max = 3) {
+  const list = h('ul', { class: 'new-list reading-list' });
+  const row = (f) => {
+    const { entry: e, pct, id } = whereNext(f);
+    const title = novelTitle(f.novel);
+    const place = [e ? entryName(f.novel, e) : 'Where you left off', pct ? `${pct}%` : null].filter(Boolean).join(' · ');
+    const mine = L.isFollowing(state.lib, f.novel);
+    return h(
+      'li',
+      {},
+      h('a', { href: link('read', { a: f.novel, e: id }) }, h('span', { class: 'thumb' }, rememberedCover(f.novel)), h('span', { class: 'what' }, h('strong', {}, title), h('span', { class: 'muted small' }, place)), mine ? icon('right') : null),
+      mine
+        ? null
+        : [
+            h('button', { type: 'button', class: 'small-button', 'aria-label': `Follow ${title}`, onclick: () => (updateLibrary((lib) => L.follow(lib, f.novel, { title, now: now() })), toast('New chapters will show up here.'), redraw()) }, 'Follow'),
+            h('button', { type: 'button', class: 'icon-button', 'aria-label': `Take ${title} off this list`, title: 'Take off this list', onclick: () => (updateLibrary((lib) => L.putAway(lib, f.novel, { now: now() })), redraw()) }, icon('x')),
+          ],
+    );
+  };
+  const fill = (n) => clear(list, reading.slice(0, n).map(row));
+  fill(max);
+  const more = reading.length > max ? h('button', { type: 'button', class: 'link-button', onclick: () => (fill(60), more.remove()) }, `Show all ${reading.length}`) : null;
+  return h('section', {}, sectionHead('Continue reading'), list, more);
 }
 
 // Chapters to read, newest first: the cover, the chapter, the story. A few at first, the rest on request.
@@ -321,14 +358,16 @@ function followingSection(follows) {
     const done = pct !== null && row.read >= row.total;
     const where = note || (pct === null ? null : done ? 'Finished' : row.started ? `${pct}%` : 'Not started');
     const bar = pct !== null && row.started && !done ? h('span', { class: 'progress', role: 'img', 'aria-label': `${pct}% read` }, h('span', { style: `width:${Math.max(3, pct)}%` })) : null;
+    const soon = nextWords(m, { one: (m.words || 'Chapters').replace(/s$/, '').toLowerCase(), have: metaEntries(row.novel).map((e) => e.id) });
+    const next = soon && m.status !== 'completed' ? h('span', { class: 'by next-up' }, soon) : null;
     const badge = row.fresh ? h('span', { class: 'count-badge-new', 'aria-hidden': 'true' }, `+${row.fresh > 99 ? 99 : row.fresh}`) : null;
     if (s().libraryView === 'list')
-      return h('a', { class: 'library-row', href: link('novel', { a: row.novel }) }, h('span', { class: 'row-cover' }, rememberedCover(row.novel), badge), h('span', { class: 'row-text' }, h('strong', {}, row.title), bar, h('span', { class: 'muted small' }, [row.authors.join(', '), where].filter(Boolean).join(' · '))));
+      return h('a', { class: 'library-row', href: link('novel', { a: row.novel }) }, h('span', { class: 'row-cover' }, rememberedCover(row.novel), badge), h('span', { class: 'row-text' }, h('strong', {}, row.title), bar, h('span', { class: 'muted small' }, [row.authors.join(', '), where].filter(Boolean).join(' · ')), next));
     return h(
       'a',
       { class: 'book', href: link('novel', { a: row.novel }) },
       h('span', { class: 'book-cover' }, rememberedCover(row.novel), badge),
-      h('span', { class: 'book-text' }, h('strong', {}, row.title), bar || h('span', { class: 'by' }, where)),
+      h('span', { class: 'book-text' }, h('strong', {}, row.title), bar || h('span', { class: 'by' }, where), next),
       row.fresh ? h('span', { class: 'visually-hidden' }, `${row.fresh} new`) : null,
     );
   }

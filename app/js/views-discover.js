@@ -6,9 +6,9 @@ import { h, clear } from './dom.js';
 import { icon } from './icons.js';
 import { state, now, link, go } from './app.js';
 import { searchParams, STANDARD_LISTS, listSearch, topTags, loadDirectory, directorySearch, directoryList } from './catalogs.js';
-import { loadStories, savedCatalogs, storiesIn, TIMES, fitsTime, oneOfEach } from './stories.js';
-import { clubOf } from './clubs.js';
-import { codeBox, openStart, forEveryone } from './views-clubs.js';
+import { loadStories, TIMES, fitsTime, oneOfEach } from './stories.js';
+import { codeBox, openStart, WHAT_A_CLUB_IS } from './views-clubs.js';
+import { joinedClubs, clubShelf } from './club-shelves.js';
 import { rail, bookCard, sectionHead } from './covers.js';
 import { genreTiles } from './views-home.js';
 import { openAndGo } from './views-library.js';
@@ -52,8 +52,12 @@ function toRoute(form, extra = {}) {
   };
 }
 
-const LIST_NAMES = { new: 'Just started', updated: 'Fresh chapters', popular: 'Most read', rising: 'On the rise', completed: 'Finished stories', free: 'Free to start' };
-const listName = (name) => LIST_NAMES[name] || (STANDARD_LISTS.find(([n]) => n === name) || [])[1];
+const LIST_NAMES = { new: 'Just started', updated: 'Fresh chapters', popular: 'Most followed', rising: 'On the rise', completed: 'Finished stories', free: 'Free to start' };
+// Without real counts, "most followed" would be a made-up order.
+const counted = (index) => index.items.filter((i) => i.followers > 0).length >= 3;
+const rated = (index) => index.items.some((i) => i.ratings > 0);
+const COUNTED = new Set(['popular', 'rising']);
+const listName = (name, index) => COUNTED.has(name) && !counted(index) ? 'All stories' : LIST_NAMES[name] || (STANDARD_LISTS.find(([n]) => n === name) || [])[1];
 const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export async function renderDiscover(root, params) {
@@ -64,15 +68,15 @@ export async function renderDiscover(root, params) {
   const directoryBox = h('div', {});
   clear(
     root,
-    h('div', { class: 'discover' }, searching ? h('div', { class: 'page-head' }, h('a', { class: 'back-link', href: link('discover'), 'aria-label': 'Back to Discover' }, icon('back')), h('h1', {}, headline(form, params))) : h('h1', {}, 'Discover'), searchRow(form, index), !index.items.length ? nothingYet() : searching ? results(index, form, params, directoryBox) : shelves(index, directoryBox), directoryBox, searching ? null : clubsPart()),
+    h('div', { class: 'discover' }, searching ? h('div', { class: 'page-head' }, h('a', { class: 'back-link', href: link('discover'), 'aria-label': 'Back to Discover' }, icon('back')), h('h1', {}, headline(form, params, index))) : h('h1', {}, 'Discover'), searchRow(form, index), !index.items.length ? nothingYet() : searching ? results(index, form, params, directoryBox) : shelves(index, directoryBox), directoryBox, searching ? null : clubsPart()),
   );
   // Straight to typing when that's what was asked for (the search button in the top bar).
   if (params.find) setTimeout(() => root.querySelector('input[type="search"]')?.focus(), 0);
 }
 
-function headline(form, params) {
+function headline(form, params, index) {
   if (form.q) return `“${form.q}”`;
-  if (params.list) return listName(params.list) || 'Stories';
+  if (params.list) return listName(params.list, index) || 'Stories';
   if (form.tags.length) return form.tags.map(capital).join(', ');
   if (form.time) return (TIMES.find(([id]) => id === form.time) || [])[1] || 'Stories';
   return 'Stories';
@@ -118,7 +122,7 @@ function openFilters(form, index) {
           go('discover', toRoute({ ...form, language: fd.get('language') || '', status: fd.get('status') || '', min_chapters: fd.get('min_chapters') || '', free_to_start: Boolean(fd.get('free')), without_warnings: fd.getAll('avoid'), sort: fd.get('sort') || '' }));
         },
       },
-      select('sort', form.sort, SORTS, 'Sort by'),
+      select('sort', form.sort, SORTS.filter(([id]) => id === form.sort || (id === 'popular' ? counted(index) : id === 'rating' ? rated(index) : true)), 'Sort by'),
       select('status', form.status, [['', 'Any'], ['ongoing', 'Still being written'], ['completed', 'Finished'], ['hiatus', 'On a break']], 'Status'),
       select('min_chapters', String(form.min_chapters || ''), [['', 'Any length'], ['10', '10+ chapters'], ['25', '25+ chapters'], ['50', '50+ chapters']], 'Length'),
       languages.length > 1 ? select('language', form.language, [['', 'Any language'], ...languages.map((l) => [l, languageName(l)])], 'Language') : null,
@@ -142,7 +146,21 @@ function results(index, form, params, directoryBox) {
     {},
     h('div', { class: 'scroll-row', 'aria-label': 'Narrow it down' }, form.tags.map((t) => chip(capital(t), true, toggleTag(t))), TIMES.map(([id, label]) => chip(label, form.time === id, toRoute({ ...form, time: form.time === id ? '' : id }, { list: params.list }))), topTags(index, 14).filter((t) => !form.tags.includes(t)).map((t) => chip(capital(t), false, toggleTag(t)))),
     h('p', { class: 'muted' }, `${items.length} ${items.length === 1 ? 'story' : 'stories'}`),
-    items.length ? h('div', { class: 'card-grid' }, items.map((i) => bookCard(i))) : h('div', { class: 'empty' }, icon('search'), h('strong', {}, 'No stories found'), 'Try fewer words or filters.', h('div', {}, h('a', { class: 'button', href: link('discover') }, 'Start over'))),
+    items.length ? h('div', { class: 'card-grid' }, items.map((i) => bookCard(i))) : nothingFound(index, form),
+  );
+}
+
+// Every story this reader may see, each once.
+const everyone = (index) => oneOfEach(index.search({ max_rating: state.settings.showAdult ? 'adult' : 'teen', limit: 100 }).items);
+
+// Nothing fits: say so, and offer something to read anyway.
+function nothingFound(index, form) {
+  const some = everyone(index).slice(0, 6);
+  return h(
+    'div',
+    {},
+    h('div', { class: 'empty' }, icon('search'), h('strong', {}, form.q ? 'Nothing called that yet' : 'Nothing fits all of that'), form.q ? 'If you have a link to the story, paste it above.' : 'Try fewer filters.', h('div', {}, h('a', { class: 'button', href: link('discover') }, 'All stories'))),
+    some.length ? [sectionHead('Stories you can read'), h('div', { class: 'card-grid' }, some.map((i) => bookCard(i)))] : null,
   );
 }
 
@@ -151,10 +169,16 @@ function shelves(index, directoryBox) {
   const used = new Set();
   // A shelf shows only stories the shelves above it haven't; one that would mostly repeat them is left out.
   const shelf = (name, cls = '') => {
+    if (COUNTED.has(name) && !counted(index)) return null;
     const items = oneOfEach(list(name)).filter((i) => !used.has(i.title)).slice(0, 12);
     if (items.length < 3) return null;
     for (const i of items) used.add(i.title);
-    return h('section', {}, sectionHead(listName(name), h('a', { href: link('discover', { list: name }) }, 'See all')), rail(items, cls));
+    return h('section', {}, sectionHead(listName(name, index), h('a', { href: link('discover', { list: name }) }, 'See all')), rail(items, cls));
+  };
+  // Whatever the shelves above didn't show, so nothing on the lists is out of sight.
+  const everythingElse = () => {
+    const rest = everyone(index).filter((i) => !used.has(i.title));
+    return rest.length ? h('section', {}, sectionHead(used.size ? 'More stories' : 'Stories', h('a', { href: link('discover', { list: 'popular' }) }, 'See all')), rail(rest.slice(0, 12))) : null;
   };
   directoryResults(directoryBox, { list: 'popular' });
   const tags = topTags(index, 8);
@@ -163,12 +187,13 @@ function shelves(index, directoryBox) {
     'div',
     {},
     fits.length > 1 ? h('section', {}, sectionHead('How long have you got?'), h('div', { class: 'scroll-row times' }, fits.map(([id, label]) => h('a', { class: 'chip', href: link('discover', { time: id }) }, icon(id === 'break' ? 'tea' : id === 'evening' ? 'moon' : id === 'weekend' ? 'sun' : 'layers'), label)))) : null,
-    tags.length ? h('section', {}, sectionHead('Pick a mood'), genreTiles(tags)) : null,
+    tags.length ? h('section', {}, sectionHead('Pick a genre'), genreTiles(tags)) : null,
     shelf('popular'),
     shelf('rising'),
     shelf('updated'),
     shelf('new'),
     shelf('completed'),
+    everythingElse(),
     h('a', { class: 'lines-door small-door', href: '#/lines' }, h('q', {}, h('span', {}, 'Can’t decide? Judge a story by its first line.')), h('span', { class: 'door-foot' }, h('span', {}), h('span', { class: 'go' }, 'First lines', icon('forward')))),
   );
 }
@@ -178,9 +203,8 @@ const nothingYet = () => h('div', { class: 'empty' }, icon('compass'), h('strong
 // Clubs: a shelf for each one the reader joined, then the way into another.
 function clubsPart() {
   const box = h('div', {});
-  const joined = Object.keys(savedCatalogs()).filter((a) => clubOf(a));
-  Promise.all(joined.map(async (a) => [a, (await storiesIn(a)).filter((i) => state.settings.showAdult || forEveryone(i))])).then((clubs) => clear(box, clubs.filter(([, items]) => items.length).map(([a, items]) => h('section', {}, sectionHead(savedCatalogs()[a].name, h('a', { href: link('club', { a }) }, 'Open club')), rail(items.slice(0, 12))))));
-  return h('div', {}, box, h('section', { class: 'clubs-door' }, sectionHead('Clubs', h('a', { href: '#/clubs' }, 'Your clubs')), codeBox({ label: 'Read what your friends read' }), h('button', { type: 'button', class: 'start-club', onclick: () => openStart() }, icon('plus'), 'Start a club')));
+  joinedClubs().then((clubs) => clear(box, clubs.map(clubShelf)));
+  return h('div', {}, box, h('section', { class: 'clubs-door' }, sectionHead('Clubs', h('a', { href: '#/clubs' }, 'Your clubs')), h('p', {}, WHAT_A_CLUB_IS), codeBox(), h('button', { type: 'button', class: 'start-club', onclick: () => openStart() }, icon('plus'), 'Start a club')));
 }
 
 // Optional online directories from config.json (8-discovery §3).

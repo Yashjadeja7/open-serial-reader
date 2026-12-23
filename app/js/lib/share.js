@@ -40,10 +40,35 @@ function parseFollowLink(link) {
   }
 }
 
+// A link may end in the tag of the place it was posted: https://saltlantern.example/?from=newsletter on the
+// novel's page, #from=newsletter on a Follow link or novel address (community §6.5). Apps take it off before
+// saving or sharing the address. Answers { link, campaign }; campaign is undefined when there is none.
+const CAMPAIGN = /^[a-z0-9][a-z0-9-]{0,31}$/;
+function takeCampaign(link) {
+  const prefix = link.startsWith(FOLLOW_SCHEME) ? FOLLOW_SCHEME : '';
+  let url;
+  try { url = new URL(prefix ? parseFollowLink(link) : link); } catch { return { link, campaign: undefined }; }
+  const take = (text) => {
+    const params = new URLSearchParams(text);
+    const tag = params.get('from');
+    if (tag === null) return null;
+    params.delete('from');
+    return { tag, rest: params.toString() };
+  };
+  let found = take(url.search.slice(1));
+  if (found) url.search = found.rest;
+  else {
+    found = take(url.hash.slice(1));
+    if (found) url.hash = found.rest;
+  }
+  if (!found) return { link, campaign: undefined };
+  return { link: prefix + url.href, campaign: CAMPAIGN.test(found.tag) ? found.tag : undefined };
+}
+
 // Quotes from locked chapters are kept short, to protect the author's paid work.
 const LOCKED_QUOTE_LIMIT = 300;
 function quoteAllowed(text, entry) {
   return entry.access !== 'locked' || [...text].length <= LOCKED_QUOTE_LIMIT;
 }
 
-export { shareLink, parseShareLink, followLink, parseFollowLink, quoteAllowed, LOCKED_QUOTE_LIMIT };
+export { shareLink, parseShareLink, followLink, parseFollowLink, takeCampaign, quoteAllowed, LOCKED_QUOTE_LIMIT };

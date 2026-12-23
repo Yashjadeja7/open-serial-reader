@@ -1,6 +1,7 @@
 // Steps 2 and 3 of the app-maker guide: understand a novel file and build its chapter list.
 // Everything here is plain logic (no screen code), so it is covered by tests.
 
+import { moveConfirmed } from './lib/moves.js';
 import { fetchFile as defaultFetch, parseJson } from './net.js';
 import { NOVEL_KINDS, versionProblem } from './open-link.js';
 
@@ -192,7 +193,7 @@ export function recapFor(chapters, entryId, lastVisit, now, { days = BREAK_DAYS,
 
 // What readers may do with the novel, in plain words (identity and rights 4.2). null = show `rights` instead.
 const LICENSES = {
-  'all-rights-reserved': 'All rights reserved. You may read it, but not copy or share it without the author\'s permission.',
+  'all-rights-reserved': 'Please ask the author before copying, translating or selling this story.',
   'CC-BY-4.0': 'You may share and change this, even for money, as long as you credit the author.',
   'CC-BY-SA-4.0': 'You may share and change this, even for money, if you credit the author and share your changes the same way.',
   'CC-BY-NC-4.0': 'You may share and change this with credit, but not sell it.',
@@ -202,6 +203,8 @@ const LICENSES = {
   'CC0-1.0': 'Free for anyone to use for anything, no permission needed.',
   'CC-PDDC': 'In the public domain: free for anyone to use for anything.',
 };
+// copies: the novel's `copies`. Sharing exact copies of the free chapters can be allowed on its own.
+export const copiesInWords = (copies) => (copies && copies.allowed === true ? 'The author lets readers pass on exact copies of the free chapters.' : null);
 export function licenseInWords(license) {
   if (!license || typeof license.id !== 'string') return null;
   if (license.id === 'custom') return /^https:\/\//.test(license.url || '') ? { text: 'The author has their own terms.', url: license.url } : null;
@@ -210,6 +213,13 @@ export function licenseInWords(license) {
 
 // rights_contact: an https page or a mailto: address (identity and rights 4.5).
 export const rightsContact = (v) => (typeof v === 'string' && /^(https:\/\/|mailto:)/.test(v) && !v.includes('\\') ? v : null);
+
+// "chapter 6": the one after the newest, to ask "want a message when it's out?". null for a finished story.
+export function nextToCome(data, chapters, words) {
+  if (data.status === 'completed') return null;
+  const last = Math.max(0, ...chapters.filter((c) => c.type !== 'extra' && !c.draft && Number.isInteger(c.number)).map((c) => c.number));
+  return last ? `${words.one} ${last + 1}` : `the next ${words.one}`;
+}
 
 export function entryLabel(entry, words) {
   if (entry.type === 'notice') return 'News';
@@ -266,17 +276,24 @@ export async function followMoves(address, data, { fetchFile = defaultFetch, max
   return { address: curAddress, data: cur, chain };
 }
 
-// Is a move confirmed in a way the old host alone couldn't fake (core 13.2.1)?
-// Here: an author profile on a different host than the old address lists the new address.
-// (The other way, a signature by a pinned key, is checked by permanence.js.)
-export async function moveConfirmedByProfile(oldAddress, newAddress, newData, { fetchFile = defaultFetch } = {}) {
-  const oldHost = new URL(oldAddress).host;
-  for (const a of newData.authors || []) {
-    const profileAddress = a && a.profile && resolve(a.profile, newAddress);
-    if (!profileAddress || new URL(profileAddress).host === oldHost) continue;
-    const res = await fetchFile(profileAddress);
+// What to remember about a novel while all is well, to judge a later move by: its permanent id and its
+// authors' own pages. null for a file that already points somewhere else.
+export function knownFrom(data, address) {
+  if (!data || data.moved_to) return null;
+  const profiles = (Array.isArray(data.authors) ? data.authors : []).map((a) => a && a.profile && resolve(a.profile, address)).filter(Boolean);
+  return { id: typeof data.id === 'string' ? data.id : null, profiles };
+}
+
+// Is a move confirmed in a way the old host alone couldn't fake (core 13.2.1)? Here: an author's page on
+// another host lists the new address. profiles: the pages this app knew BEFORE the move, never ones the
+// old or the new file names now. (The other way, a seal this app remembers, is in service.js.)
+export async function moveConfirmedByProfile(from, to, profiles, { fetchFile = defaultFetch } = {}) {
+  const site = (a) => new URL(a).origin;
+  for (const address of profiles || []) {
+    if (site(address) === site(from)) continue; // whoever took the old host has this page too, also in another @ folder
+    const res = await fetchFile(address);
     const profile = res.ok ? parseJson(res.text) : null;
-    if (profile && profile.kind === 'author' && Array.isArray(profile.novels) && profile.novels.includes(newAddress)) return true;
+    if (profile && profile.kind === 'author' && Array.isArray(profile.novels) && moveConfirmed({ from, to, profile: { self: res.address, novels: profile.novels } }).confirmed) return true;
   }
   return false;
 }

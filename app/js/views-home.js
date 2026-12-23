@@ -1,12 +1,13 @@
 // Home: straight back into the story you're in the middle of, or one good story at a time if you're new.
 
 import { h, clear } from './dom.js';
-import { state, now, link, metaEntries } from './app.js';
+import { state, now, link, metaEntries, getNovel } from './app.js';
 import * as L from './library.js';
 import { byOrder, ratingInfo } from './novel.js';
 import { listSearch, topTags } from './catalogs.js';
 import { loadStories, shuffled, fitsTime, genreLook, oneOfEach } from './stories.js';
 import { linesDeck, openingOf } from './views-lines.js';
+import { joinedClubs, clubShelf } from './club-shelves.js';
 import { rail, sectionHead, coverImage, rememberedCover, tint, novelTitle, novelProgress } from './covers.js';
 import { weekStrip } from './views-stats.js';
 import { writingDesk } from './preview.js';
@@ -35,8 +36,11 @@ export function whereNext(f) {
     const next = story.slice(story.findIndex((x) => x.id === e.id) + 1).find((x) => !x.removed);
     if (next) [e, pct] = [next, 0];
   }
-  return { entry: e, pct, id: e ? e.id : f.progress.entry };
+  return { entry: e, pct, id: e ? e.id : f.progress.entry, caughtUp: Boolean(e && pct >= 90 && L.isRead(f, e)) };
 }
+
+// The stories being read, latest first, followed or not: only those with something left to read.
+export const onTheGo = () => L.continueReading(state.lib).filter((f) => !hiddenForRating(f.novel) && !whereNext(f).caughtUp);
 
 function resumeCard(f) {
   const { entry: e, pct, id } = whereNext(f);
@@ -58,10 +62,16 @@ function resumeCard(f) {
   return tint(card, m.cover, novelTitle(f.novel));
 }
 
+// The stories with the most followers, best first; empty unless at least three were really counted.
+export function rankedStories(items) {
+  const counted = oneOfEach(items).filter((i) => i.followers > 0);
+  return counted.length >= 3 ? counted.sort((a, b) => b.followers - a.followers).slice(0, 10) : [];
+}
+
 // ---------- the front page for a new reader ----------
 
 const teaser = (text) => {
-  const first = String(text || '').match(/^.{20,}?[.!?](?=\s|$)/);
+  const first = String(text || '').match(/^.{20,}?(?<!\b(?:Mr|Mrs|Ms|Dr|St|No))[.!?](?=\s|$)/);
   const words = first ? first[0] : String(text || '');
   return words.length > 150 ? `${words.slice(0, 147).replace(/\s+\S*$/, '')}…` : words;
 };
@@ -102,12 +112,12 @@ function spotlight(items) {
   return box;
 }
 
-// The way into First lines, with a real one as its face.
-function linesDoor() {
+// The way into First lines, with a real one as its face: never of a story whose cover is on this page.
+function linesDoor(shown) {
   const line = h('q', {}, h('span', {}, 'It begins with one line.'));
   linesDeck()
     .then(async (deck) => {
-      for (const item of deck.slice(0, 4)) {
+      for (const item of deck.filter((i) => !shown.has(i.novel)).slice(0, 4)) {
         const words = await openingOf(item).catch(() => null);
         if (words && words.length < 150) return clear(line, h('span', {}, words));
       }
@@ -134,9 +144,11 @@ function deskDoor() {
   return desk ? h('a', { class: 'desk-door', href: desk, target: '_blank', rel: 'noopener' }, icon('pen', 'lead'), h('span', {}, h('strong', {}, 'Got a story of your own?'), 'Write it on the Writing desk'), icon('external')) : null;
 }
 
+const asked = new Set(); // asked for in this visit already
+
 export async function renderHome(root) {
   const follows = L.followedNovels(state.lib).filter((f) => !hiddenForRating(f.novel));
-  const cont = L.continueReading(state.lib).filter((f) => !hiddenForRating(f.novel));
+  const cont = onTheGo();
   const fresh = follows
     .map((f) => ({ f, n: L.newEntries(f, metaEntries(f.novel), state.local.seen[f.novel]).filter((e) => e.type !== 'notice').length }))
     .filter((x) => x.n)
@@ -155,12 +167,22 @@ export async function renderHome(root) {
     browse,
   );
 
+  // Stories that came from another device: get their covers and chapters, then show them properly.
+  const lost = (f) => f.progress && !metaEntries(f.novel).some((e) => e.id === f.progress.entry); // in the older chapters
+  const unknown = [...new Set([...cont, ...follows])].filter((f) => (!state.local.meta[f.novel] || lost(f)) && !asked.has(f.novel)).slice(0, 12);
+  if (unknown.length) {
+    unknown.forEach((f) => asked.add(f.novel));
+    Promise.all(unknown.map(async (f) => !(await getNovel(f.novel)).error && lost(f) && getNovel(f.novel, { withArchives: true }))).then(() => root.isConnected && renderHome(root));
+  }
+
+  const clubShelves = h('div', {});
+  joinedClubs().then((clubs) => clear(clubShelves, clubs.map(clubShelf)));
   const draw = async (again) => {
     const index = await loadStories(again ? undefined : () => browse.isConnected && draw(true));
     if (!browse.isConnected) return;
     const list = (name, limit = 40) => (listSearch(index, name, { now: now(), showAdult: state.settings.showAdult, limit }) || { items: [] }).items;
-    // Each story shows once on this page, and not again if it's already in the Library.
-    const used = new Set(follows.map((f) => f.novel));
+    // Each story shows once on this page, and not again if the reader has it already.
+    const used = new Set([...follows, ...cont].map((f) => f.novel));
     const names = new Set();
     const take = (items, max, min = 3) => {
       const out = [];
@@ -174,20 +196,24 @@ export async function renderHome(root) {
     };
     const popular = list('popular');
     const spots = cont.length ? [] : take(shuffled(popular.filter((i) => i.cover && i.summary)), 5, 1);
-    // The most-read list is a list of its own: the front page's stories may be in it.
-    const ranked = oneOfEach(popular).slice(0, 10);
-    ranked.forEach((i) => names.add(String(i.title).toLowerCase()));
+    // A ranked list only when somebody counted. It's a list of its own: the front page's stories may be
+    // in it.
+    const ranked = rankedStories(popular);
+    ranked.forEach((i) => used.add(i.novel) && names.add(String(i.title).toLowerCase()));
     const quick = take(popular.filter((i) => fitsTime(i, 'break') || fitsTime(i, 'evening')), 10);
     const updated = take(list('updated'), 10);
+    const more = ranked.length ? [] : take(shuffled(popular), 10);
     const tags = topTags(index, 8);
     clear(
       browse,
       spots.length ? spotlight(spots) : null,
-      index.items.length ? linesDoor() : null,
-      ranked.length >= 3 ? [sectionHead('Most read', h('a', { href: link('discover', { list: 'popular' }) }, 'See all')), rail(ranked, 'ranked')] : null,
-      tags.length ? [sectionHead('Pick a mood'), genreTiles(tags)] : null,
+      ranked.length ? [sectionHead('Most followed', h('a', { href: link('discover', { list: 'popular' }) }, 'See all')), rail(ranked, 'ranked')] : null,
+      clubShelves,
       quick.length ? [sectionHead('Done in an evening'), rail(quick)] : null,
+      tags.length ? [sectionHead('Pick a genre'), genreTiles(tags)] : null,
       updated.length ? [sectionHead('Fresh chapters', h('a', { href: link('discover', { list: 'updated' }) }, 'See all')), rail(updated)] : null,
+      more.length ? [sectionHead('More stories', h('a', { href: link('discover') }, 'See all')), rail(more)] : null,
+      index.items.length ? linesDoor(used) : null,
       !index.items.length ? h('div', { class: 'empty' }, icon('compass'), h('strong', {}, "Stories couldn't be loaded"), 'Check your connection, or open a link you have.', h('div', {}, h('a', { class: 'button primary', href: link('open') }, 'Open a link'))) : null,
       deskDoor(),
     );

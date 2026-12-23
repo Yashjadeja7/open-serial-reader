@@ -1,0 +1,125 @@
+{
+  "about": "Links readers paste, tap and share (spec/3-readers.md §10, spec/4-community.md §6.5). \"share\": the link an app makes. \"open\": what an app finds in a link. \"campaign\": taking the tag off a link before saving it.",
+  "share": [
+    {
+      "name": "the novel: its web page",
+      "novel": {
+        "self": "https://a.example/novel.json",
+        "page": "https://a.example/"
+      },
+      "link": "https://a.example/"
+    },
+    {
+      "name": "a chapter and a paragraph",
+      "novel": {
+        "self": "https://a.example/novel.json",
+        "page": "https://a.example/"
+      },
+      "entry": "second-path",
+      "paragraph": 12,
+      "link": "https://a.example/#entry=second-path&paragraph=12"
+    },
+    {
+      "name": "no web page: the novel file",
+      "novel": {
+        "self": "https://a.example/novel.json"
+      },
+      "link": "https://a.example/novel.json"
+    },
+    {
+      "name": "from a private copy: never the private address",
+      "novel": {
+        "self": "https://a.example/r/k7Qx2mPz9wLsT4vB8nYc/novel.json",
+        "private": true,
+        "public": "https://a.example/novel.json"
+      },
+      "entry": "c4",
+      "link": "https://a.example/novel.json#entry=c4"
+    },
+    {
+      "name": "an id with odd but allowed characters",
+      "novel": {
+        "self": "https://a.example/novel.json",
+        "page": "https://a.example/"
+      },
+      "entry": "ch_1.5-final",
+      "link": "https://a.example/#entry=ch_1.5-final"
+    }
+  ],
+  "open": [
+    {
+      "name": "a share link",
+      "link": "https://a.example/#entry=second-path&paragraph=12",
+      "address": "https://a.example/",
+      "entry": "second-path",
+      "paragraph": 12
+    },
+    {
+      "name": "a part it doesn't know is ignored",
+      "link": "https://a.example/#about",
+      "address": "https://a.example/"
+    },
+    {
+      "name": "a paragraph that isn't a number is ignored",
+      "link": "https://a.example/#entry=x&paragraph=-3",
+      "address": "https://a.example/",
+      "entry": "x"
+    },
+    {
+      "name": "a paragraph without a chapter is ignored",
+      "link": "https://a.example/#paragraph=3",
+      "address": "https://a.example/"
+    },
+    {
+      "name": "a Follow link",
+      "link": "web+openserial:https://a.example/novel.json",
+      "address": "https://a.example/novel.json"
+    },
+    {
+      "name": "a Follow link a browser encoded",
+      "link": "web+openserial:https%3A%2F%2Fa.example%2F",
+      "address": "https://a.example/"
+    },
+    {
+      "name": "a Follow link to something that isn't a web address is refused",
+      "link": "web+openserial:javascript:alert(1)",
+      "address": null
+    }
+  ],
+  "campaign": [
+    {
+      "name": "on the web page",
+      "link": "https://a.example/?from=newsletter",
+      "saved": "https://a.example/",
+      "campaign": "newsletter"
+    },
+    {
+      "name": "on the web page, with a chapter",
+      "link": "https://a.example/?from=ad-nov#entry=one",
+      "saved": "https://a.example/#entry=one",
+      "campaign": "ad-nov"
+    },
+    {
+      "name": "on a Follow link",
+      "link": "web+openserial:https://a.example/novel.json#from=newsletter",
+      "saved": "web+openserial:https://a.example/novel.json",
+      "campaign": "newsletter"
+    },
+    {
+      "name": "other parts of the address stay",
+      "link": "https://a.example/?book=2&from=newsletter",
+      "saved": "https://a.example/?book=2",
+      "campaign": "newsletter"
+    },
+    {
+      "name": "a tag that could be about one person isn't a tag, but it still goes",
+      "link": "https://a.example/?from=Maya@example.com",
+      "saved": "https://a.example/"
+    },
+    {
+      "name": "no tag",
+      "link": "https://a.example/#entry=one",
+      "saved": "https://a.example/#entry=one"
+    }
+  ]
+}

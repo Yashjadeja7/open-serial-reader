@@ -56,13 +56,14 @@ export function describeOption(option, prefs = {}, now = new Date().toISOString(
     case 'pass':
       return { title: `${o.title || 'Pass'}${by}`, detail: o.description || (o.duration ? `Everything for ${formatDuration(o.duration)}` : ''), price: priceText(o.price, prefs, now), gift };
     case 'bundle':
-      return { title: `In ${o.title || 'a bundle'}`, detail: o.description, price: priceText(o.price, prefs, now), gift };
+      return { title: o.title || 'A set of chapters', detail: o.description || 'This chapter and others, in one go', price: priceText(o.price, prefs, now), gift };
     case 'book':
-      return { title: `In ${o.title || 'the whole book'}${by}`, detail: o.description, price: priceText(o.price, prefs, now), gift };
+      return { title: `${o.title || 'The whole book'}${by}`, detail: o.description || 'Every chapter of it', price: priceText(o.price, prefs, now), gift };
     case 'tip':
       return { title: o.title || 'Send a tip', detail: o.description || 'Unlocks nothing: just a thank-you to the author.', price: o.price ? priceText(o.price, prefs, now) : 'Any amount', gift: false };
     case 'wait':
-      return { title: o.title || 'Free if you wait', detail: o.description || (o.interval ? `One free unlock every ${formatDuration(o.interval)}` : ''), price: 'Free', gift: false };
+      // It opens one chapter at once; then the reader waits before the next one (monetization 2.1.7).
+      return { title: o.interval && formatDuration(o.interval) ? `One free chapter every ${formatDuration(o.interval)}` : o.title || 'One free chapter at a time', detail: o.interval ? '' : o.description || '', price: 'Free', gift: false };
     case 'free_on': {
       const past = Date.parse(option.date) <= Date.parse(now);
       return {

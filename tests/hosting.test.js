@@ -41,6 +41,8 @@ test('environment variables become config.json settings', () => {
     CLUBS_URL: 'https://clubs.example/',
     DIRECTORIES: 'https://dir.example/info.json',
     PROVIDERS: 'none',
+    ACCOUNTS_URL: 'https://accounts.example/',
+    APP_CONTACT: 'help@reader.example',
     AUTHOR_APP_URL: 'https://desk.example.org',
     AUTHOR_APPS: 'http://localhost:5190/ https://second.example/',
   });
@@ -49,13 +51,16 @@ test('environment variables become config.json settings', () => {
     catalogs: ['https://a.example/catalog.json#key=abc', 'https://b.example/catalog.json', 'https://c.example/catalog.json'],
     clubs: 'https://clubs.example/',
     directories: ['https://dir.example/info.json'],
+    accounts: 'https://accounts.example/',
     providers: [],
     authorApp: 'https://desk.example.org/',
     authorApps: ['http://localhost:5190/', 'https://second.example/'],
+    contact: 'mailto:help@reader.example',
   });
   assert.deepEqual(Object.keys(config), SETTINGS.map(([key]) => key));
   assert.equal(configFromEnv({ FEATURED_LIST: 'NONE' }).featured, null, '"none" turns one off');
   assert.equal(configFromEnv({ AUTHOR_APP_URL: '' }).authorApp, DEMO.desk, 'empty means the default');
+  assert.equal(configFromEnv({ PROVIDERS: 'https://one.example/, https://two.example/' }).accounts, 'https://one.example/', 'without ACCOUNTS_URL, the first provider is where readers sign in');
   // A typo stops the build with a message instead of going live.
   for (const [name, value] of [['AUTHOR_APP_URL', 'desk.example.org'], ['FEATURED_LIST', 'http://lists.example/featured.json'], ['CATALOGS', 'https://ok.example/c.json, ftp://bad.example/c.json'], ['AUTHOR_APPS', 'javascript:alert(1)']]) {
     assert.throws(() => configFromEnv({ [name]: value }), new RegExp(name));

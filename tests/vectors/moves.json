@@ -1,0 +1,129 @@
+{
+  "about": "May an app follow a novel to its new address without asking (spec/1-core.md 13.2)? \"seal\": how the file at the new address is signed (\"pinned\": by a key the app already remembers for this novel; \"other\"; \"none\"). \"profile\": the author profile the app knew before the move was announced. \"chains\": following moved_to and redirects; \"final\" null means stop and keep the last good copy.",
+  "cases": [
+    {
+      "name": "signed with the key the app remembers",
+      "from": "https://a.example/novel.json",
+      "to": "https://new-host.example/novel.json",
+      "seal": "pinned",
+      "confirmed": true
+    },
+    {
+      "name": "the author's profile, on another host, lists the new address",
+      "from": "https://a.example/novel.json",
+      "to": "https://new-host.example/novel.json",
+      "seal": "none",
+      "profile": {
+        "self": "https://author.example/author.json",
+        "novels": [
+          "https://new-host.example/novel.json"
+        ]
+      },
+      "confirmed": true
+    },
+    {
+      "name": "the profile still lists only the old address",
+      "from": "https://a.example/novel.json",
+      "to": "https://new-host.example/novel.json",
+      "seal": "none",
+      "profile": {
+        "self": "https://author.example/author.json",
+        "novels": [
+          "https://a.example/novel.json"
+        ]
+      },
+      "confirmed": false
+    },
+    {
+      "name": "the profile is on the old host, which may have been taken over",
+      "from": "https://a.example/novel.json",
+      "to": "https://new-host.example/novel.json",
+      "seal": "none",
+      "profile": {
+        "self": "https://a.example/author.json",
+        "novels": [
+          "https://new-host.example/novel.json"
+        ]
+      },
+      "confirmed": false
+    },
+    {
+      "name": "on a shared host, another folder is still the same host",
+      "from": "https://host.example/@rhea/fox/novel.json",
+      "to": "https://new-host.example/novel.json",
+      "seal": "none",
+      "profile": {
+        "self": "https://host.example/@rhea-new/author.json",
+        "novels": [
+          "https://new-host.example/novel.json"
+        ]
+      },
+      "confirmed": false
+    },
+    {
+      "name": "signed with a key the app doesn't remember",
+      "from": "https://a.example/novel.json",
+      "to": "https://new-host.example/novel.json",
+      "seal": "other",
+      "confirmed": false
+    },
+    {
+      "name": "only a redirect",
+      "from": "https://a.example/novel.json",
+      "to": "https://new-host.example/novel.json",
+      "seal": "none",
+      "confirmed": false
+    }
+  ],
+  "chains": [
+    {
+      "name": "no move",
+      "start": "a",
+      "points_to": {},
+      "final": "a"
+    },
+    {
+      "name": "two moves in a row",
+      "start": "a",
+      "points_to": {
+        "a": "b",
+        "b": "c"
+      },
+      "final": "c"
+    },
+    {
+      "name": "five moves in a row are followed",
+      "start": "a",
+      "points_to": {
+        "a": "b",
+        "b": "c",
+        "c": "d",
+        "d": "e",
+        "e": "f"
+      },
+      "final": "f"
+    },
+    {
+      "name": "six are too many",
+      "start": "a",
+      "points_to": {
+        "a": "b",
+        "b": "c",
+        "c": "d",
+        "d": "e",
+        "e": "f",
+        "f": "g"
+      },
+      "final": null
+    },
+    {
+      "name": "a circle",
+      "start": "a",
+      "points_to": {
+        "a": "b",
+        "b": "a"
+      },
+      "final": null
+    }
+  ]
+}

@@ -44,7 +44,9 @@ test('the address the reader types', () => {
 
 test('discovery: both files, and every address on the issuer’s own site (6.2)', async () => {
   const { provider } = await A.discover('id.example', network(discovery()));
-  assert.deepEqual(provider, { name: 'Open Readers', issuer: ISS, library: `${ISS}/api/library`, reviews: `${ISS}/api/reviews`, authorize: `${ISS}/authorize`, token: `${ISS}/token`, jwks: `${ISS}/jwks.json`, revoke: `${ISS}/revoke`, issParam: true });
+  assert.deepEqual(provider, { name: 'Open Readers', issuer: ISS, library: `${ISS}/api/library`, reviews: `${ISS}/api/reviews`, authorize: `${ISS}/authorize`, token: `${ISS}/token`, jwks: `${ISS}/jwks.json`, revoke: `${ISS}/revoke`, issParam: true, create: false });
+  const makes = await A.discover('id.example', network(discovery(INFO, { ...OIDC, prompt_values_supported: ['login', 'create'] })));
+  assert.equal(makes.provider.create, true, 'it can take someone straight to a new account');
   const bad = async (info, oidc) => (await A.discover('id.example', network(discovery(info, oidc)))).error;
   assert.equal(await bad({ ...INFO, library: 'https://evil.example/api/library' }), 'not-a-provider');
   assert.equal(await bad({ ...INFO, reviews: 'https://evil.example/r' }), 'not-a-provider');

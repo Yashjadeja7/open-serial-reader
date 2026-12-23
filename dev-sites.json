@@ -88,6 +88,7 @@
       "https://library.example/catalog.json#key=icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8",
       "https://yashjadeja7.github.io/open-serial/demo/catalog.json#key=icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8"
     ],
+    "accounts": null,
     "providers": [
       "https://accounts.readers.example"
     ],

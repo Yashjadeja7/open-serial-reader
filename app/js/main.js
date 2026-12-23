@@ -1,54 +1,53 @@
-// Starting the app and switching screens.
+// Starting the app and switching screens. Each screen's code is fetched when it is first shown (the
+// service worker keeps all of it on the device after the first visit), so one file that doesn't arrive
+// takes away one screen, not the app.
 
 import { state, applySettings, currentRoute, updateSettings } from './app.js';
 import { loadTestHosts } from './net.js';
 import { prepareFiles, loadSettings } from './store.js';
 import { startPwa, sharedLink, install, canInstall, onInstallChange } from './pwa.js';
-import { renderLibrary, renderOpen, renderList, startAlertChecks } from './views-library.js';
-import { renderHome } from './views-home.js';
-import { renderLines } from './views-lines.js';
-import { drawWelcome } from './views-welcome.js';
-import { renderYou, renderSettings } from './views-you.js';
-import { renderNovel, renderAuthor } from './views-novel.js';
-import { renderReader, leaveReader } from './views-reader.js';
-import { renderMarks, renderShelf } from './views-marks.js';
 import { closeSheet } from './sheet.js';
 import { shownTheme, isDarkTheme } from './reading-settings.js';
-import { renderDiscover } from './views-discover.js';
-import { renderClubs, renderClub, renderJoin } from './views-clubs.js';
-import { renderPreview } from './views-preview.js';
-import { renderConnected, takeReturn } from './views-connect.js';
-import { renderSignedIn, startAccount } from './views-account.js';
 import { withDefaults } from './config.js';
 import { writingDesk } from './preview.js';
 import { showKeptPictures } from './pictures.js';
-import { drawStreakChip } from './views-stats.js';
+import { h, clear } from './dom.js';
 
 const root = document.getElementById('main');
 
+const clubs = () => import('./views-clubs.js');
+const marks = () => import('./views-marks.js');
+const you = () => import('./views-you.js');
+const library = () => import('./views-library.js');
+const novel = () => import('./views-novel.js');
+const reader = () => import('./views-reader.js').then((m) => ((leaveReader = m.leaveReader), m));
+let leaveReader = () => {};
+
+// Screen -> where its code is, and the function that draws it.
 const ROUTES = {
-  home: renderHome,
-  lines: renderLines,
-  you: renderYou,
-  clubs: renderClubs,
-  club: renderClub,
-  join: renderJoin,
-  sources: renderClubs, // the address older versions used
-  library: renderLibrary,
-  open: renderOpen,
-  settings: renderSettings,
-  novel: renderNovel,
-  author: renderAuthor,
-  read: renderReader,
-  list: renderList,
-  marks: renderMarks,
-  discover: renderDiscover,
-  shelf: renderShelf,
-  preview: renderPreview,
-  connected: renderConnected,
-  'signed-in': renderSignedIn,
-  stats: renderYou, // the address older versions used
+  home: [() => import('./views-home.js'), 'renderHome'],
+  lines: [() => import('./views-lines.js'), 'renderLines'],
+  discover: [() => import('./views-discover.js'), 'renderDiscover'],
+  library: [library, 'renderLibrary'],
+  open: [library, 'renderOpen'],
+  list: [library, 'renderList'],
+  novel: [novel, 'renderNovel'],
+  author: [novel, 'renderAuthor'],
+  read: [reader, 'renderReader'],
+  marks: [marks, 'renderMarks'],
+  shelf: [marks, 'renderShelf'],
+  you: [you, 'renderYou'],
+  settings: [you, 'renderSettings'],
+  stats: [you, 'renderYou'], // the address older versions used
+  clubs: [clubs, 'renderClubs'],
+  club: [clubs, 'renderClub'],
+  join: [clubs, 'renderJoin'],
+  sources: [clubs, 'renderClubs'], // the address older versions used
+  preview: [() => import('./views-preview.js'), 'renderPreview'],
+  connected: [() => import('./views-connect.js'), 'renderConnected'],
+  'signed-in': [() => import('./views-account.js'), 'renderSignedIn'],
 };
+const routeOf = (name) => ROUTES[name] || ROUTES.home;
 
 // Which tab a screen belongs to.
 const TAB = { home: 'home', lines: 'home', discover: 'discover', sources: 'discover', clubs: 'discover', club: 'discover', join: 'discover', library: 'library', open: 'library', list: 'library', shelf: 'library', you: 'you', settings: 'you', stats: 'you', marks: 'you' };
@@ -75,21 +74,29 @@ async function show() {
   if (showWelcome()) {
     root.replaceChildren();
     window.scrollTo(0, 0);
-    return drawWelcome();
+    // Its words are in index.html; the parts with stories in them step aside if they can't be shown.
+    return import('./views-welcome.js').then((m) => m.drawWelcome()).catch(() => document.querySelectorAll('.welcome [data-part]:not(p)').forEach((el) => el.closest('section').classList.add('no-picture')));
   }
-  drawStreakChip(document.getElementById('streak'));
+  import('./views-stats.js').then((m) => m.drawStreakChip(document.getElementById('streak')), () => {});
   for (const a of document.querySelectorAll('.app-nav a')) a.setAttribute('aria-current', a.dataset.route === TAB[route] ? 'page' : 'false');
-  const render = ROUTES[route] || renderHome;
+  const [load, name] = routeOf(route);
   // Every screen draws into an element of its own: a slow one that finishes after the reader has moved
   // on draws into thin air, not over the next screen.
   const screen = document.createElement('div');
   screen.className = 'screen';
   root.replaceChildren(screen);
+  const slow = setTimeout(() => screen.childNodes.length || clear(screen, h('p', { class: 'waiting' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Opening…')), 400);
+  let views = null;
   try {
-    await render(screen, params);
+    views = await load();
+    if (!screen.isConnected) return;
+    clear(screen);
+    await views[name](screen, params);
   } catch (e) {
     console.error(e);
-    screen.replaceChildren(Object.assign(document.createElement('p'), { className: 'problem', textContent: 'Something went wrong showing this screen.' }));
+    clear(screen, h('div', { class: 'empty', role: 'alert' }, h('strong', {}, views ? 'Something went wrong on this screen' : 'This part of the app didn’t load'), views ? 'Your Library and your places are safe.' : 'Check your connection, then reload.', h('div', {}, h('button', { type: 'button', class: 'primary', onclick: () => location.reload() }, 'Reload'))));
+  } finally {
+    clearTimeout(slow);
   }
   if (!screen.isConnected) return;
   if (route !== 'read') window.scrollTo(0, 0);
@@ -97,10 +104,12 @@ async function show() {
 }
 
 async function start() {
+  if (location.hash.length > 1) routeOf(currentRoute().route)[0]().catch(() => {}); // meanwhile
   // Back from the author's site after buying, restoring or signing in (connect flow): the one-time
   // code leaves the address bar at once. Otherwise a link shared into the app from another app
   // (share_target) opens like a pasted link.
-  const returned = takeReturn(location.search);
+  // (If the code for that doesn't load, the address stays as it is and boot.js offers to reload.)
+  const returned = /[?&]state=/.test(location.search) ? (await import('./views-connect.js')).takeReturn(location.search) : null;
   const shared = returned ? null : sharedLink(location.search);
   if (location.search) history.replaceState(null, '', location.pathname + (returned || (shared ? `#/open?link=${encodeURIComponent(shared)}` : location.hash)));
   const installButton = document.getElementById('install-app');
@@ -127,8 +136,8 @@ async function start() {
   window.addEventListener('hashchange', show);
   // Library sync with the reader's account, if they signed in (readers §7). New things from other
   // devices show on the Library at once; other screens pick them up next time they open.
-  startAccount();
-  startAlertChecks();
+  import('./views-account.js').then((m) => m.startAccount(), () => {});
+  library().then((m) => m.startAlertChecks(), () => {});
   window.addEventListener('osr-synced', () => {
     if (['home', 'library', 'list'].includes(currentRoute().route)) show();
   });
@@ -137,6 +146,7 @@ async function start() {
     const dark = isDarkTheme(shownTheme(state.settings.theme, matchMedia('(prefers-color-scheme: dark)').matches));
     updateSettings({ theme: dark ? 'light' : 'dark' });
   });
+  document.documentElement.dataset.ready = '1'; // (boot.js speaks up if this never happens)
   show();
 }
 

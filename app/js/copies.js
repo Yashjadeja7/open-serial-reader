@@ -103,6 +103,18 @@ export async function collectPublicFiles(novelAddress, { fetchFile = defaultFetc
   return { files, data, missing };
 }
 
+// A preview sent by a writing desk: the author's own files as they are, drafts included. Nothing is
+// checked, pinned or remembered: a preview is labelled as one wherever it shows.
+export async function readPreview(files) {
+  const bytes = files.get('novel.json');
+  if (!bytes) return { error: 'copy-no-novel' };
+  const data = parseJson(dec.decode(bytes));
+  if (!data || !NOVEL_KINDS.has(data.kind) || data.private === true || !isAllowedAddress(data.self)) return { error: 'unreadable' };
+  if (versionProblem(data)) return { error: versionProblem(data) };
+  const accepted = new Map([...files].filter(([rel]) => !rel.startsWith('author/')));
+  return { address: data.self, data, how: 'preview', accepted, dropped: [] };
+}
+
 // Check a copy. files: Map(path -> bytes) with "novel.json" at the top.
 // local: { pins, newest } from the app. getProfile(address) -> { address, profile } or { error }.
 // trusted(address): text of a novel file this device already trusts, or null (or a promise of either).
@@ -117,8 +129,8 @@ export async function verifyCopy(files, { local, getProfile, trusted = () => nul
   if (!isAllowedAddress(home)) return { error: 'unreadable' };
   const known = (await trusted(home)) || null; // the device's saved copy may need a moment to read
 
-  // how: 'signature' (genuine), 'matches-trusted' (same as a version this device trusts), or
-  // 'unchecked' (can't be checked: may only be opened with a clear warning, never as genuine, 5.2.1a).
+  // how: 'signature' (its seal fits), 'matches-trusted' (same as a version this device trusts), or
+  // 'unchecked' (can't be checked: may only be opened with a clear warning, 5.2.1a).
   let how;
   let uncheckedReason;
   const pinKey = data.id || home;

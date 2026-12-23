@@ -27,10 +27,13 @@ test('every module the app imports is in the saved shell, so it starts offline',
     if (seen.has(rel)) return;
     seen.add(rel);
     assert.ok(files.has(rel), `${rel} is not saved for offline use`);
-    for (const m of read(rel).matchAll(/^import[^'"]*['"](\.[^'"]+)['"]/gm)) visit(new URL(m[1], new URL(rel, 'https://x/')).pathname.slice(1));
+    // Also the parts fetched when they're asked for: import('./views-ebook.js').
+    for (const m of read(rel).matchAll(/^(?:import|export)[^'"]*['"](\.[^'"]+)['"]|\bimport\(['"](\.[^'"]+)['"]\)/gm)) visit(new URL(m[1] || m[2], new URL(rel, 'https://x/')).pathname.slice(1));
   };
   visit('js/main.js');
-  assert.ok(seen.size > 20);
+  assert.ok(seen.size > 70, `${seen.size}`);
+  const reached = [...files].filter((f) => f.startsWith('js/') && !seen.has(f) && f !== 'js/boot.js');
+  assert.deepEqual(reached, [], 'and nothing is kept that no screen uses');
 });
 
 test('the manifest makes the app installable: names, start, scope, standalone, colours, icons, shortcuts', () => {
@@ -71,7 +74,7 @@ test('the front page: its words are in index.html, and every story on it comes f
   assert.deepEqual(pictures, ['icon.svg'], 'no story pictures placed by hand');
   const parts = [...page.matchAll(/data-part="([^"]+)"/g)].map((m) => m[1]);
   const code = read('js/views-welcome.js');
-  assert.deepEqual(parts, ['covers', 'line', 'page', 'story']);
+  assert.deepEqual(parts, ['covers', 'line', 'page', 'story', 'signup']);
   for (const p of parts) assert.match(code, new RegExp(`part\\('${p}'\\)`), `${p} is filled in`);
   assert.ok(html.indexOf('js/boot.js') < html.indexOf('styles.css'), 'which face to show is decided before anything is drawn');
 });
@@ -79,7 +82,7 @@ test('the front page: its words are in index.html, and every story on it comes f
 test('boot.js: the front page for someone new at the plain address; the app for everyone else', () => {
   const start = ({ hash = '', search = '', saved = {}, installed = false } = {}) => {
     const attrs = {};
-    const window = { matchMedia: () => ({ matches: installed }) };
+    const window = { matchMedia: () => ({ matches: installed }), addEventListener: () => {} };
     vm.runInNewContext(read('js/boot.js'), { window, location: { hash, search }, navigator: {}, localStorage: { getItem: (k) => saved[k] ?? null }, document: { documentElement: { setAttribute: (k, v) => (attrs[k] = v) } } });
     return attrs['data-start'];
   };

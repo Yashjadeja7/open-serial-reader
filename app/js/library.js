@@ -3,12 +3,15 @@
 //
 // What lives where:
 //   library  = exactly the library.json format (follows, authors). This is what Export saves.
+//              A novel being read without Follow is in it too, as a record that was never followed
+//              (`unfollowed` and no `followed`), so its place is saved and synced like any other.
 //   local    = this app's own notes that don't belong in the export: which entries the reader has
-//              already seen (for "New chapters"), places in novels they haven't followed, etc.
+//              already seen (for "New chapters"), places in previews, etc.
 
 import { mergeLibraries, isRead } from './lib/library-merge.js';
 import { nextAfterDeleted } from './novel.js';
 import { STATS_EXTENSION } from './stats.js';
+import { BACKUP_EXTENSION } from './backup.js';
 
 export const APP_INFO = { name: 'Serial Reader (example app)' };
 
@@ -67,10 +70,70 @@ export function makeProgress({ entry, position, number, now }) {
   return p;
 }
 
-export function setProgress(lib, address, { entry, position, number, now }) {
+export function setProgress(lib, address, { entry, position, number, now, title }) {
   return withFollow(lib, address, now, (f) => {
+    onlyReading(f, { title, now });
     f.progress = makeProgress({ entry, position, number, now });
   });
+}
+
+// ---------- reading without following ----------
+
+// Other apps may drop unfollowed records after 90 days (readers 8.8), so one still being read is renewed.
+const RENEW_AFTER_MS = 30 * 86400000;
+function onlyReading(f, { title, now }) {
+  if (title && !f.title) f.title = title;
+  if (!f.followed && !f.unfollowed && !f.updated) f.unfollowed = now;
+  else if (f.unfollowed && Date.parse(now) - Date.parse(f.unfollowed) > RENEW_AFTER_MS) f.unfollowed = now;
+}
+export const neverFollowed = (f) => Boolean(f && f.unfollowed && !f.followed);
+
+// Places kept apart from the Library by older versions (state.local.places) -> records in it.
+// Returns { library, adopted: [addresses] }.
+export function adoptPlaces(lib, places, { previews = [], stats = null, meta = {} } = {}) {
+  let library = lib;
+  const adopted = [];
+  const finished = Object.values((stats && stats.days) || {}).flatMap((d) => (d && Array.isArray(d.finished) ? d.finished : []));
+  for (const [address, p] of Object.entries(places || {})) {
+    if (previews.includes(address)) continue;
+    adopted.push(address);
+    if (!p || typeof p.entry !== 'string' || !p.updated || (findFollow(library, address) || {}).progress) continue;
+    const m = meta[address] || {};
+    library = setProgress(library, address, { ...p, position: p.position || 0, now: p.updated, title: m.title });
+    const done = new Set(finished.filter((c) => c.startsWith(`${address}#`)).map((c) => c.slice(address.length + 1)));
+    for (const e of m.entries || []) if (done.has(e.id)) library = markRead(library, address, e, m.entries, { now: p.updated });
+  }
+  return { library, adopted };
+}
+
+// Takes a novel the reader doesn't follow out of "Continue reading" (the place itself is kept).
+export const putAway = (lib, address, { now }) => (findFollow(lib, address) ? withFollow(lib, address, now, (f) => void (f.unfollowed = now)) : lib);
+
+// Two copies of the Library: a novel followed on one and only read on the other stays followed,
+// whichever came first.
+function bothWays(a, b) {
+  const fix = (mine, theirs) => ({
+    ...mine,
+    follows: (mine.follows || []).map((f) => {
+      if (!neverFollowed(f)) return f;
+      const other = (theirs.follows || []).find((x) => matches(x, f.novel) || matches(f, x.novel));
+      if (!other || other.unfollowed) return f;
+      const { unfollowed, ...rest } = f;
+      return rest;
+    }),
+  });
+  return [fix(a, b), fix(b, a)];
+}
+// The reference merge lets go of every unfollowed record after 90 days (8.8). One with a reading place is
+// the only memory of how far the reader got, so those stay; removed marks still go.
+const OLD_MS = 90 * 86400000;
+export function mergeCopies(a, b, { now = new Date().toISOString() } = {}) {
+  const out = mergeLibraries(...bothWays(a, b), { now, tombstoneDays: Infinity });
+  const old = (at) => Boolean(at) && Date.parse(now) - Date.parse(at) > OLD_MS;
+  out.follows = out.follows.filter((f) => !old(f.unfollowed) || f.private || f.progress);
+  out.authors = out.authors.filter((x) => !old(x.unfollowed));
+  for (const k of ['annotations', 'shelves']) if (out[k] && !(out[k] = out[k].filter((x) => !old(x.deleted))).length) delete out[k];
+  return out;
 }
 
 // Where to send a reader whose saved entry no longer exists: the next one after its number.
@@ -81,8 +144,9 @@ export function placeAfterDeleted(progress, chapters) {
 
 // Mark an entry finished. Chapters use read_through ("everything up to N is read") when they can,
 // so a follow stays small even 1,350 chapters in; everything else goes in the `read` list.
-export function markRead(lib, address, entry, chapters, { now }) {
+export function markRead(lib, address, entry, chapters, { now, title }) {
   return withFollow(lib, address, now, (f) => {
+    onlyReading(f, { title, now });
     const read = new Set(f.read || []);
     read.add(entry.id);
     f.read = [...read];
@@ -160,16 +224,19 @@ export function exportLibrary(lib, { now }) {
     authors: lib.authors || [],
     ...(lib.annotations && lib.annotations.length ? { annotations: lib.annotations } : {}),
     ...(lib.shelves && lib.shelves.length ? { shelves: lib.shelves } : {}),
+    ...(lib.catalogs && lib.catalogs.length ? { catalogs: lib.catalogs } : {}), // another app's lists: kept and passed on
     ...(extensions ? { extensions } : {}),
   };
 }
 
-// Other apps' extensions are kept and passed on (readers 8.10). This app's own reading stats are
-// kept apart (stats.js): they go into saved files only, never into the Library itself or an account.
+// Other apps' extensions are kept and passed on (readers 8.10). This app's own are kept apart (reading
+// stats: stats.js; clubs, settings and the rest: backup.js): they go into saved files only, never into
+// the Library itself or an account.
+const OWN = new Set([STATS_EXTENSION, BACKUP_EXTENSION]);
 export function othersExtensions(ext) {
   if (!ext || typeof ext !== 'object' || Array.isArray(ext)) return undefined;
   const out = {};
-  for (const [k, v] of Object.entries(ext)) if (k !== STATS_EXTENSION && /^https:\/\//.test(k)) out[k] = v;
+  for (const [k, v] of Object.entries(ext)) if (!OWN.has(k) && /^https:\/\//.test(k)) out[k] = v;
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -181,11 +248,14 @@ export function importLibrary(lib, incoming, { now }) {
   const before = new Set(lib.follows.map((f) => f.novel));
   // Marks and shelves merge by id; anything that isn't a proper list with ids is left out.
   const listOf = (x) => (Array.isArray(x) ? x.filter((i) => i && typeof i.id === 'string') : []);
-  const merged = mergeLibraries(lib, { follows: [], authors: [], ...incoming, annotations: listOf(incoming.annotations), shelves: listOf(incoming.shelves) }, { now });
-  const added = merged.follows.filter((f) => !before.has(f.novel) && !(f.previous || []).some((p) => before.has(p))).length;
+  const catalogs = (Array.isArray(incoming.catalogs) ? incoming.catalogs : []).filter((c) => c && typeof c.url === 'string');
+  const merged = mergeCopies(lib, { follows: [], authors: [], ...incoming, annotations: listOf(incoming.annotations), shelves: listOf(incoming.shelves), catalogs }, { now });
+  const fresh = merged.follows.filter((f) => !before.has(f.novel) && !(f.previous || []).some((p) => before.has(p)));
+  const added = fresh.filter((f) => !f.unfollowed).length;
+  const reading = fresh.filter((f) => f.unfollowed && inProgress(f)).length;
   const { exported, app, extensions, ...rest } = merged;
   const kept = othersExtensions(extensions);
-  return { library: { ...rest, ...(kept ? { extensions: kept } : {}), follows: merged.follows, authors: merged.authors }, added, total: merged.follows.length };
+  return { library: { ...rest, ...(kept ? { extensions: kept } : {}), follows: merged.follows, authors: merged.authors }, added, reading, total: followedNovels(merged).length };
 }
 
 // ---------- the Library home (readers 3.2) ----------
@@ -218,9 +288,12 @@ export function updateSeen(seen, entries) {
   return { ids, locked: [...locked], turnedFree: [...turnedFree] };
 }
 
+// Being read: followed or not, unless the reader took it out after they last read it.
+export const inProgress = (f) => Boolean(f.progress && (!f.unfollowed || Date.parse(f.progress.updated || 0) >= Date.parse(f.unfollowed)));
+
 export function continueReading(lib) {
   return lib.follows
-    .filter((f) => !f.unfollowed && f.progress)
+    .filter(inProgress)
     .sort((a, b) => Date.parse(b.progress.updated || 0) - Date.parse(a.progress.updated || 0));
 }
 

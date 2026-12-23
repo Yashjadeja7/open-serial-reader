@@ -1,28 +1,28 @@
 // The novel page (app-maker step 2) with its chapter list (step 3), and the author profile.
 
-import { h, clear, externalLink, toast } from './dom.js';
-import { state, now, link, go, message, updateLibrary, saveLocalState, getNovel, setPreview } from './app.js';
+import { h, clear, externalLink, contactLink, toast, didNotLoad } from './dom.js';
+import { state, now, link, go, message, updateLibrary, saveLocalState, getNovel, setPreview, placeOf, isUnchecked, UNCHECKED_WARNING } from './app.js';
 import * as L from './library.js';
-import { kindWords, ratingInfo, statusLabel, roleLabel, linkType, relLabel, textDirection, groupByVolume, inReadingOrder, entryLabel, isLocked, minutesFor, WORDS_PER_MINUTE, isVerifiedBy, translationIsOfficial, chapterCount as countChapters, licenseInWords, rightsContact } from './novel.js';
+import { kindWords, ratingInfo, statusLabel, roleLabel, linkType, relLabel, textDirection, groupByVolume, inReadingOrder, entryLabel, isLocked, minutesFor, WORDS_PER_MINUTE, isVerifiedBy, translationIsOfficial, chapterCount as countChapters, licenseInWords, copiesInWords, rightsContact, nextToCome, neighbours } from './novel.js';
 import { shelfPicker, marksCount } from './views-marks.js';
 import { reviewsSection } from './views-reviews.js';
-import { getProfile, getFile, loadNotice } from './service.js';
+import { getProfile, getFile, loadNotice, acceptSeal } from './service.js';
+import { PRACTICE_KEY } from './permanence.js';
+import { nextWords, scheduleWords, madeWords, aiWords } from './author-says.js';
+import { followedNote } from './views-saved.js';
 import { toNetwork, parseJson } from './net.js';
 import { buildText } from './text-view.js';
 import { shareLink } from './lib/share.js';
-import { openAddToClub, reportStory } from './views-clubs.js';
 import { moveBanner, handleMove } from './views-library.js';
 import { coverImage, tint } from './covers.js';
 import { longTime } from './stories.js';
 import { openSheet, closeSheet } from './sheet.js';
 import { icon } from './icons.js';
-import { bundleSection, isUnchecked, UNCHECKED_WARNING } from './bundle-view.js';
 import { offlinePanel } from './views-storage.js';
-import { ebookPanel } from './views-ebook.js';
 import { findPanel } from './views-find.js';
 import { removeFiles } from './store.js';
 import { formatDate } from './money.js';
-import { supportSection, restoreButton } from './views-connect.js';
+import { supportSection, restoreButton, managePage } from './views-connect.js';
 import { commentsPanel } from './views-comments.js';
 
 const resolve = (l, base) => {
@@ -44,7 +44,7 @@ export function loadingView(root, kind = 'novel') {
 }
 
 export function problemView(root, code, extra) {
-  const retry = ['fetch-failed', 'network', 'not-found', 'archive-missing'].includes(code);
+  const retry = ['fetch-failed', 'network', 'not-found', 'archive-missing', 'seal-broken'].includes(code);
   clear(
     root,
     h(
@@ -113,15 +113,12 @@ export async function renderNovel(root, params) {
       'aria-pressed': following ? 'true' : 'false',
       onclick: () => {
         const t = now();
-        updateLibrary((lib) => {
-          if (L.isFollowing(lib, address)) return L.unfollow(lib, address, { now: t });
-          let out = L.follow(lib, address, { title: d.title, now: t });
-          // Carry over a place the reader already had before following.
-          const place = state.local.places[address];
-          if (place && !L.findFollow(lib, address)?.progress) out = L.setProgress(out, address, { ...place, now: t });
-          return out;
-        });
-        toast(L.isFollowing(state.lib, address) ? 'Saved to your Library.' : 'Removed from your Library.');
+        updateLibrary((lib) => (L.isFollowing(lib, address) ? L.unfollow(lib, address, { now: t }) : L.follow(lib, address, { title: d.title, now: t })));
+        const on = L.isFollowing(state.lib, address);
+        // The first time: where it's saved, and whether to say when the next chapter is out.
+        const next = on && nextToCome(d, loaded.entries.chapters, words);
+        justFollowed = on ? followedNote(next) : null;
+        if (!justFollowed) toast(on ? 'In your Library.' : 'Not in your Library any more.');
         redraw();
       },
     },
@@ -129,9 +126,12 @@ export async function renderNovel(root, params) {
     following ? 'Following' : 'Follow',
   );
 
-  const verified = await verifiedAuthors(address, d);
-  const progress = follow && follow.progress ? follow.progress : state.local.places[address];
-  const startEntry = progress ? loaded.entries.chapters.find((c) => c.id === progress.entry) : null;
+  const verified = await verifiedAuthors(base, d, loaded.preview);
+  const progress = placeOf(address);
+  // On from where they are: the same chapter, or the one after it once it's finished.
+  const placeEntry = progress ? loaded.entries.chapters.find((c) => c.id === progress.entry) : null;
+  const finished = placeEntry && follow && L.isRead(follow, placeEntry) && progress.position >= 0.9;
+  const startEntry = finished ? neighbours(loaded.entries.chapters, placeEntry.id).next : placeEntry;
   const firstReadable = loaded.entries.chapters[0];
   const reader = loaded.privateCopy && loaded.privateCopy.data && loaded.privateCopy.data.reader;
   const coverSrc = d.cover ? resolve(d.cover, base) : null;
@@ -143,13 +143,11 @@ export async function renderNovel(root, params) {
         'div',
         { class: 'menu-list' },
         shelfPicker(address, root, () => (closeSheet(), redraw())),
-        loaded.preview ? null : h('button', { type: 'button', class: 'quiet-link', onclick: () => openAddToClub(address, d.title) }, icon('users'), 'Add to a club', icon('right')),
-        loaded.preview ? null : offlinePanel(address, loaded, words),
-        loaded.preview ? null : ebookPanel(address, loaded, words),
+        loaded.preview ? null : h('button', { type: 'button', class: 'quiet-link', onclick: () => import('./views-clubs.js').then((m) => m.openAddToClub(address, d.title), didNotLoad) }, icon('users'), 'Add to a club', icon('right')),
+        loaded.preview ? null : h('button', { type: 'button', class: 'quiet-link', onclick: () => keepCopy(address, loaded, words) }, icon('download'), 'Keep a copy', icon('right')),
         loaded.preview ? null : findPanel(address, loaded, words),
         marksCount(address) ? h('a', { class: 'quiet-link', href: link('marks', { a: address }) }, icon('highlighter'), 'Your highlights and notes', h('span', { class: 'muted' }, String(marksCount(address))), icon('right')) : null,
-        loaded.preview ? null : bundleSection(address, loaded),
-        loaded.preview ? null : h('button', { type: 'button', class: 'quiet-link', onclick: () => (closeSheet(), reportStory(address)) }, icon('flag'), 'Report this story'),
+        loaded.preview ? null : h('button', { type: 'button', class: 'quiet-link', onclick: () => report(address, d) }, icon('flag'), 'Report this story', icon('right')),
       ),
     );
   const square = (name, label, onclick) => h('button', { type: 'button', class: 'square', 'aria-label': label, title: label, onclick }, icon(name));
@@ -168,11 +166,11 @@ export async function renderNovel(root, params) {
         d.subtitle ? h('p', { class: 'subtitle' }, d.subtitle) : null,
         authorsLine(address, d, verified),
         factsRow(loaded, words),
-        reader ? h('p', { class: 'supporter' }, icon('heart'), ` ${reader.label || 'Level ' + reader.level}`, reader.subscription && reader.subscription.until ? ` · until ${formatDate(reader.subscription.until)}` : '') : null,
+        reader ? supporterLine(reader, reader.subscription ? managePage(d, loaded.fetchedAddress || address) : null) : null,
         h(
           'div',
           { class: 'novel-actions' },
-          startEntry ? h('a', { class: 'button primary read-now', href: link('read', { a: address, e: startEntry.id }) }, icon('play', 'solid'), `Continue ${entryLabel(startEntry, words)}`) : firstReadable ? h('a', { class: 'button primary read-now', href: link('read', { a: address, first: '1' }) }, icon('play', 'solid'), 'Start reading') : null,
+          startEntry ? h('a', { class: 'button primary read-now', href: link('read', { a: address, e: startEntry.id }) }, icon('play', 'solid'), `Continue ${entryLabel(startEntry, words)}`) : firstReadable ? h('a', { class: 'button primary read-now', href: link('read', { a: address, first: '1' }) }, icon('play', 'solid'), finished ? 'Read it again' : 'Start reading') : null,
           followButton,
           square('share', 'Share', () => share(shareLink({ ...d, self: base }), d.title)),
           square('more', 'More', more),
@@ -188,8 +186,8 @@ export async function renderNovel(root, params) {
   const support = loaded.preview ? null : supportSection(address, d, { owned: Boolean(follow && follow.private) });
   const tabs = tabbed(
     [
-      ['chapters', words.Many, [latestNews(loaded), chapterList(address, loaded, words, follow, isNew, params, progress)]],
-      ['about', 'About', aboutTab(address, d, base, loaded, follow)],
+      ['chapters', words.Many, [latestNews(loaded), comingNext(d, loaded, words), chapterList(address, loaded, words, follow, isNew, params, progress)]],
+      ['about', 'About', aboutTab(address, d, base, loaded, follow, words)],
       ['talk', comments ? 'Community' : 'Reviews', [reviews, comments], () => Boolean(comments) || !reviews.hidden],
       ['support', 'Support', support ? [support] : null],
     ],
@@ -197,20 +195,48 @@ export async function renderNovel(root, params) {
   );
   new MutationObserver(() => tabs.refresh()).observe(reviews, { attributes: true, attributeFilter: ['hidden'] });
 
+  const note = justFollowed;
+  justFollowed = null;
   clear(
     root,
+    previewRibbon(address, loaded, () => (following ? redraw() : go('library'))),
     hero,
     h(
       'div',
       { class: 'novel-body' },
+      note,
       moveBanner(address, redraw),
-      previewBanner(address, loaded, () => (following ? redraw() : go('library'))),
       problemsBox(loaded),
-      signatureWarning(loaded.signature),
+      sealQuestion(loaded, redraw),
       summaryText(d, dir),
       tabs.el,
     ),
   );
+}
+
+// What to show once the page is drawn again after pressing Follow (views-saved.js).
+let justFollowed = null;
+
+const report = (address, d, options) => import('./views-report.js').then((m) => m.openReport(address, d, options), didNotLoad);
+
+// One place for every way to keep a novel: on this device, for an e-reader, or as a file.
+async function keepCopy(address, loaded, words) {
+  const [{ ebookPanel }, { bundleSection }] = await Promise.all([import('./views-ebook.js'), import('./bundle-view.js')]).catch(() => (didNotLoad(), [{}, {}]));
+  if (!ebookPanel) return;
+  openSheet('Keep a copy', h('div', { class: 'menu-list keep-copy' }, offlinePanel(address, loaded, words), ebookPanel(address, loaded, words), bundleSection(address, loaded)));
+}
+
+// "Gold member · renews 4 January 2027", and where to change that.
+function supporterLine(reader, manage) {
+  const s = reader.subscription || {};
+  const when = s.renews ? ` · renews ${formatDate(s.renews)}` : s.until ? ` · ${s.renews === null ? 'ends' : 'until'} ${formatDate(s.until)}` : '';
+  return h('p', { class: 'supporter' }, icon('heart'), ` ${reader.label || 'Level ' + reader.level}${when}`, manage ? [' · ', externalLink(manage, 'Manage or cancel')] : null);
+}
+
+// When the next chapter comes, if the author said so.
+function comingNext(d, loaded, words) {
+  const said = nextWords(d, { one: words.one, have: loaded.entries.all.map((e) => e.id) }) || scheduleWords(d);
+  return said && d.status !== 'completed' ? h('p', { class: 'coming-next' }, icon('clock'), said) : null;
 }
 
 // The few numbers that help someone decide: how much there is, how long it takes, who it's for.
@@ -264,38 +290,62 @@ function tabbed(sections, wanted) {
   return { el: h('div', {}, bar, all.map((t) => t.panel)), refresh };
 }
 
-function aboutTab(address, d, base, loaded, follow) {
+function aboutTab(address, d, base, loaded, follow, words) {
   const warnings = Array.isArray(d.warnings) ? d.warnings : [];
-  const genuine = loaded.signature && loaded.signature.state === 'verified';
   const links = (d.links || []).slice(0, 20).filter((l) => l && l.url && /^https:/.test(l.url));
   return [
-    genuine ? h('p', { class: 'signed' }, icon('badge'), ' Genuine: really from the author') : null,
-    loaded.signature && loaded.signature.state === 'cannot-check' ? h('p', { class: 'muted small' }, "This app can't check yet that this novel is genuine.") : null,
     warnings.length ? h('p', {}, h('strong', {}, 'Contains '), warnings.join(', ')) : null,
     d.tags && d.tags.length ? h('div', { class: 'tag-row' }, d.tags.map((t) => h('a', { class: 'chip', href: link('discover', { tags: t }) }, t.charAt(0).toUpperCase() + t.slice(1)))) : null,
     newsSection(loaded),
     glossarySection(address, d, base, loaded, follow),
     connectedNovels(address, d, base),
+    detailsSection(d, loaded),
     links.length ? h('section', {}, h('h2', {}, 'Links'), h('ul', { class: 'list' }, links.map((l) => h('li', {}, externalLink(l.url, l.title || linkType(l.type)))))) : null,
-    rightsSection(d),
+    rightsSection(d, loaded.preview ? null : () => report(address, d, { reason: 'copied' })),
   ].flat().filter(Boolean);
 }
 
+// What a seal says, and what it doesn't (permanence §4): the same person as before, and unchanged.
+const SEAL = {
+  first: 'Sealed by its publisher.',
+  same: 'Same seal as last time.',
+  unknown: 'We couldn’t check the seal just now.',
+};
+export function sealLine(seal) {
+  const words = seal && SEAL[seal.state];
+  if (!words) return null;
+  return h('details', { class: 'fold seal-line' }, h('summary', {}, words), h('p', {}, 'A seal shows that new chapters come from the same person as the earlier ones, and that nobody changed them on the way. It doesn’t say who that person is, or who wrote the story.'));
+}
+
+// How often chapters come, how it was made, what the author asks of AI, and the seal: quiet lines.
+function detailsSection(d, loaded) {
+  const schedule = d.status === 'completed' ? null : scheduleWords(d);
+  const example = loaded.signature && loaded.signature.state === 'practice';
+  const lines = [schedule ? `New chapters: ${schedule}` : null, madeWords(d), aiWords(d), example ? 'An example story, here to show how the app works.' : null].filter(Boolean);
+  const seal = sealLine(loaded.signature);
+  return lines.length || seal ? h('section', { class: 'novel-details' }, h('h2', {}, 'Details'), lines.map((l) => h('p', {}, l)), seal) : null;
+}
+
 // What readers may do (identity and rights 4.2): the license in plain words, else the author's own words;
-// and where to send a copyright question (4.5).
-export function rightsSection(d) {
+// where to ask the author (4.5); and what to do about a stolen copy, which is never "ask the author of
+// this page": that could be the thief.
+export function rightsSection(d, stolen) {
   const words = licenseInWords(d.license);
   const contact = rightsContact(d.rights_contact);
-  if (!words && !d.rights && !contact) return null;
+  const copies = copiesInWords(d.copies);
+  if (!words && !d.rights && !contact && !stolen) return null;
   return h(
     'section',
     { class: 'rights' },
     h('h2', {}, 'What you may do'),
-    words ? h('p', {}, words.text, words.url ? [' ', externalLink(words.url, 'Read the terms')] : null) : d.rights ? h('p', {}, d.rights) : null,
+    words ? h('p', {}, words.text, words.url ? [' ', externalLink(words.url, 'Read the terms')] : null) : d.rights ? h('p', {}, d.rights) : h('p', {}, LICENSE_UNSAID),
+    copies ? h('p', {}, copies) : null,
     words && d.rights ? h('p', { class: 'muted small' }, d.rights) : null,
-    contact ? h('p', { class: 'small' }, contact.startsWith('mailto:') ? h('a', { href: contact }, 'Copyright question?') : externalLink(contact, 'Copyright question?')) : null,
+    contact ? h('p', { class: 'small' }, contactLink(contact, 'Ask the author about using this story')) : null,
+    stolen ? h('p', { class: 'small' }, h('button', { type: 'button', class: 'link-button', onclick: stolen }, 'Is this a stolen copy?')) : null,
   );
 }
+const LICENSE_UNSAID = licenseInWords({ id: 'all-rights-reserved' }).text; // copyright is automatic
 
 function goneView(root, address, d) {
   const following = L.isFollowing(state.lib, address);
@@ -313,19 +363,16 @@ function goneView(root, address, d) {
 }
 
 // A novel sent from the author's writing desk (views-preview.js), shown from this device until they stop it.
-function previewBanner(address, loaded, after) {
+function previewRibbon(address, loaded, after) {
   if (!loaded.preview) return null;
   const stop = async () => {
     setPreview(address, false);
     await removeFiles((info) => info.preview && info.novel === address);
+    delete state.local.places[address];
+    saveLocalState();
     after();
   };
-  return h(
-    'div',
-    { class: 'banner preview-banner', role: 'note' },
-    h('p', {}, h('strong', {}, 'Preview from your writing desk.'), ' Readers will see this once you upload it.'),
-    h('button', { type: 'button', onclick: stop }, 'Stop previewing'),
-  );
+  return h('div', { class: 'preview-ribbon bleed', role: 'note' }, h('strong', {}, 'Preview'), h('span', {}, 'Only you can see this.'), h('button', { type: 'button', onclick: stop }, 'Close preview'));
 }
 
 function problemsBox(loaded) {
@@ -345,19 +392,46 @@ function restoreRow(loaded) {
   return h('p', { class: 'muted small' }, "This novel's site can't restore access from an app. Ask the author, or paste a new unlock link under Add a story.");
 }
 
-// Something is wrong with the author's signature: said at the top, not under a tab.
-function signatureWarning(sig) {
-  if (!sig || sig.state !== 'failed') return null;
-  return h('p', { class: 'warning', role: 'alert' }, sig.keyChanged ? "We can't confirm this is still the same author. This can happen after a site change, but it can also mean someone is pretending to be them." : 'This novel has been changed since the author published it. Be careful.');
+// The seal doesn't fit: said at the top, not under a tab. Another seal than before is for the reader to
+// judge (4.3). What isn't what was sealed is never shown: this is the copy from before (service.js).
+function sealQuestion(loaded, redraw) {
+  const seal = loaded.signature;
+  if (!seal || !['failed', 'changed'].includes(seal.state)) return null;
+  if (seal.state === 'failed') return h('p', { class: 'warning', role: 'alert' }, seal.reason === 'signature-mismatch' ? 'This was changed after it was sealed.' : 'The seal now on this novel isn’t its author’s.', ' You’re seeing the last copy that was in order, saved on this device.');
+  const key = loaded.data.id || loaded.address;
+  const accept = () => {
+    acceptSeal(state.local, loaded.data, loaded.fetchedAddress, seal.publicKey);
+    saveLocalState();
+    state.novels.delete(loaded.address);
+    toast('OK. We’ll go by the new seal from now on.');
+    redraw();
+  };
+  if ((state.local.leftSeals || {})[key] === seal.publicKey) return h('p', { class: 'warning small' }, 'This novel has another seal than before. ', h('button', { type: 'button', class: 'link-button', onclick: accept }, 'It’s still them'));
+  return h(
+    'div',
+    { class: 'warning seal-question', role: 'alert' },
+    h('p', {}, h('strong', {}, 'Is this still the same author?')),
+    h('p', {}, 'This novel has another seal than last time. Authors get a new one when they lose the old one. It can also mean that someone else now has this address. If you’re not sure, look for news from the author somewhere else.'),
+    h(
+      'div',
+      { class: 'button-row' },
+      h('button', { type: 'button', onclick: accept }, 'Yes, it’s still them'),
+      h('button', { type: 'button', onclick: () => {
+        state.local.leftSeals = { ...(state.local.leftSeals || {}), [key]: seal.publicKey };
+        saveLocalState();
+        redraw();
+      } }, 'Leave it'),
+    ),
+  );
 }
 
-async function verifiedAuthors(address, d) {
+async function verifiedAuthors(address, d, preview) {
   const out = new Map();
   for (const a of d.authors || []) {
     if (!a || !a.profile) continue;
     const profileAddress = resolve(a.profile, address);
     const p = profileAddress ? await getProfile(profileAddress) : null;
-    if (p && !p.error) out.set(a, { address: p.address, ok: isVerifiedBy(address, a, p.address, p.profile) });
+    if (p && !p.error) out.set(a, { address: p.address, ok: preview || isVerifiedBy(address, a, p.address, p.profile) });
   }
   return out;
 }
@@ -375,8 +449,9 @@ function authorsLine(address, d, verified) {
         i ? ', ' : '',
         v ? h('a', { href: link('author', { a: v.address }) }, a.name) : a.name,
         role ? ` (${role})` : '',
-        // Verified means the same person controls this novel and this author page, never a real name (identity 2.3).
-        v && v.ok ? h('span', { class: 'verified', title: 'The same person runs this novel and this author page. It doesn\'t tell you who they are in real life.' }, ' ', icon('badge'), h('span', { class: 'visually-hidden' }, 'verified')) : '',
+        // Both files point at each other (core 8.2): the normal case, so nothing is said. A story that
+        // names an author whose own page doesn't know it is the one to notice.
+        v && !v.ok ? h('span', { class: 'muted small' }, ' (their page doesn’t list this story)') : '',
       ];
     }),
   );
@@ -404,6 +479,8 @@ function newsSection(loaded) {
   const notices = loaded.entries.notices.slice(0, 5);
   return notices.length ? h('section', { class: 'news' }, h('h2', {}, 'News'), notices.map((n) => notice(n, 'latest-news'))) : null;
 }
+
+const shortDate = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 export const REMOVED_WORDS = 'The author took this out of the story. You keep it because you bought it.';
 
@@ -447,7 +524,7 @@ function chapterList(address, loaded, words, follow, isNew, params, progress) {
           c.removed ? h('span', { class: 'tag removed' }, 'Removed') : null,
           !c.removed && isNew(c) ? h('span', { class: 'tag new' }, 'New') : null,
           c.revision && c.revision.major ? h('span', { class: 'tag' }, 'Revised') : null,
-          c.removed ? null : locked ? h('span', { class: 'tag locked' }, icon('lock'), 'Locked') : c.fromPrivate ? h('span', { class: 'tag unlocked' }, 'Unlocked') : null,
+          c.removed ? null : locked ? h('span', { class: 'tag locked' }, icon('lock'), Date.parse(c.free_on) > Date.now() ? `Free on ${shortDate(c.free_on)}` : 'Locked') : c.fromPrivate ? h('span', { class: 'tag unlocked' }, 'Unlocked') : null,
           read ? h('span', { class: 'read-mark', role: 'img', 'aria-label': 'Read' }, icon('check')) : minutes && !locked ? `${minutes} min` : null,
         ),
       ),
@@ -492,7 +569,7 @@ function glossarySection(address, d, base, loaded, follow) {
       const g = res.ok ? parseJson(res.text) : null;
       if (!g || !Array.isArray(g.terms)) return clear(body, h('p', { class: 'muted' }, "The glossary couldn't be loaded."));
       const order = loaded.entries.chapters.map((c) => c.id);
-      const place = follow && follow.progress ? follow.progress.entry : (state.local.places[address] || {}).entry;
+      const place = (placeOf(address) || {}).entry;
       const reachedIndex = Math.max(place ? order.indexOf(place) : -1, ...loaded.entries.chapters.filter((c) => follow && L.isRead(follow, c)).map((c) => order.indexOf(c.id)));
       const visible = g.terms.filter((t) => !t.first_appears || (order.indexOf(t.first_appears) !== -1 && order.indexOf(t.first_appears) <= reachedIndex));
       const hidden = g.terms.length - visible.length;
@@ -566,7 +643,8 @@ export async function renderAuthor(root, params) {
         h(
           'div',
           { class: 'novel-actions' },
-          h(
+          // The example authors never start a new novel.
+          (a.keys || []).some((k) => k && k.public_key === PRACTICE_KEY) ? h('span', { class: 'muted' }, 'An example author') : h(
             'button',
             {
               type: 'button',
@@ -577,7 +655,7 @@ export async function renderAuthor(root, params) {
                 updateLibrary((lib) => (L.isFollowingAuthor(lib, p.address) ? L.unfollowAuthor(lib, p.address, { now: t }) : L.followAuthor(lib, p.address, { name: a.name, now: t })));
                 state.local.authorNovels[p.address] = { seen: a.novels || [], fresh: [], name: a.name };
                 saveLocalState();
-                if (L.isFollowingAuthor(state.lib, p.address)) toast(`You'll hear when ${name} starts a new novel.`);
+                if (L.isFollowingAuthor(state.lib, p.address)) toast(state.settings.alerts ? `You’ll get a message when ${name} starts a new novel.` : `When ${name} starts a new novel, it shows in your Library.`);
                 renderAuthor(root, params);
               },
             },
@@ -599,7 +677,7 @@ export async function renderAuthor(root, params) {
     h('section', {}, h('div', { class: 'section-head' }, h('h2', {}, 'Novels')), list),
     a.series && a.series.length ? h('section', {}, h('h2', {}, 'Series'), a.series.map((s) => h('div', { class: 'card' }, h('h3', {}, s.title), s.summary ? h('p', {}, s.summary) : null, h('ol', {}, (s.novels || []).map((n, i) => h('li', {}, h('a', { href: link('open', { link: n }) }, `Book ${i + 1}`))))))) : null,
     links.length ? h('section', {}, h('h2', {}, 'Links'), h('ul', { class: 'list' }, links.map((l) => h('li', {}, externalLink(l.url, l.title || linkType(l.type)))))) : null,
-    contact ? h('p', { class: 'small' }, contact.startsWith('mailto:') ? h('a', { href: contact }, 'Copyright question?') : externalLink(contact, 'Copyright question?')) : null,
+    contact ? h('p', { class: 'small' }, contactLink(contact, 'Ask the author about using their stories')) : null,
   );
 
   const cards = [];

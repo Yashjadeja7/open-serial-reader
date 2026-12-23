@@ -87,6 +87,24 @@ function mergeList(listA = [], listB = [], key, extra) {
   return result.sort((x, y) => (x[key] < y[key] ? -1 : x[key] > y[key] ? 1 : 0));
 }
 
+// Catalogs and clubs (readers 8.11): matched by address. A removed one is kept for good, because that
+// record is what stops an app's own default list from coming back.
+function mergeCatalogs(listA = [], listB = []) {
+  const byUrl = new Map();
+  for (const item of [...listA, ...listB]) {
+    const have = byUrl.get(item.url);
+    if (!have) { byUrl.set(item.url, { ...item }); continue; }
+    const base = pick(have, have.updated, item, item.updated);
+    const out = { ...(base === have ? item : have), ...base, updated: maxDate(have.updated, item.updated) };
+    const added = maxDate(have.added, item.added);
+    const removed = maxDate(have.removed, item.removed);
+    if (added) out.added = added;
+    if (removed && !(t(added) > t(removed))) out.removed = removed; else delete out.removed;
+    byUrl.set(item.url, out);
+  }
+  return [...byUrl.values()].sort((x, y) => (x.url < y.url ? -1 : x.url > y.url ? 1 : 0));
+}
+
 // Old unfollow records can go, but never one that holds a private address: that would lose paid access.
 function pruneTombstones(list, now, days) {
   const limit = t(now) - days * 86400000;
@@ -115,6 +133,8 @@ function mergeLibraries(a, b, { now = new Date().toISOString(), tombstoneDays = 
     follows: pruneTombstones(mergeList(a.follows, b.follows, 'novel', mergeFollow), now, tombstoneDays),
     authors: pruneTombstones(mergeList(a.authors, b.authors, 'profile'), now, tombstoneDays),
   };
+  const catalogs = mergeCatalogs(a.catalogs, b.catalogs);
+  if (catalogs.length) out.catalogs = catalogs;
   const annotations = mergeById(a.annotations, b.annotations, now, tombstoneDays);
   const shelves = mergeById(a.shelves, b.shelves, now, tombstoneDays);
   if (annotations.length) out.annotations = annotations;

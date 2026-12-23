@@ -56,6 +56,21 @@ export function isAllowedAddress(address) {
   }
 }
 
+// A link from an advert or a newsletter may carry the author's tag: ?from=<tag>, or #from=<tag> (community
+// 6.5). It comes off before an address is opened, saved or shared on (readers 10.1.5). Everything else in
+// the address stays exactly as it was. (Nothing is counted or sent.)
+const TAG = /^from=/; // whatever it says: one about a single person goes too
+export function withoutTag(address) {
+  const at = address.indexOf('#');
+  const drop = (part, mark) => {
+    const left = part.split('&').filter((p) => !TAG.test(p)).join('&');
+    return left ? mark + left : '';
+  };
+  const [page, hash] = at < 0 ? [address, ''] : [address.slice(0, at), drop(address.slice(at + 1), '#')];
+  const q = page.indexOf('?');
+  return (q < 0 ? page : page.slice(0, q) + drop(page.slice(q + 1), '?')) + hash;
+}
+
 function retryAfterSeconds(value, now) {
   if (!value) return undefined;
   if (/^\d+$/.test(value.trim())) return Number(value);

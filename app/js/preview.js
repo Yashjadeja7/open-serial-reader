@@ -9,7 +9,8 @@
 //                        or { type: 'open-serial/preview-failed', version: 1, reason: '<plain words>' }
 // Only the window that opened this one counts. Previews from the writing desk this copy of the app is
 // set up with (config.json authorApp, authorApps) open straight away; from anywhere else the reader is
-// asked first. The copy then goes through the same checks as any novel file (bundle-view.js).
+// asked first. It's the author's own work in progress, so nothing in it is judged (drafts, a seal that
+// isn't there yet); it's marked "Preview" and never touches what this device knows about the novel.
 // Pure functions; the screen is views-preview.js.
 
 import { isAllowedAddress } from './net.js';

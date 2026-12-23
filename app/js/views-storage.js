@@ -1,7 +1,8 @@
-// Storage on this device: "Save for offline" on a novel page, and the Settings card that shows how much
+// Storage on this device: "Keep a copy, on this phone" on a novel page, and the Settings card that shows how much
 // space saved chapters use, with "Free up space". The rules are in offline.js and file-store.js.
 
 import { icon } from './icons.js';
+import { thisDevice } from './device.js';
 import { h, clear, toast } from './dom.js';
 import { state } from './app.js';
 import * as L from './library.js';
@@ -44,14 +45,14 @@ export function offlinePanel(address, loaded, words) {
     if (have >= total) {
       clear(
         box,
-        h('span', { class: 'offline-state done' }, icon('check'), ` Saved for offline (${total} ${total === 1 ? words.one : words.many})`),
+        h('span', { class: 'offline-state done' }, icon('check'), ` Saved on ${thisDevice()} (${total} ${total === 1 ? words.one : words.many})`),
         h('button', { type: 'button', class: 'link-button small', onclick: remove }, 'Remove'),
       );
     } else {
       clear(
         box,
-        h('button', { type: 'button', onclick: save }, icon('download'), 'Save for offline'),
-        h('span', { class: 'muted small' }, have ? `${have} of ${total} ${words.many} saved on this device` : `${total} ${total === 1 ? words.one : words.many}`),
+        h('button', { type: 'button', onclick: save }, icon('phone'), `On ${thisDevice()}`),
+        h('span', { class: 'muted small' }, have ? `To read without internet. ${have} of ${total} ${words.many} saved` : `To read without internet. ${total} ${total === 1 ? words.one : words.many}`),
       );
     }
   }
@@ -103,7 +104,7 @@ export function storageSection() {
       navigator.storage && navigator.storage.persisted ? navigator.storage.persisted().catch(() => false) : false,
     ]);
     const sum = usageSummary(infos);
-    const freeable = spaceToFree(infos, { isFollowed: (n) => L.isFollowing(state.lib, n), isFinished });
+    const freeable = spaceToFree(infos, { isFollowed: (n) => { const f = L.findFollow(state.lib, n); return Boolean(f && (!f.unfollowed || L.inProgress(f))); }, isFinished });
     const freeBytes = freeable.reduce((n, i) => n + (i.size || 0), 0);
     const freeSet = new Set(freeable.map((i) => i.address));
     const rows = sum.novels.filter((g) => g.novel).slice(0, 12);

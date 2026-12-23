@@ -1,7 +1,7 @@
 // Shared app state, navigation and plain-words messages.
 // Words readers see never include "RSS", "feed", "JSON", "spec", "schema" or "URL" (readers 2.1).
 
-import { loadLibrary, saveLibrary, loadLocal, saveLocal, loadSettings, saveSettings } from './store.js';
+import { loadLibrary, saveLibrary, loadLocal, saveLocal, loadSettings, saveSettings, loadStatsRaw } from './store.js';
 import * as L from './library.js';
 import { loadNovel, setPreviewNovels } from './service.js';
 import { kindWords } from './novel.js';
@@ -9,6 +9,8 @@ import { canReuse } from './novel-cache.js';
 import { afterCheck } from './checker.js';
 import { readingStyle, THEME_COLORS } from './reading-settings.js';
 import { withDefaults } from './config.js';
+import { comingUp } from './author-says.js';
+import { withoutTag } from './net.js';
 
 export const state = {
   lib: loadLibrary(),
@@ -19,6 +21,11 @@ export const state = {
 };
 
 export const now = () => new Date().toISOString();
+
+// Copies nobody could check (permanence 5.2.1a: bundle-view.js) keep this warning on every screen until
+// the author's own site confirms the novel.
+export const isUnchecked = (address) => Boolean(state.local.unchecked && state.local.unchecked[address]);
+export const UNCHECKED_WARNING = "We couldn't check this copy. It may have been changed.";
 
 // Novels opened as previews from a writing desk (views-preview.js) read from this device first.
 export function setPreview(address, on) {
@@ -41,6 +48,20 @@ export function updateLibrary(change, { reason = 'change', quiet = false } = {})
   if (!quiet) for (const fn of libraryListeners) fn(reason);
 }
 export const saveLocalState = () => saveLocal(state.local);
+
+// Where the reader is in a novel, followed or not. Previews keep their place apart from the Library.
+export const placeOf = (address) => (L.findFollow(state.lib, address) || {}).progress || state.local.places[address];
+
+// Places in novels the reader didn't follow used to be kept apart, where neither Home, the Library nor
+// the backup could see them. They move into the Library, with the chapters finished there.
+{
+  const moved = L.adoptPlaces(state.lib, state.local.places, { previews: Object.keys(state.local.previews || {}), stats: loadStatsRaw(), meta: state.local.meta });
+  if (moved.adopted.length) {
+    state.lib = moved.library;
+    for (const a of moved.adopted) delete state.local.places[a];
+    if (saveLibrary(state.lib)) saveLocal(state.local);
+  }
+}
 // Screens that care (the reading view, the Aa controls) listen for 'osr-settings' with the changed keys.
 export function updateSettings(change) {
   const before = state.settings;
@@ -79,7 +100,9 @@ export const go = (route, params) => {
 export function currentRoute() {
   const raw = location.hash.replace(/^#\/?/, '');
   const [route, query] = raw.split('?');
-  return { route: route || 'home', params: Object.fromEntries(new URLSearchParams(query || '')) };
+  const params = Object.fromEntries(new URLSearchParams(query || ''));
+  if (params.a) params.a = withoutTag(params.a);
+  return { route: route || 'home', params };
 }
 
 // ---------- messages ----------
@@ -100,14 +123,16 @@ const MESSAGES = {
   'private-stopped': 'Your unlock link stopped working. This can happen if it was shared or replaced.',
   'private-unavailable': "Your unlocked chapters couldn't be loaded right now. Try again later.",
   'private-unreadable': "Your unlocked chapters couldn't be read.",
-  'archive-altered': 'Some older chapters were damaged or altered on the way, so they are not shown.',
+  'archive-altered': 'Some older chapters were changed after they were sealed, so they aren’t shown.',
   'archive-missing': "Some older chapters couldn't be loaded right now.",
   'older-copy': 'This copy is older than one you have already seen, so it may be out of date.',
   'move-loop': 'This novel says it moved, but the moves go round in a circle. Showing the last working address.',
   'too-many-moves': 'This novel has moved too many times in a row. Showing the last working address.',
   'move-target-missing': "This novel says it moved, but the new place couldn't be opened.",
   'bad-move': "This novel says it moved, but the new address is broken.",
-  altered: "This chapter's text doesn't match what the author published. It may have been damaged or altered, so it isn't shown.",
+  altered: 'This chapter was changed after it was sealed, so it isn’t shown.',
+  'seal-broken': 'This was changed after it was sealed, so it isn’t shown. If the author is updating it right now, try again in a few minutes.',
+  'seal-not-theirs': 'The seal on this novel isn’t its author’s, so it isn’t shown.',
   locked: 'This chapter is locked.',
   'not-a-library': "This file isn't a Library backup.",
 };
@@ -129,7 +154,7 @@ export async function getNovel(address, { withArchives = false, fresh = false } 
     if (!loaded.fromCache) {
       state.local.checks[address] = afterCheck(state.local.checks[address], { ok: true, status: 200 }, loaded.loadedAt, loaded.data);
       // The author's own site answered, so a copy that couldn't be checked is now replaced by the real thing.
-      if (state.local.unchecked) delete state.local.unchecked[address];
+      if (state.local.unchecked && !loaded.kept) delete state.local.unchecked[address];
     }
     rememberMeta(address, loaded);
   }
@@ -152,6 +177,9 @@ export function rememberMeta(address, loaded) {
     authors: (Array.isArray(d.authors) ? d.authors : []).map((a) => a && typeof a.name === 'string' && a.name).filter(Boolean).slice(0, 5),
     tags: (Array.isArray(d.tags) ? d.tags : []).filter((t) => typeof t === 'string').slice(0, 20),
     updated: typeof d.updated === 'string' ? d.updated : undefined,
+    // The next chapters the author promised, for the Library.
+    upcoming: comingUp(d).slice(0, 5).map(({ published, type, number, id, access }) => ({ published, type, number, id, access })),
+    status: d.status,
     entries: loaded.entries
       ? mergeEntrySummaries(prev.entries, loaded).map((e) => ({
           id: e.id,

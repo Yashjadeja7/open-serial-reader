@@ -2,14 +2,16 @@
 // parts). This file adds the buttons, the "Finishing up…" screen readers come back to, and the gift card.
 
 import { icon } from './icons.js';
-import { h, clear, toast, domainOf } from './dom.js';
+import { h, clear, toast, domainOf, externalLink } from './dom.js';
 import { state, now, link, go, updateLibrary, saveLocalState } from './app.js';
 import * as L from './library.js';
 import { toNetwork } from './net.js';
 import { openSheet } from './sheet.js';
 import { describeOption, guessCurrency } from './money.js';
 import { noteSignIn } from './account.js';
-import { CLIENT_FILE, appBase, checkClientInfo, connectAddresses, novelSelf, beginConnect, readReturn, noteReturn, pendingFor, dropPending, swapCode, saveToken, tripProblem } from './connect.js';
+import { CLIENT_FILE, appBase, checkClientInfo, connectAddresses, novelSelf, beginConnect, readReturn, noteReturn, pendingFor, dropPending, swapCode, saveToken, tripProblem, managePage } from './connect.js';
+
+export { managePage };
 
 const tab = () => {
   try {
@@ -110,9 +112,33 @@ export async function renderConnected(root, params) {
     return L.setPrivate(out, trip.follow, result.private, { now: t });
   });
   state.novels.delete(trip.follow);
-  toast(trip.action === 'restore' ? 'Your unlocked chapters are back.' : 'Unlocked. Enjoy reading!');
-  if (trip.entry) return go('read', { a: trip.follow, e: trip.entry });
-  return go('novel', { a: trip.follow });
+  const on = trip.entry ? link('read', { a: trip.follow, e: trip.entry }) : link('novel', { a: trip.follow });
+  const done = trip.action === 'restore' ? 'Your unlocked chapters are back.' : 'Unlocked. Enjoy reading!';
+  if (await askToKeep(root, done, on)) return;
+  toast(done);
+  location.hash = on;
+}
+
+// Signed in, but the account doesn't hold what this reader buys: asked once, when it means something.
+async function askToKeep(root, done, on) {
+  const account = await import('./views-account.js').catch(() => null);
+  if (!account || !account.signedIn() || account.keepsPurchases() || (state.local.told || {}).purchase) return false;
+  state.local.told = { ...(state.local.told || {}), purchase: true };
+  saveLocalState();
+  const status = h('p', { class: 'small', 'aria-live': 'polite' });
+  clear(
+    root,
+    h(
+      'section',
+      { class: 'card connect-card' },
+      h('h1', {}, done),
+      h('p', {}, 'Keep this purchase in your account, so it opens on your other devices?'),
+      h('p', { class: 'muted small' }, 'It’s kept as a private link. Anyone who gets into your account could read what you bought.'),
+      h('div', { class: 'button-row' }, h('button', { type: 'button', class: 'primary', onclick: () => account.keepPurchases(status, on) }, 'Keep it in my account'), h('a', { class: 'button', href: on }, 'Not now')),
+      status,
+    ),
+  );
+  return true;
 }
 
 function leaveFor(trip) {
@@ -239,6 +265,7 @@ export function supportSection(address, d, { owned = false } = {}) {
         )
       : null,
     h('p', { class: 'muted small' }, `You pay on the author's own site (${domainOf(address)}). This app never sees your card.`),
+    owned && d.connect && d.connect.manage && managePage(d, address) ? h('p', {}, externalLink(managePage(d, address), 'Manage or cancel what you pay for')) : null,
     h('p', { class: 'small locked-more' }, owned ? 'New phone, or your chapters stopped opening? ' : 'Bought chapters before, on another device? ', restoreButton(address, d)),
     giftList(address),
   );

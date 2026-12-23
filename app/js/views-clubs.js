@@ -1,17 +1,19 @@
 // Clubs: the ones you're in, joining one (a code, a link or a QR code), starting one, and one club's
 // own page. What a club is and how the service is asked: clubs.js.
 
-import { h, clear, toast } from './dom.js';
+import { h, clear, toast, externalLink } from './dom.js';
 import { icon } from './icons.js';
 import { state, link, go } from './app.js';
 import { loadStories, savedCatalogs, storiesIn } from './stories.js';
 import { bookCard, coverImage } from './covers.js';
 import { openSheet, closeSheet } from './sheet.js';
 import { share } from './views-novel.js';
+import { forEveryone } from './club-shelves.js';
+import { REASONS } from './report.js';
 import * as C from './clubs.js';
 
-// Stories for adults, and ones with no age rating, show only when the reader has asked for them.
-export const forEveryone = (i) => i.rating === 'all' || i.rating === 'teen';
+// What a club is, said wherever someone meets one for the first time.
+export const WHAT_A_CLUB_IS = 'A club is a list of stories you keep together with friends. Anyone with its code sees the same list.';
 const count = (n) => (n ? (n === 1 ? '1 story' : `${n} stories`) : 'No stories yet');
 const back = (href, label) => h('a', { class: 'back-link', href, 'aria-label': label }, icon('back'));
 const toClub = (catalog, more) => link('club', { a: catalog, ...more });
@@ -101,15 +103,21 @@ export async function renderJoin(root, params) {
 export async function renderClubs(root) {
   await loadStories();
   await C.learnMainClub();
-  const rows = await Promise.all(Object.entries(savedCatalogs()).map(async ([catalog, m]) => h('li', {}, h('a', { href: toClub(catalog) }, fan(await storiesIn(catalog)), h('span', { class: 'club-text' }, h('strong', {}, m.name), h('span', { class: 'muted' }, count(m.total), (C.clubOf(catalog) || {}).key ? ' · yours' : '')), icon('right')))));
+  const row = async ([catalog, m]) => h('li', {}, h('a', { href: toClub(catalog) }, fan(await storiesIn(catalog)), h('span', { class: 'club-text' }, h('strong', {}, m.name), h('span', { class: 'muted' }, count(m.total), (C.clubOf(catalog) || {}).key ? ' · yours' : '')), icon('right')));
+  const all = Object.entries(savedCatalogs());
+  const clubs = await Promise.all(all.filter(([a]) => !C.isBuiltIn(a)).map(row));
+  const lists = await Promise.all(all.filter(([a]) => C.isBuiltIn(a)).map(row));
   clear(
     root,
     h(
       'div',
       { class: 'narrow' },
       h('div', { class: 'page-head' }, back('#/discover', 'Back to Discover'), h('h1', {}, 'Clubs'), C.clubService() ? h('button', { type: 'button', onclick: () => openStart() }, icon('plus'), 'Start one') : null),
+      h('p', {}, WHAT_A_CLUB_IS),
       codeBox(),
-      h('ul', { class: 'club-list' }, rows),
+      clubs.length ? h('ul', { class: 'club-list' }, clubs) : null,
+      // The lists the app came with aren't clubs anybody joined.
+      lists.length ? [h('h2', {}, 'Public lists'), h('p', { class: 'muted' }, 'Where the stories in Discover come from.'), h('ul', { class: 'club-list' }, lists)] : null,
     ),
   );
 }
@@ -155,7 +163,8 @@ export function openStart({ novel } = {}) {
 
 // ---------- the invitation to send ----------
 
-function openInvite(catalog) {
+// started: it was made a moment ago, by this reader.
+function openInvite(catalog, { started = false } = {}) {
   const c = C.clubOf(catalog);
   openSheet(
     `Invite to ${nameOf(catalog)}`,
@@ -170,10 +179,18 @@ function openInvite(catalog) {
         navigator.share ? h('button', { type: 'button', class: 'primary', onclick: () => share(c.link, `Join ${nameOf(catalog)}`) }, icon('share'), 'Send link') : null,
         h('button', { type: 'button', class: navigator.share ? null : 'primary', onclick: async () => toast((await copy(c.link)) ? 'Link copied' : c.link) }, icon('link'), 'Copy link'),
       ),
+      started ? h('div', { class: 'owner-link' }, h('p', {}, h('strong', {}, 'Save your owner link too. '), 'It’s the only way back into your club if you change phones.'), copyOwnerLink(catalog)) : null,
     ),
   );
 }
 const copy = (text) => navigator.clipboard.writeText(text).then(() => true, () => false);
+
+// A link that lets its holder run the club: for the owner's other devices, and for when this one is lost.
+function copyOwnerLink(catalog) {
+  const c = C.clubOf(catalog);
+  const to = `${location.origin}${location.pathname}${toClub(catalog, { via: c.link, k: c.key })}`;
+  return h('button', { type: 'button', onclick: async () => toast((await copy(to)) ? 'Owner link copied. Keep it somewhere safe: whoever has it can run your club.' : 'Copying isn’t allowed here.') }, icon('phone'), 'Copy my owner link');
+}
 
 // ---------- one club ----------
 
@@ -207,34 +224,69 @@ export async function renderClub(root, params) {
       hidden ? h('p', { class: 'muted' }, `${count(hidden)} hidden: for adults, or with no age rating. `, h('a', { href: link('settings', { s: 'reading' }) }, 'Change')) : null,
     ),
   );
-  if (params.invite && c.link) openInvite(catalog);
+  if (params.invite && c.link) openInvite(catalog, { started: Boolean(c.key) });
   if (c.key) drawWaiting(waiting, catalog, () => renderClub(root, { a: catalog }));
 }
 
-// For its owner: stories waiting for a yes, and ones somebody reported.
+const WHY = { 'same-title': 'Same title and author as', 'same-text': 'Starts exactly like' };
+const SEAL_WHY = {
+  'new-seal': 'Its seal has changed since it was added. Is it still the same author? If you’re not sure, ask them somewhere else than on this page.',
+  'other-seal': 'It had another seal when it was seen before. Is it still the same author? If you’re not sure, ask them somewhere else than on this page.',
+};
+const reasonWords = (r) => (REASONS.find(([id]) => id === r) || [])[1] || 'Something is wrong';
+
+// What people wrote when they reported it.
+const said = (list) =>
+  (list || []).length
+    ? h('ul', { class: 'said' }, list.map((r) => h('li', {}, h('strong', {}, reasonWords(r.reason)), r.note ? h('span', {}, `“${r.note}”`) : null, /^https:/.test(r.original || '') ? externalLink(r.original, 'The original they mean') : null, r.contact ? h('span', {}, 'From ', /^[^\s@]+@[^\s@?&]+$/.test(r.contact) ? h('a', { href: `mailto:${r.contact}` }, r.contact) : r.contact) : null)))
+    : null;
+
+// For its owner: stories waiting for a yes, and ones somebody reported. For whoever runs Discover, also
+// reported ones that are only in other clubs, or in none.
 async function drawWaiting(box, catalog, redraw) {
   const r = await C.clubWaiting(catalog);
-  if (r.error || !(r.waiting.length + r.reported.length)) return;
-  const WHY = { 'same-title': 'Same title and author as', 'same-text': 'Starts exactly like' };
-  const row = (i, words) => {
-    const decide = (yes) => async (ev) => {
+  const elsewhere = (r.elsewhere || []).filter((i) => i.novel);
+  if (r.error || !(r.waiting.length + r.reported.length + elsewhere.length)) return;
+  const row = (i, words, { yes = 'Keep', no = 'Remove', others = false } = {}) => {
+    const decide = (keep, options) => async (ev) => {
       ev.target.closest('li').querySelectorAll('button').forEach((b) => (b.disabled = true));
-      const d = await C.decideInClub(catalog, i.novel, yes);
+      const d = await C.decideInClub(catalog, i.novel, keep, options);
       if (d.error) toast(d.message);
       redraw();
     };
-    return h('li', {}, h('a', { href: link('open', { link: i.novel }) }, coverImage(i.cover, i.title)), h('div', { class: 'waiting-text' }, h('strong', {}, i.title), h('span', { class: 'muted' }, words, i.like ? [' ', h('a', { href: link('open', { link: i.like.novel }) }, i.like.title)] : null), h('span', { class: 'button-row' }, h('button', { type: 'button', onclick: decide(true) }, 'Keep'), h('button', { type: 'button', onclick: decide(false) }, 'Remove'))));
+    const title = i.title || i.novel;
+    const renamed = i.today && i.today.title && i.today.title !== i.title ? h('span', { class: 'muted' }, `Now called “${i.today.title}”`) : null;
+    return h(
+      'li',
+      {},
+      h('a', { href: link('open', { link: i.novel }) }, coverImage(i.cover, title)),
+      h(
+        'div',
+        { class: 'waiting-text' },
+        h('strong', {}, title),
+        h('span', { class: 'muted' }, words, i.like ? [' ', h('a', { href: link('open', { link: i.like.novel }) }, i.like.title)] : null),
+        renamed,
+        said(i.said),
+        h('span', { class: 'button-row' }, yes ? h('button', { type: 'button', onclick: decide(true) }, yes) : null, no ? h('button', { type: 'button', onclick: decide(false) }, no) : null, others ? h('button', { type: 'button', onclick: decide(false, { everywhere: true }) }, 'Take off every club here') : null),
+      ),
+    );
   };
-  clear(box, h('section', { class: 'waiting-list' }, h('h2', {}, 'Needs a look'), h('ul', {}, r.waiting.map((i) => row(i, WHY[i.why] || (i.authors || []).join(', '))), r.reported.map((i) => row(i, i.reports === 1 ? 'Reported once' : `Reported ${i.reports} times`)))));
+  const waiting = (i) => (SEAL_WHY[i.why] ? row(i, SEAL_WHY[i.why], { yes: 'It’s still them' }) : row(i, WHY[i.why] || (i.authors || []).join(', ')));
+  const operator = Array.isArray(r.elsewhere);
+  clear(
+    box,
+    r.waiting.length + r.reported.length ? h('section', { class: 'waiting-list' }, h('h2', {}, 'Needs a look'), h('ul', {}, r.waiting.map(waiting), r.reported.map((i) => row(i, i.reports === 1 ? 'Reported once' : `Reported ${i.reports} times`, { others: operator })))) : null,
+    elsewhere.length ? h('section', { class: 'waiting-list' }, h('h2', {}, 'Reported, but not in Discover'), h('ul', {}, elsewhere.map((i) => row(i, i.clubs ? (i.clubs === 1 ? 'In one other club' : `In ${i.clubs} other clubs`) : 'In no club here', { yes: 'Nothing wrong', no: null, others: true })))) : null,
+  );
 }
 
 function openMore(catalog, redraw) {
   const c = C.clubOf(catalog) || {};
-  const leave = h('button', { type: 'button', onclick: () => (C.leaveClub(catalog), closeSheet(), toast(`You left ${name}`), go('clubs')) }, icon('x'), 'Leave club');
   const name = nameOf(catalog);
+  const list = C.isBuiltIn(catalog);
+  const leave = h('button', { type: 'button', onclick: () => (C.leaveClub(catalog), closeSheet(), toast(list ? `${name} is off this app` : `You left ${name}`), go('clubs')) }, icon('x'), list ? 'Take this list off the app' : 'Leave club');
   if (!c.key) return openSheet(name, h('div', { class: 'menu' }, leave));
   const status = h('p', { class: 'problem', role: 'alert' });
-  const ownerLink = `${location.origin}${location.pathname}${toClub(catalog, { via: c.link, k: c.key })}`;
   openSheet(
     'Club settings',
     h(
@@ -259,7 +311,7 @@ function openMore(catalog, redraw) {
     h(
       'div',
       { class: 'menu' },
-      h('button', { type: 'button', onclick: async () => toast((await copy(ownerLink)) ? 'Owner link copied. Whoever has it can run your club.' : 'Copying isn’t allowed here.') }, icon('phone'), 'Copy my owner link'),
+      copyOwnerLink(catalog),
       h('button', { type: 'button', class: 'danger', onclick: async (ev) => {
         const b = ev.currentTarget;
         if (!b.dataset.sure) return (b.dataset.sure = '1'), clear(b, icon('trash'), 'Tap again to close it for everyone');
@@ -275,36 +327,41 @@ function openMore(catalog, redraw) {
 
 // ---------- from a story's page ----------
 
-export function openAddToClub(novel, title) {
+export async function openAddToClub(novel, title) {
+  await C.learnMainClub();
   const status = h('p', { class: 'small', role: 'status' });
-  const clubs = C.openClubs();
+  const open = C.openClubs();
+  const add = (catalog, label) => h('button', { type: 'button', onclick: async (ev) => {
+    const b = ev.currentTarget;
+    b.disabled = true;
+    clear(status, 'Adding…');
+    const r = await C.addToClub(catalog, novel);
+    b.disabled = false;
+    clear(status, h('span', { class: r.ok ? null : 'problem' }, r.words));
+  } }, icon(C.isBuiltIn(catalog) ? 'compass' : 'users'), label);
   openSheet(
     'Add to a club',
     h(
       'div',
       { class: 'menu' },
-      clubs.map((catalog) => h('button', { type: 'button', onclick: async (ev) => {
-        const b = ev.currentTarget;
-        b.disabled = true;
-        clear(status, 'Adding…');
-        const r = await C.addToClub(catalog, novel);
-        b.disabled = false;
-        clear(status, h('span', { class: r.ok ? null : 'problem' }, r.words));
-      } }, icon('users'), nameOf(catalog))),
+      open.filter((c) => !C.isBuiltIn(c)).map((c) => add(c, nameOf(c))),
       C.clubService() ? h('button', { type: 'button', onclick: () => openStart({ novel, title }) }, icon('plus'), 'Start a club with this story') : null,
     ),
+    // Everyone sees these, so they aren't one tap away among friends' clubs.
+    open.filter((c) => C.isBuiltIn(c)).map((c) => h('details', { class: 'fold' }, h('summary', {}, 'Suggest it for Discover'), h('p', {}, `“${nameOf(c)}” is a public list: the story will show in Discover for everyone.`), h('div', { class: 'menu' }, add(c, `Add to ${nameOf(c)}`)))),
     status,
   );
 }
 
-// Clubs of the reader's that list this story, to report it to.
-export async function clubsListing(novel) {
-  const out = [];
-  for (const catalog of Object.keys(savedCatalogs())) if ((C.clubOf(catalog) || {}).submit && (await storiesIn(catalog)).some((i) => i.novel === novel)) out.push(catalog);
+// Where this story is listed in this app: clubs (their addresses), which can be told about a problem, and
+// plain lists (their names), which can't.
+export async function listsWith(novel) {
+  await C.learnMainClub();
+  const out = { clubs: [], lists: [] };
+  for (const catalog of Object.keys(savedCatalogs())) {
+    if (!(await storiesIn(catalog)).some((i) => i.novel === novel)) continue;
+    if ((C.clubOf(catalog) || {}).submit) out.clubs.push(catalog);
+    else out.lists.push(nameOf(catalog));
+  }
   return out;
-}
-export async function reportStory(novel) {
-  const clubs = await clubsListing(novel);
-  for (const catalog of clubs) await C.reportToClub(catalog, novel);
-  toast(clubs.length ? 'Thanks. The people who run its clubs will take a look.' : 'This story isn’t in any of your clubs.');
 }

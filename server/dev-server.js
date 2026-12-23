@@ -12,8 +12,9 @@
 // "http://localhost:8080" } so it can read this app's client info (the address must match exactly).
 //
 // DEV_PROVIDERS="http://localhost:7320" names reader-account services running on this computer (the spec
-// repo's provider/, started with OPENSERIAL_DEV_LOCALHOST=1). They're suggested in Settings, and this
-// copy's security rules let the app reach them (a real copy only reaches https addresses).
+// repo's provider/, started with OPENSERIAL_DEV_LOCALHOST=1). The first is the one "Make a free account"
+// uses (ACCOUNTS_URL does the same), and this copy's security rules let the app reach them (a real copy
+// only reaches https addresses). CLUBS_URL="http://localhost:7300" does the same for a club service.
 //
 // Real author hosts are just static file servers too; this one adds the headers the spec asks for
 // (core 13.1: CORS on every file, the right content types) and answers "not changed" (304) when the
@@ -37,11 +38,15 @@ const PROXIES = new Map(
     .filter(([host, target]) => /^[a-z0-9.-]+$/.test(host || '') && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(target || ''))
     .map(([host, target]) => [host, target.replace(/\/$/, '')]),
 );
-const DEV_PROVIDERS = String(process.env.DEV_PROVIDERS || '')
-  .split(/[\s,]+/)
-  .filter((a) => /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(a))
-  .map((a) => a.replace(/\/$/, ''));
-const allowLocal = (csp) => (DEV_PROVIDERS.length ? csp.replace("connect-src 'self' https:", `connect-src 'self' https: ${DEV_PROVIDERS.join(' ')}`) : csp);
+const localOnes = (text) =>
+  String(text || '')
+    .split(/[\s,]+/)
+    .filter((a) => /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(a))
+    .map((a) => a.replace(/\/$/, ''));
+const DEV_PROVIDERS = localOnes(`${process.env.ACCOUNTS_URL || ''} ${process.env.DEV_PROVIDERS || ''}`);
+const DEV_CLUBS = localOnes(process.env.CLUBS_URL)[0] || null;
+const LOCAL_SERVICES = [...DEV_PROVIDERS, ...(DEV_CLUBS ? [DEV_CLUBS] : [])];
+const allowLocal = (csp) => (LOCAL_SERVICES.length ? csp.replace("connect-src 'self' https:", `connect-src 'self' https: ${LOCAL_SERVICES.join(' ')}`).replace("img-src 'self' https:", `img-src 'self' https: ${LOCAL_SERVICES.join(' ')}`) : csp);
 // The app's own files get the same security headers as on a real host (hosting/headers.json).
 const APP_HEADERS = JSON.parse(fs.readFileSync(path.join(ROOT, 'hosting', 'headers.json'), 'utf8')).headers;
 APP_HEADERS['Content-Security-Policy'] = allowLocal(APP_HEADERS['Content-Security-Policy']);
@@ -147,7 +152,10 @@ const server = http.createServer((req, res) => {
   // The app's settings file. The live site writes its own; locally, dev-sites.json supplies one.
   if (pathname === '/config.json' && !fs.existsSync(path.join(ROOT, 'app', 'config.json'))) {
     const { about, ...config } = CONFIG.appConfig || {};
-    if (DEV_PROVIDERS.length) config.providers = [...(config.providers || []), ...DEV_PROVIDERS];
+    if (DEV_PROVIDERS.length) Object.assign(config, { accounts: DEV_PROVIDERS[0], providers: [...(config.providers || []), ...DEV_PROVIDERS] });
+    // Never the live club service from a test copy: a local one, or none.
+    config.clubs = DEV_CLUBS ? `${DEV_CLUBS}/` : null;
+    if (DEV_CLUBS && process.env.CLUBS_MAIN_CODE) config.catalogs = [...(config.catalogs || []), `${DEV_CLUBS}/c/${process.env.CLUBS_MAIN_CODE}/catalog.json`];
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(JSON.stringify(config));
   }
@@ -179,7 +187,7 @@ const server = http.createServer((req, res) => {
     return file ? send(req, res, file) : notFound(res);
   }
   const file = findIn(path.join(ROOT, 'app'), pathname.replace(/^\/+/, ''));
-  if (file && DEV_PROVIDERS.length && path.basename(file) === 'index.html') {
+  if (file && LOCAL_SERVICES.length && path.basename(file) === 'index.html') {
     // The page's own copy of the security rules, with the local account services added.
     res.writeHead(200, { ...APP_HEADERS, 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-cache' });
     return res.end(allowLocal(fs.readFileSync(file, 'utf8')));
@@ -193,4 +201,5 @@ server.listen(PORT, () => {
   console.log(`Test hosts:  ${Object.keys(CONFIG.sites).join(', ')} (served from /sites/<host>/)`);
   for (const [host, target] of PROXIES) console.log(`Passed on:   ${host} -> ${target}/sites/${host}/`);
   for (const p of DEV_PROVIDERS) console.log(`Account service: ${p}`);
+  if (DEV_CLUBS) console.log(`Club service: ${DEV_CLUBS}`);
 });

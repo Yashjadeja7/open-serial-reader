@@ -1,10 +1,11 @@
-// A reader account on screen (readers §6–7): the "Sync your Library" card in Settings, the screen
-// readers come back to after signing in, and the sync itself, which runs when the app opens, soon after
+// A reader account on screen (readers §6–7): the Account page, the buttons other screens show, the
+// screen readers come back to after signing in, and the sync itself, which runs when the app opens, soon after
 // a chapter is finished, and at most once a minute while reading (7.1). account.js does the careful parts.
 
-import { h, clear, toast } from './dom.js';
+import { h, clear, toast, externalLink } from './dom.js';
 import { state, now, updateLibrary, onLibraryChange, currentRoute } from './app.js';
-import { mergeLibraries } from './lib/library-merge.js';
+import { mergeCopies } from './library.js';
+import { thisDevice } from './device.js';
 import { toNetwork } from './net.js';
 import { ownClient } from './views-connect.js';
 import * as A from './account.js';
@@ -137,7 +138,7 @@ async function runSync() {
   let lib = result.library;
   const changedMeanwhile = state.lib !== before;
   if (changedMeanwhile) {
-    const { exported, app, ...merged } = mergeLibraries(state.lib, lib, { now: now() });
+    const { exported, app, ...merged } = mergeCopies(state.lib, lib, { now: now() });
     lib = { ...merged, authors: merged.authors || [] };
   }
   if (result.changedHere || changedMeanwhile) {
@@ -193,20 +194,41 @@ export function startAccount() {
 
 // ---------- signing in and out ----------
 
-async function signIn(address, wantPrivate, status) {
-  clear(status, h('span', { class: 'spinner', 'aria-hidden': 'true' }), ' Looking for your account service…');
+// The account service this copy of the app is set up with (config.json `accounts`), or null.
+export const accountService = () => (state.config && typeof state.config.accounts === 'string' && state.config.accounts) || null;
+
+const HERE = '#/settings?s=account';
+
+// create: the reader has no account yet. back: the screen to return to.
+async function signIn(address, status, { create = false, wantPrivate = false, back = HERE } = {}) {
+  const say = (code) => clear(status, h('span', { class: 'problem' }, A.accountProblem(code)));
+  clear(status, h('span', { class: 'spinner', 'aria-hidden': 'true' }), ' One moment…');
   const client = await ownClient();
-  if (client.error) return clear(status, h('span', { class: 'problem' }, A.accountProblem('no-client')));
+  if (client.error) return say('no-client');
   const found = await A.discover(address, { toNetwork });
-  if (found.error) return clear(status, h('span', { class: 'problem' }, A.accountProblem(found.error)));
-  const { url } = await A.beginSignIn(found.provider, client, { wantPrivate, back: '#/settings?s=account', storage: tab() });
+  // The service this app came with isn't something the reader typed wrong.
+  if (found.error) return say(address === accountService() ? 'service-away' : found.error);
+  const { url } = await A.beginSignIn(found.provider, client, { create, wantPrivate, back, storage: tab() });
   location.assign(toNetwork(url));
 }
+
+// "Make a free account" and "I have one", for any screen. Null when this copy has no account service.
+export function accountButtons({ back } = {}) {
+  const service = accountService();
+  if (!service || signedIn()) return null;
+  const status = h('p', { class: 'small', 'aria-live': 'polite' });
+  const go = (create) => () => signIn(service, status, { create, back: back || location.hash || HERE });
+  return h('div', { class: 'account-buttons' }, h('div', { class: 'button-row' }, h('button', { type: 'button', class: 'primary', onclick: go(true) }, 'Make a free account'), h('button', { type: 'button', onclick: go(false) }, 'I have one')), status);
+}
+
+// Asked once, when something was bought (views-connect.js): should the account keep it too?
+export const keepsPurchases = () => A.hasScope(signedIn(), A.PRIVATE_SCOPE);
+export const keepPurchases = (status, back) => signIn(loadSession().provider.issuer, status, { wantPrivate: true, back });
 
 async function signOut() {
   const s = loadSession();
   saveSession(null);
-  toast('Signed out. Your Library is still on this device.');
+  toast(`Signed out. Your Library is still on ${thisDevice()}.`);
   if (s) await A.signOut(s, { toNetwork }); // ends this app's sign-in at the provider
 }
 
@@ -221,10 +243,10 @@ export async function renderSignedIn(root, params) {
         { class: 'card connect-card', role: 'alert' },
         h('h1', {}, retry ? 'Not signed in yet' : "You weren't signed in"),
         h('p', {}, words),
-        h('div', { class: 'button-row' }, retry ? h('button', { type: 'button', class: 'primary', onclick: () => renderSignedIn(root, params) }, 'Try again') : null, h('a', { class: 'button', href: '#/settings?s=account' }, 'Back to Settings')),
+        h('div', { class: 'button-row' }, retry ? h('button', { type: 'button', class: 'primary', onclick: () => renderSignedIn(root, params) }, 'Try again') : null, h('a', { class: 'button', href: HERE }, 'Back to your account')),
       ),
     );
-  if (!p || (!p.code && !p.error)) return done('That sign-in had already finished, or took too long. You can sign in again in Settings.');
+  if (!p || (!p.code && !p.error)) return done('That sign-in had already finished, or took too long. Please try again from your account page.');
   clear(root, h('section', { class: 'card connect-card', 'aria-live': 'polite' }, h('p', { class: 'waiting' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Signing you in…')));
   const r = await A.finishSignIn(p, { toNetwork });
   if (r.error === 'network') return done(A.accountProblem('network'), { retry: true });
@@ -234,15 +256,15 @@ export async function renderSignedIn(root, params) {
   const sameAccount = old && old.provider.issuer === r.session.provider.issuer && old.user && old.user.sub === r.session.user.sub;
   saveSession({ ...r.session, ...(sameAccount ? { synced: old.synced } : {}) });
   if (old && old.refreshToken) A.signOut(old, { toNetwork }); // the earlier sign-in isn't needed now
-  clear(root, h('section', { class: 'card connect-card', 'aria-live': 'polite' }, h('p', { class: 'waiting' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Syncing your Library…')));
+  clear(root, h('section', { class: 'card connect-card', 'aria-live': 'polite' }, h('p', { class: 'waiting' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Getting your Library…')));
   const synced = await syncNow();
-  toast(synced.ok ? `Signed in${r.session.user.name ? ` as ${r.session.user.name}` : ''}. Your Library is synced.` : `Signed in. ${A.accountProblem(synced.error)}`);
-  location.replace(p.back && p.back.startsWith('#/') ? p.back : '#/settings?s=account');
+  toast(synced.ok ? `Signed in${r.session.user.name ? ` as ${r.session.user.name}` : ''}. Your reading is saved to your account.` : `Signed in. ${A.accountProblem(synced.error)}`);
+  location.replace(p.back && p.back.startsWith('#/') && !p.back.startsWith('#/signed-in') ? p.back : HERE);
 }
 
-// ---------- the Settings card ----------
+// ---------- your account (You, Account) ----------
 
-function ago(iso) {
+export function ago(iso) {
   const s = (Date.now() - Date.parse(iso)) / 1000;
   if (!(s >= 60)) return 'just now';
   const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
@@ -251,39 +273,57 @@ function ago(iso) {
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-const PRIVATE_WORDS = 'Links to chapters you unlocked work like keys: anyone who has them can read what you bought. Only include them if you trust this service.';
+export const WHAT_IT_KEEPS = 'It keeps your Library: the stories you read and follow, your places, highlights, notes and shelves. Other readers can’t see them. Reviews you write are public.';
+const PURCHASE_WORDS = 'Chapters you buy open with a private link. Kept in your account, they open on your other devices too. Anyone who gets into your account could read them.';
 
 export function accountSection() {
-  const box = h('section', { class: 'card form account' });
-  const status = h('p', { class: 'muted', 'aria-live': 'polite' });
+  const box = h('div', { class: 'account' });
+  const status = h('p', { class: 'small', 'aria-live': 'polite' });
+
+  // Another service: its address, typed by someone who already has an account there.
+  const elsewhere = (s, open) => {
+    const field = h('input', { type: 'text', name: 'provider', inputmode: 'url', autocomplete: 'url', spellcheck: 'false', autocapitalize: 'off', placeholder: 'accounts.example.org', value: s ? siteOf(s.provider.issuer) : '' });
+    return h(
+      'details',
+      { class: 'fold', open: open || null },
+      h('summary', {}, accountService() ? 'Use another account service' : 'I have an account at another service'),
+      h('form', { class: 'elsewhere', onsubmit: (ev) => (ev.preventDefault(), signIn(field.value, status)) }, h('label', {}, 'Its web address', field), h('button', { type: 'submit' }, 'Sign in')),
+    );
+  };
 
   const signedOut = (s) => {
-    const field = h('input', { type: 'text', name: 'provider', inputmode: 'url', autocomplete: 'url', spellcheck: 'false', autocapitalize: 'off', placeholder: 'accounts.example.org', value: s ? siteOf(s.provider.issuer) : '' });
-    const keepLinks = h('input', { type: 'checkbox', name: 'private', checked: Boolean(s && s.wantPrivate) });
-    const suggested = ((state.config && state.config.providers) || []).filter((p) => typeof p === 'string');
+    const service = accountService();
+    const ended = s && s.problem ? h('p', { class: 'problem' }, A.accountProblem(s.problem)) : null;
+    const mine = s && siteOf(s.provider.issuer);
+    const forget = s ? h('button', { type: 'button', onclick: () => signOut() }, 'Forget this account') : null;
+    // Signed in before: the same account again, wherever it is.
+    if (s) return [h('p', { class: 'saved-where' }, `Saved on ${thisDevice()} only.`), ended || h('p', {}, `You were signed in at ${mine}.`), h('div', { class: 'button-row' }, h('button', { type: 'button', class: 'primary', onclick: () => signIn(s.provider.issuer, status) }, 'Sign in again'), forget), status];
+    if (!service)
+      return [
+        h('p', { class: 'saved-where' }, `Saved on ${thisDevice()} only.`),
+        h('p', {}, 'This copy of Serial Reader has no accounts. A backup file keeps everything safe, and moves it to another phone or computer.'),
+        h('div', { class: 'button-row' }, h('a', { class: 'button primary', href: '#/settings?s=backup' }, icon('save'), 'Save a backup')),
+        elsewhere(null, false),
+        status,
+      ];
     return [
-      h('h2', {}, 'Sync your Library'),
-      s && s.problem ? h('p', { class: 'problem' }, A.accountProblem(s.problem)) : h('p', {}, 'The same Library, places and highlights on all your devices. You choose who keeps it, like choosing an email service.'),
-      suggested.length ? h('p', { class: 'chip-row' }, 'Try: ', suggested.map((p) => h('button', { type: 'button', class: 'chip', onclick: () => ((field.value = siteOf(p)), field.focus()) }, siteOf(p)))) : null,
-      h('label', {}, 'Your account service ', field),
-      h('label', { class: 'check' }, keepLinks, 'Also sync links to chapters you unlocked'),
-      h('p', { class: 'muted small' }, PRIVATE_WORDS, ' Without this, they stay on this device and in your saved Library file.'),
-      h('button', { type: 'button', class: 'primary', onclick: () => signIn(field.value, keepLinks.checked, status) }, s ? 'Sign in again' : 'Sign in'),
-      s ? [' ', h('button', { type: 'button', onclick: () => signOut() }, 'Forget this account')] : null,
+      h('p', { class: 'saved-where' }, `Saved on ${thisDevice()} only.`),
+      h('p', {}, 'With an account, your stories and places are safe if you lose it, and open on your other devices.'),
+      accountButtons({ back: HERE }),
+      h('p', { class: 'muted small' }, WHAT_IT_KEEPS, ` Accounts are kept by ${siteOf(service)}.`),
+      elsewhere(null, false),
       status,
-      h('p', { class: 'muted small' }, 'It sees the novels you follow and how far you’ve read, nothing else.'),
     ];
   };
 
   const signedInCard = (s) => {
     const privateOk = A.hasScope(s, A.PRIVATE_SCOPE);
     const where = s.provider.name || siteOf(s.provider.issuer);
-    const again = (wantPrivate) => signIn(s.provider.issuer, wantPrivate, status);
+    const again = (wantPrivate) => signIn(s.provider.issuer, status, { wantPrivate });
     return [
-      h('h2', {}, 'Sync your Library'),
-      h('p', {}, h('span', { class: 'signed' }, icon('check'), ' '), s.user && s.user.name ? ['Signed in as ', h('strong', {}, s.user.name), ` at ${where}.`] : `Signed in at ${where}.`),
-      s.problem ? h('p', { class: 'problem' }, A.accountProblem(s.problem)) : h('p', { class: 'muted' }, s.synced ? `Synced ${ago(s.synced)}.` : 'Not synced yet.'),
-      h('p', { class: 'small' }, privateOk ? 'Links to chapters you unlocked sync too.' : 'Links to chapters you unlocked stay on this device.'),
+      h('h2', {}, (s.user && s.user.name) || 'Signed in'),
+      s.problem ? h('p', { class: 'problem' }, A.accountProblem(s.problem)) : h('p', { class: 'saved-where' }, s.synced ? `Saved to your account ${ago(s.synced)}.` : 'Not saved to your account yet.'),
+      h('p', { class: 'muted small' }, WHAT_IT_KEEPS),
       h(
         'div',
         { class: 'button-row' },
@@ -294,25 +334,27 @@ export function accountSection() {
             class: 'primary',
             onclick: async (ev) => {
               ev.currentTarget.disabled = true;
-              clear(status, h('span', { class: 'spinner', 'aria-hidden': 'true' }), ' Syncing…');
+              clear(status, h('span', { class: 'spinner', 'aria-hidden': 'true' }), ' Saving…');
               const r = await syncNow();
-              clear(status, r.ok ? (r.changed ? 'Synced. New things arrived from your other devices.' : 'Synced. Everything was already up to date.') : h('span', { class: 'problem' }, A.accountProblem(r.error)));
+              clear(status, r.ok ? (r.changed ? 'Saved. New things arrived from your other devices.' : 'Saved. Everything was already up to date.') : h('span', { class: 'problem' }, A.accountProblem(r.error)));
               draw();
             },
           },
-          'Sync now',
+          'Save now',
         ),
-        h('button', { type: 'button', onclick: () => confirm('Sign out? Your Library stays on this device.') && signOut() }, 'Sign out'),
+        h('button', { type: 'button', onclick: () => confirm(`Sign out? Your Library stays on ${thisDevice()}.`) && signOut() }, 'Sign out'),
       ),
       status,
       h(
         'details',
-        { class: 'account-more' },
-        h('summary', {}, 'Change what syncs'),
+        { class: 'fold' },
+        h('summary', {}, 'Chapters you bought'),
+        h('p', { class: 'small' }, PURCHASE_WORDS),
         privateOk
-          ? [h('p', { class: 'small' }, 'Stop sharing unlock links with this service? Sign in again without them. The links it already has stay there until you remove them on its site.'), h('button', { type: 'button', onclick: () => again(false) }, 'Sign in again without unlock links')]
-          : [h('p', { class: 'small' }, PRIVATE_WORDS), h('button', { type: 'button', onclick: () => again(true) }, 'Sign in again with unlock links')],
+          ? [h('p', { class: 'small' }, 'Your account keeps them. If you stop, the links it already has stay there until you remove them on its site.'), h('button', { type: 'button', onclick: () => again(false) }, 'Stop keeping them there')]
+          : [h('p', { class: 'small' }, `They’re kept on ${thisDevice()} only.`), h('button', { type: 'button', onclick: () => again(true) }, 'Keep them in my account')],
       ),
+      h('p', { class: 'small' }, externalLink(s.provider.issuer, `Your account at ${where}`), ': password, downloads and closing it.'),
     ];
   };
 
