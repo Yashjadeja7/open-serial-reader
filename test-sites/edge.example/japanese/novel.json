@@ -1,0 +1,35 @@
+{
+  "spec": "1.0",
+  "kind": "novel",
+  "self": "https://edge.example/japanese/novel.json",
+  "page": "https://edge.example/japanese/",
+  "language": "ja",
+  "updated": "2026-11-20T12:00:00+05:30",
+  "entries": [
+    {
+      "id": "first",
+      "number": 1,
+      "title": "手紙",
+      "published": "2026-11-10T12:00:00+05:30",
+      "access": "free",
+      "content": "chapters/001.md",
+      "word_count": 118
+    },
+    {
+      "id": "elsewhere",
+      "number": 2,
+      "title": "返事",
+      "published": "2026-11-10T12:00:00+05:30",
+      "access": "locked",
+      "page": "https://edge.example/japanese/two.html"
+    }
+  ],
+  "title": "灯台守の手紙",
+  "summary": "ふりがなと縦の点、文字数の数え方を試すための短い話。",
+  "rating": "all",
+  "authors": [
+    {
+      "name": "テスト作者"
+    }
+  ]
+}

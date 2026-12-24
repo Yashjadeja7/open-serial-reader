@@ -64,6 +64,20 @@ write('rtl/novel.json', novel('rtl', {
 }));
 write('rtl/chapters/001.md', 'كانت الريح تهب من البحر طوال الليل.\n\nأغلقت مريم النافذة، ثم جلست قرب المصباح وفتحت **الرسالة** القديمة.\n\n* * *\n\n> إلى من يجد هذه الرسالة: لا تتبع الضوء الثاني.\n');
 
+write('japanese/novel.json', novel('japanese', {
+  title: '灯台守の手紙',
+  summary: 'ふりがなと縦の点、文字数の数え方を試すための短い話。',
+  language: 'ja',
+  rating: 'all',
+  authors: [{ name: 'テスト作者' }],
+  entries: [
+    ch('first', 1, { title: '手紙', content: 'chapters/001.md', word_count: 118 }),
+    ch('elsewhere', 2, { title: '返事', access: 'locked', page: `${H}/japanese/two.html` }),
+  ],
+}));
+write('japanese/chapters/001.md', '{灯台|とうだい}の{守|も}り{人|びと}は、*毎晩*手紙を書いた。\n海は静かで、風だけが{扉|とびら}を叩いていた。\n\n「{火球|ファイアボール}！」と少年は叫んだ。\n\n手紙の最後には、こう書いてあった。二つ目の{灯|あか}りを追ってはいけない。\n\n[HP {120|300}]\n');
+write('japanese/two.html', '<!doctype html><meta charset="utf-8"><title>返事</title><p>返事はここにある。</p>\n');
+
 write('future/novel.json', { ...novel('future', { title: 'From the Future' }), spec: '2.0' });
 write('gone/novel.json', novel('gone', { title: 'A Removed Novel', authors: [{ name: 'Test Writer' }], gone: true }));
 write('moved-old/novel.json', novel('moved-old', { title: 'Moving Story (old address)', moved_to: `${H}/moved-new/novel.json`, entries: [ch('one', 1, { content: 'chapters/001.md' })] }));
@@ -81,6 +95,7 @@ write('copied/chapters/001.md', 'A copied chapter.\n');
 const links = [
   ['Unsafe text and unknown values', `${H}/hostile/novel.json`],
   ['Right-to-left novel', `${H}/rtl/novel.json`],
+  ['Japanese novel, with a chapter that is only on its website', `${H}/japanese/novel.json`],
   ['Needs a newer app (version 2.0)', `${H}/future/novel.json`],
   ['Taken down', `${H}/gone/novel.json`],
   ['Moved, not confirmed (app must ask)', `${H}/moved-old/novel.json`],

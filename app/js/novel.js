@@ -1,6 +1,7 @@
 // Steps 2 and 3 of the app-maker guide: understand a novel file and build its chapter list.
 // Everything here is plain logic (no screen code), so it is covered by tests.
 
+import { unlockOptions } from './lib/offers.js';
 import { moveConfirmed } from './lib/moves.js';
 import { fetchFile as defaultFetch, parseJson } from './net.js';
 import { NOVEL_KINDS, versionProblem } from './open-link.js';
@@ -58,6 +59,12 @@ export function textDirection(novel) {
 
 // access: 'free' is free; 'locked' and any unknown value are locked (never free by mistake).
 export const isLocked = (entry) => entry.access !== 'free';
+// The page where a locked chapter is read on the author's own website, when there's nothing to buy here (monetization 2.3).
+export function readElsewhere(entry, novel) {
+  if (entry.contentAddress || typeof entry.page !== 'string' || !URL.canParse(entry.page) || unlockOptions(novel, entry).length) return null;
+  const u = new URL(entry.page);
+  return u.protocol === 'https:' && !u.username && !u.password ? u.href : null;
+}
 export const unknownAccess = (entry) => entry.access !== 'free' && entry.access !== 'locked';
 
 const CHAPTER_TYPES = new Set([undefined, 'chapter', 'extra']);
@@ -257,14 +264,15 @@ export function labelAbove(entry, words) {
   return plain(label) === plain(entry.title) ? null : label;
 }
 
-export const WORDS_PER_MINUTE = 230;
-export const minutesFor = (wordCount) => (typeof wordCount === 'number' && wordCount > 0 ? Math.max(1, Math.round(wordCount / WORDS_PER_MINUTE)) : null);
+// Reading speed. In Chinese and Japanese every character counts as a word (text 1.1), and they go by faster.
+export const wordsPerMinute = (language) => (/^(zh|ja|yue)\b/i.test(language || '') ? 500 : 230);
+export const minutesFor = (wordCount, language) => (typeof wordCount === 'number' && wordCount > 0 ? Math.max(1, Math.round(wordCount / wordsPerMinute(language))) : null);
 export const longTime = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`);
 
 // The "Up next" card at the end of a chapter: read on, unlock first, or all caught up.
-export function upNext(next) {
+export function upNext(next, language) {
   if (!next) return { kind: 'caught-up' };
-  return { kind: next.contentAddress ? 'read' : 'locked', minutes: minutesFor(next.word_count), words: typeof next.word_count === 'number' ? next.word_count : null };
+  return { kind: next.contentAddress ? 'read' : 'locked', minutes: minutesFor(next.word_count, language), words: typeof next.word_count === 'number' ? next.word_count : null };
 }
 
 // The reader's place was in an entry that no longer exists: move to the next one by number (core 3.2.4).

@@ -16,6 +16,17 @@ function inline(doc, nodes, parent, opts) {
       case 'break':
         parent.appendChild(doc.createElement('br'));
         break;
+      case 'ruby': {
+        // A reading above the characters (text 6.5). The words are the first part: marks, search and sharing skip the reading.
+        const el = doc.createElement('ruby');
+        el.appendChild(doc.createTextNode(n.value));
+        const reading = doc.createElement('rt');
+        reading.setAttribute('data-ui', 'reading');
+        reading.appendChild(doc.createTextNode(n.reading));
+        el.appendChild(reading);
+        parent.appendChild(el);
+        break;
+      }
       case 'italic':
       case 'bold':
       case 'underline': {

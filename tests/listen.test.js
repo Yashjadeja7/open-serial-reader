@@ -161,3 +161,15 @@ test('a sentence cut off by something else is tried once more, then reading stop
   engine.queue[0].onerror({ error: 'interrupted' });
   assert.equal(states.at(-1), 'stopped');
 });
+
+test('readings above characters: the voice says the reading, the words keep their places', () => {
+  // A small stand-in for <p>「<ruby>火球<rt data-ui>ファイアボール</rt></ruby>！」と<ruby>人<rt data-ui>ひと</rt></ruby>は言った。</p>
+  const node = (tagName, kids, ui) => ({ nodeType: 1, tagName, childNodes: kids, hasAttribute: () => Boolean(ui), get textContent() { return kids.map((k) => k.data ?? k.textContent).join(''); }, querySelector: (sel) => { const all = (n) => (n.childNodes || []).flatMap((k) => [k, ...all(k)]); return all(node(tagName, kids)).find((k) => k.tagName === sel.toUpperCase()) || null; } });
+  const text = (data) => ({ nodeType: 3, data });
+  const ruby = (a, b) => node('RUBY', [text(a), node('RT', [text(b)], true)]);
+  const p = node('P', [text('「'), ruby('火球', 'ファイアボール'), text('！」と'), ruby('人', 'ひと'), text('は言った。')]);
+  const words = '「火球！」と人は言った。';
+  assert.equal(S.aloud(p, words, 0, words.length), '「ファイアボール！」とひとは言った。');
+  assert.equal(S.aloud(p, words, 5, words.length), 'とひとは言った。');
+  assert.equal(S.aloud(node('P', [text('Plain.')]), 'Plain.', 0, 6), 'Plain.');
+});

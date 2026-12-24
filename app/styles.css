@@ -722,6 +722,11 @@ body.bars-hidden .reader-bottom { transform: translateY(100%); }
 
 .chapter-text { font-family: var(--read-font); font-size: calc(1.15rem * var(--text-scale)); line-height: var(--read-leading); overflow-wrap: break-word; text-align: start; }
 .chapter-text p { margin: 0 0 1.05em; }
+/* Japanese and Chinese: readings above the characters, and dots beside emphasised ones, which have no slanted form. */
+.chapter-text:has(rt) { line-height: max(var(--read-leading), 2); }
+.chapter-text rt { font-size: 0.5em; user-select: none; -webkit-user-select: none; }
+.chapter-text em:lang(ja) { font-style: normal; text-emphasis: filled sesame; -webkit-text-emphasis: filled sesame; }
+.chapter-text em:lang(zh) { font-style: normal; text-emphasis: filled dot; text-emphasis-position: under right; -webkit-text-emphasis: filled dot; }
 /* Indented paragraphs, like a printed book: no gap, first line indented (not after a heading, break or picture). */
 :root[data-paragraphs='indented'] .chapter-text p { margin: 0; text-indent: 1.6em; }
 :root[data-paragraphs='indented'] .chapter-text > p:first-child,
@@ -1174,6 +1179,7 @@ kbd { font: 600 0.8rem/1 var(--ui); padding: 0.2rem 0.45rem; border: 1px solid v
 .keep-copy > * { padding: 0.75rem 0; }
 
 /* ---------- a locked chapter ---------- */
+.locked-panel > p > .button { margin-top: 0.75rem; }
 .locked-now { margin: 1rem 0 0; font-weight: 700; }
 .other-ways { border-color: color-mix(in srgb, var(--tone-ink) 30%, var(--tone)) !important; }
 

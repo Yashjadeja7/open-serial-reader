@@ -4,13 +4,14 @@
 import { h, clear, domainOf, toast } from './dom.js';
 import { state, now, link, go, message, updateLibrary, updateSettings, saveLocalState, getNovel, metaEntries, placeOf, isUnchecked, UNCHECKED_WARNING } from './app.js';
 import * as L from './library.js';
-import { kindWords, ratingInfo, textDirection, entryLabel, labelAbove, inReadingOrder, neighbours, nextAfterDeleted, isLocked, unknownAccess, notePosition, recapFor, upNext, nextToCome, minutesFor, WORDS_PER_MINUTE } from './novel.js';
+import { kindWords, ratingInfo, textDirection, entryLabel, labelAbove, inReadingOrder, neighbours, nextAfterDeleted, isLocked, unknownAccess, readElsewhere, notePosition, recapFor, upNext, nextToCome, minutesFor, wordsPerMinute } from './novel.js';
 import { enhanceChapter } from './views-marks.js';
 import { reviewsSection } from './views-reviews.js';
 import * as M from './marks.js';
 import { loadChapterText, textMark } from './service.js';
 import { toNetwork } from './net.js';
 import { buildText, buildNote, speakableText } from './text-view.js';
+import { countWords } from './lib/serial-markdown.js';
 import { shareLink, quoteAllowed } from './lib/share.js';
 import { unlockOptions } from './lib/offers.js';
 import { describeOption, formatDate, guessCurrency } from './money.js';
@@ -107,7 +108,7 @@ export async function renderReader(root, params, given = null) {
   page.setAttribute('dir', dir);
   if (d.language) page.setAttribute('lang', d.language);
 
-  const minutes = minutesFor;
+  const minutes = (count) => minutesFor(count, d.language);
   const header = h(
     'header',
     { class: 'reader-head' },
@@ -459,7 +460,7 @@ export async function renderReader(root, params, given = null) {
   }
 
   // ---------- reading position (readers 3.4), progress bar, minutes left ----------
-  const totalWords = entry.word_count || got.text.split(/\s+/).filter(Boolean).length;
+  const totalWords = entry.word_count || countWords(got.text);
   const paragraphs = () => text.querySelectorAll('[data-paragraph]');
   function fraction() {
     if (pager) return pager.fraction();
@@ -808,7 +809,7 @@ function readerShell({ address, d, entry, words, prev, next, loaded, root, previ
     setProgress(f, totalWords) {
       fill.style.width = `${Math.round(f * 1000) / 10}%`;
       progress.setAttribute('aria-valuenow', String(Math.round(f * 100)));
-      const left = Math.round((totalWords * (1 - f)) / WORDS_PER_MINUTE);
+      const left = Math.round((totalWords * (1 - f)) / wordsPerMinute(d.language));
       minutesEl.textContent = f >= 0.995 ? ' · Finished' : left < 1 ? ' · Less than a minute left' : ` · ${left} min left`;
     },
     keepBars: () => sheetOpen() || toc.classList.contains('open') || marksPanel.classList.contains('open'),
@@ -921,7 +922,8 @@ function showShortcuts(words) {
 // The card at the end of a chapter. finished() is called once the end of the text has been seen.
 function upNextCard({ address, d, entry, next, words, chapters, complete, entries, preview }) {
   const status = h('p', { class: 'up-next-done', 'aria-live': 'polite' });
-  const what = upNext(next);
+  const what = upNext(next, d.language);
+  const elsewhere = next && readElsewhere(next, d);
   const followRow = h('div', {});
   const noteRow = h('div', {}); // said once: where it's saved, and "want a message when…?" (views-saved.js)
   const drawFollow = () => {
@@ -954,7 +956,7 @@ function upNextCard({ address, d, entry, next, words, chapters, complete, entrie
       h('p', { class: 'up-next-label' }, ['Up next', labelAbove(next, words)].filter(Boolean).join(' · ')),
       h('h2', {}, next.title),
       what.minutes ? h('p', { class: 'muted' }, `${what.minutes} min read`) : null,
-      h('a', { class: 'button primary up-next-go', href: link('read', { a: address, e: next.id }), rel: 'next' }, what.kind === 'read' ? 'Keep reading' : [icon('lock'), Date.parse(next.free_on) > Date.now() ? `Free on ${formatDate(next.free_on)}, or unlock it` : 'See how to unlock it'], what.kind === 'read' ? icon('forward') : null),
+      h('a', { class: 'button primary up-next-go', href: link('read', { a: address, e: next.id }), rel: 'next' }, what.kind === 'read' ? 'Keep reading' : elsewhere ? 'See where to read it' : [icon('lock'), Date.parse(next.free_on) > Date.now() ? `Free on ${formatDate(next.free_on)}, or unlock it` : 'See how to unlock it'], what.kind === 'read' ? icon('forward') : null),
     ];
   }
   const el = h('section', { class: 'up-next tone', 'aria-label': what.kind === 'caught-up' ? 'All caught up' : 'Up next' }, status, body, followRow, noteRow, back);
@@ -1027,12 +1029,13 @@ function lockedPanel(address, d, entry, words, reader) {
       actions.length ? h('span', { class: 'option-actions' }, actions) : null,
     );
   };
+  const elsewhere = best ? null : readElsewhere(entry, d);
   const signIn = options.some(({ o }) => o.route === 'wait') ? ' Free chapters need a sign-in there.' : '';
   const panel = h(
     'section',
     { class: 'locked-panel tone' },
-    icon('lock'),
-    h('h2', {}, freeOn ? `Free for everyone on ${freeOn}` : `This ${words.one} is locked`),
+    elsewhere ? null : icon('lock'),
+    h('h2', {}, freeOn ? `Free for everyone on ${freeOn}` : elsewhere ? `This ${words.one} is on the author’s website` : `This ${words.one} is locked`),
     entry.summary ? h('p', { class: 'summary-teaser' }, entry.summary) : null,
     best
       ? [
@@ -1041,8 +1044,10 @@ function lockedPanel(address, d, entry, words, reader) {
           rest.length ? h('details', { class: 'fold other-ways' }, h('summary', {}, 'Other ways'), h('ul', { class: 'unlock-options' }, rest.map((x) => row(x, false)))) : null,
           connect ? h('p', { class: 'muted small' }, `You pay on the author’s own site (${domainOf(address)}), then come straight back here.${signIn}`) : h('p', { class: 'muted small' }, 'You unlock it on the author’s own site.'),
         ]
-      : freeOn ? null : h('p', {}, 'There’s no way to unlock this one yet.'),
-    h(
+      : elsewhere
+        ? h('p', {}, h('a', { class: 'button primary', href: elsewhere, target: '_blank', rel: 'noopener' }, `Read it on ${domainOf(elsewhere)}`))
+        : freeOn ? null : h('p', {}, 'There’s no way to unlock this one yet.'),
+    elsewhere && !connect ? null : h(
       'p',
       { class: 'small locked-more' },
       connect ? [h('span', {}, 'Bought it before? '), restoreButton(address, d, 'Restore access')] : 'Already unlocked it? ',

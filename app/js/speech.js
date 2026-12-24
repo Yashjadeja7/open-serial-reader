@@ -98,6 +98,35 @@ export function textRange(el, start, end) {
   return range;
 }
 
+// What the voice says for text[start, end): the words, with readings in place of the characters they stand above.
+export function aloud(el, text, start, end) {
+  if (!el.querySelector || !el.querySelector('ruby')) return text.slice(start, end);
+  const swaps = [];
+  let at = 0;
+  const walk = (n) => {
+    for (const c of n.childNodes) {
+      if (c.nodeType === 3) at += c.data.length;
+      else if (c.nodeType === 1 && !c.hasAttribute('data-ui')) {
+        const from = at;
+        walk(c);
+        const reading = c.tagName === 'RUBY' && c.querySelector('rt');
+        if (reading) swaps.push({ from, to: at, say: reading.textContent });
+      }
+    }
+  };
+  walk(el);
+  const lead = el.textContent.length - el.textContent.trimStart().length;
+  let out = '';
+  let done = start;
+  for (const s of swaps) {
+    const [from, to] = [s.from - lead, s.to - lead];
+    if (from < done || to > end) continue;
+    out += text.slice(done, from) + s.say;
+    done = to;
+  }
+  return out + text.slice(done, end);
+}
+
 // Only text paragraphs get sentence marks (a picture is read as its description).
 export const hasSentences = (el) => el.tagName !== 'IMG' && el.tagName !== 'HR' && !(el.querySelector && el.querySelector('[data-alt]'));
 
@@ -239,7 +268,7 @@ export class Reader {
     this.utterances = [];
     pieces.forEach((p, i) => {
       if (i < this.piece) return;
-      const u = new this.Utterance(text.slice(p.start, p.end));
+      const u = new this.Utterance(aloud(el, text, p.start, p.end));
       this.utterances.push(u);
       if (voice) u.voice = voice;
       if (voice || this.options.lang) u.lang = voice ? voice.lang : this.options.lang;

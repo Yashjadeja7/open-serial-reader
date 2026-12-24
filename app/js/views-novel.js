@@ -1,9 +1,9 @@
 // The novel page (app-maker step 2) with its chapter list (step 3), and the author profile.
 
-import { h, clear, externalLink, contactLink, toast, didNotLoad } from './dom.js';
+import { h, clear, externalLink, contactLink, toast, didNotLoad, domainOf } from './dom.js';
 import { state, now, link, go, message, updateLibrary, saveLocalState, getNovel, setPreview, placeOf, isUnchecked, trustSeal, noticeKeys, seenOf, setList, UNCHECKED_WARNING } from './app.js';
 import * as L from './library.js';
-import { kindWords, ratingInfo, statusLabel, roleLabel, linkType, relLabel, textDirection, groupByVolume, inReadingOrder, entryLabel, isLocked, minutesFor, WORDS_PER_MINUTE, longTime, isVerifiedBy, translationIsOfficial, chapterCount as countChapters, licenseInWords, copiesInWords, rightsContact, nextToCome, neighbours } from './novel.js';
+import { kindWords, ratingInfo, statusLabel, roleLabel, linkType, relLabel, textDirection, groupByVolume, inReadingOrder, entryLabel, isLocked, minutesFor, wordsPerMinute, readElsewhere, longTime, isVerifiedBy, translationIsOfficial, chapterCount as countChapters, licenseInWords, copiesInWords, rightsContact, nextToCome, neighbours } from './novel.js';
 import { shelfPicker, marksCount } from './views-marks.js';
 import { reviewsSection } from './views-reviews.js';
 import { getProfile, getFile, loadNotice } from './service.js';
@@ -209,7 +209,7 @@ function factsRow(loaded, words) {
   const total = loaded.entries.chapters.reduce((sum, c) => sum + (c.word_count || 0), 0);
   const facts = [
     n ? [String(n), n === 1 ? words.one : words.many] : null,
-    total >= WORDS_PER_MINUTE && !loaded.archivesComing ? [longTime(minutesFor(total)), 'to read'] : null,
+    total >= wordsPerMinute(loaded.data.language) && !loaded.archivesComing ? [longTime(minutesFor(total, loaded.data.language)), 'to read'] : null,
     ratingInfo(d.rating).label ? [ratingInfo(d.rating).label, 'rating'] : null,
     statusLabel(d.status) ? [statusLabel(d.status), 'status'] : null,
   ].filter(Boolean);
@@ -459,7 +459,7 @@ function chapterList(address, loaded, words, follow, isNew, params, next) {
     const read = follow && L.isRead(follow, c);
     const here = Boolean(next) && next.id === c.id;
     const numbered = !c.label && typeof c.number === 'number';
-    const minutes = minutesFor(c.word_count);
+    const minutes = minutesFor(c.word_count, d.language);
     return h(
       'li',
       { class: [read ? 'read' : '', c.removed ? 'removed' : '', here ? 'here' : ''].filter(Boolean).join(' ') },
@@ -483,7 +483,7 @@ function chapterList(address, loaded, words, follow, isNew, params, next) {
           c.removed ? h('span', { class: 'tag removed' }, 'Removed') : null,
           !c.removed && isNew(c) ? h('span', { class: 'tag new' }, 'New') : null,
           c.revision && c.revision.major ? h('span', { class: 'tag' }, 'Revised') : null,
-          c.removed ? null : locked ? h('span', { class: 'tag locked' }, icon('lock'), Date.parse(c.free_on) > Date.now() ? `Free on ${shortDate(c.free_on)}` : 'Locked') : c.fromPrivate ? h('span', { class: 'tag unlocked' }, 'Unlocked') : null,
+          c.removed ? null : locked && readElsewhere(c, d) ? h('span', { class: 'tag' }, `On ${domainOf(c.page)}`) : locked ? h('span', { class: 'tag locked' }, icon('lock'), Date.parse(c.free_on) > Date.now() ? `Free on ${shortDate(c.free_on)}` : 'Locked') : c.fromPrivate ? h('span', { class: 'tag unlocked' }, 'Unlocked') : null,
           read ? h('span', { class: 'read-mark', role: 'img', 'aria-label': 'Read' }, icon('check')) : minutes && !locked ? `${minutes} min` : null,
         ),
       ),

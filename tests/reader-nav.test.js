@@ -6,7 +6,7 @@ import { keyAction, shortcutList } from '../app/js/reader-keys.js';
 import { swipeWay } from '../app/js/gestures.js';
 import { SPEED, normalizeSpeed, fasterSpeed, slowerSpeed, pixelsFor, msPerPage, createAutoScroll, scrollMover, pageTurner } from '../app/js/autoscroll.js';
 import { shouldKeepOn, keepScreenOn, IDLE_MS } from '../app/js/screen.js';
-import { upNext, minutesFor } from '../app/js/novel.js';
+import { upNext, minutesFor, readElsewhere } from '../app/js/novel.js';
 
 // A stand-in element: tagName, and the CSS selectors it sits inside.
 const el = (tagName = 'P', inside = []) => ({ nodeType: 1, tagName, isContentEditable: false, closest: (sel) => (sel.split(',').map((s) => s.trim()).some((s) => inside.includes(s)) ? {} : null) });
@@ -166,4 +166,20 @@ test('up next: read on (with minutes), unlock first, or all caught up', () => {
   assert.equal(upNext({ id: 'c3', word_count: 90 }).minutes, 1, 'never "0 min"');
   assert.deepEqual(upNext(null), { kind: 'caught-up' });
   assert.equal(minutesFor(-5), null);
+});
+
+test('Chinese and Japanese: every character counts, and they are read faster', () => {
+  assert.equal(minutesFor(4000, 'ja'), 8);
+  assert.equal(minutesFor(4000, 'zh-Hant'), 8);
+  assert.equal(minutesFor(2300, 'en'), 10);
+  assert.equal(minutesFor(2300, 'zha'), 10, 'another language');
+  assert.equal(upNext({ id: 'c2', contentAddress: 'https://x.example/c2.md', word_count: 4000 }, 'ja').minutes, 8);
+});
+
+test('a chapter whose text is only on the author\'s website says where (monetization 2.3)', () => {
+  const page = 'https://tales.example/@rhea/three';
+  assert.equal(readElsewhere({ id: 'c3', access: 'locked', page }, {}), page);
+  assert.equal(readElsewhere({ id: 'c3', access: 'free', page, contentAddress: 'https://tales.example/three.md' }, {}), null, 'readable here');
+  assert.equal(readElsewhere({ id: 'c3', access: 'locked', page, price: [{ amount: 100, currency: 'USD' }] }, {}), null, 'it can be bought in the app');
+  for (const bad of [undefined, 7, 'javascript:alert(1)', 'http://tales.example/x', 'three.html', 'https://bank.example@evil.example/']) assert.equal(readElsewhere({ id: 'c3', access: 'locked', page: bad }, {}), null, String(bad));
 });
