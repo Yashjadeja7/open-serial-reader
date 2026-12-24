@@ -331,7 +331,7 @@ export function accountSection() {
           'button',
           {
             type: 'button',
-            class: 'primary',
+            class: s.problem ? 'primary' : '',
             onclick: async (ev) => {
               ev.currentTarget.disabled = true;
               clear(status, h('span', { class: 'spinner', 'aria-hidden': 'true' }), ' Saving…');

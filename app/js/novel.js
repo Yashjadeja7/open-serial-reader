@@ -227,6 +227,13 @@ export function entryLabel(entry, words) {
   return typeof entry.number === 'number' ? `${words.One} ${entry.number}` : words.One;
 }
 
+// The small line above a chapter's title. null when the title says the same ("Chapter 3", "Chapter 3").
+export function labelAbove(entry, words) {
+  const label = entryLabel(entry, words);
+  const plain = (s) => String(s || '').trim().toLowerCase();
+  return plain(label) === plain(entry.title) ? null : label;
+}
+
 export const WORDS_PER_MINUTE = 230;
 export const minutesFor = (wordCount) => (typeof wordCount === 'number' && wordCount > 0 ? Math.max(1, Math.round(wordCount / WORDS_PER_MINUTE)) : null);
 

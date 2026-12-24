@@ -110,7 +110,7 @@ async function signIn(browser, { create = false, wantPrivate, allowPrivate = tru
     assert.equal(page.status, 303);
     page = await browser.go(page.location);
   }
-  assert.match(page.html, /Serial Reader wants to use your Test Accounts account/, 'the provider names this app, from its client info');
+  assert.match(page.html, /Serial Reader wants to use your Test account/, 'the provider names this app, from its client info');
   const back = await browser.go('/authorize/decision', { csrf: field(page.html, 'csrf'), request: field(page.html, 'request'), decision, ...(allowPrivate ? { private: '1' } : {}) });
   const answer = new URL(back.location);
   assert.equal(answer.origin + answer.pathname, APP, 'back to this app, at its own address');

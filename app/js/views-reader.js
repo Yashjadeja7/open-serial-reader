@@ -4,7 +4,7 @@
 import { h, clear, domainOf, toast } from './dom.js';
 import { state, now, link, go, message, updateLibrary, updateSettings, saveLocalState, getNovel, placeOf, isUnchecked, UNCHECKED_WARNING } from './app.js';
 import * as L from './library.js';
-import { kindWords, ratingInfo, textDirection, entryLabel, inReadingOrder, neighbours, nextAfterDeleted, isLocked, unknownAccess, notePosition, recapFor, upNext, nextToCome, minutesFor, WORDS_PER_MINUTE } from './novel.js';
+import { kindWords, ratingInfo, textDirection, entryLabel, labelAbove, inReadingOrder, neighbours, nextAfterDeleted, isLocked, unknownAccess, notePosition, recapFor, upNext, nextToCome, minutesFor, WORDS_PER_MINUTE } from './novel.js';
 import { enhanceChapter } from './views-marks.js';
 import { reviewsSection } from './views-reviews.js';
 import * as M from './marks.js';
@@ -87,7 +87,7 @@ export async function renderReader(root, params) {
   const header = h(
     'header',
     { class: 'reader-head' },
-    h('p', { class: 'eyebrow' }, entryLabel(entry, words)),
+    labelAbove(entry, words) ? h('p', { class: 'eyebrow' }, labelAbove(entry, words)) : null,
     h('h1', {}, entry.title),
     h(
       'p',
@@ -867,7 +867,7 @@ function upNextCard({ address, d, entry, next, words, chapters, entries, preview
     body = [h('h2', {}, ended ? 'The end' : "You're all caught up"), h('p', { class: 'muted' }, ended ? `You finished ${d.title}.` : soon || (L.isFollowing(state.lib, address) ? `New ${words.many} will show up in your Library.` : `This is the latest ${words.one}.`))];
   } else {
     body = [
-      h('p', { class: 'up-next-label' }, `Up next · ${entryLabel(next, words)}`),
+      h('p', { class: 'up-next-label' }, ['Up next', labelAbove(next, words)].filter(Boolean).join(' · ')),
       h('h2', {}, next.title),
       what.minutes ? h('p', { class: 'muted' }, `${what.minutes} min read`) : null,
       h('a', { class: 'button primary up-next-go', href: link('read', { a: address, e: next.id }), rel: 'next' }, what.kind === 'read' ? 'Keep reading' : [icon('lock'), Date.parse(next.free_on) > Date.now() ? `Free on ${formatDate(next.free_on)}, or unlock it` : 'See how to unlock it'], what.kind === 'read' ? icon('forward') : null),

@@ -43,7 +43,7 @@ export const contactLink = (contact, text) => (contact.startsWith('mailto:') ? h
 export const externalLink = (address, text) =>
   h('a', { href: address, target: '_blank', rel: 'noopener noreferrer nofollow', class: 'external' }, text, h('span', { class: 'domain' }, ` (${domainOf(address)})`));
 
-// Rarely used parts of the app are fetched when they're asked for: import('./x.js').then(…, didNotLoad).
+// Rarely used parts of the app are fetched when they're asked for, with import(…).then(…, didNotLoad).
 export const didNotLoad = () => toast('That part of the app didn’t load. Check your connection and try again.');
 
 // One message at a time: a new one takes the old one's place.

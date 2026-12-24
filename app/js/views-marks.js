@@ -10,7 +10,7 @@ import { h, clear, toast, didNotLoad } from './dom.js';
 import { state, now, link, go, updateLibrary, placeOf } from './app.js';
 import * as M from './marks.js';
 import { buildTextMap, offsetOf, pointsFor, blockAt } from './text-map.js';
-import { visibleTerms, findTermsInText, kindWords, entryLabel } from './novel.js';
+import { visibleTerms, findTermsInText, kindWords, labelAbove } from './novel.js';
 import { isRead, findFollow } from './library.js';
 import { getFile } from './service.js';
 import { parseJson } from './net.js';
@@ -38,7 +38,7 @@ function quotePicture(ctx, entry, words, paragraph) {
   const card = {
     words,
     entry,
-    source: [entryLabel(entry, kindWords(d.kind)), entry.title].filter(Boolean).join(': '),
+    source: [labelAbove(entry, kindWords(d.kind)), entry.title].filter(Boolean).join(': '),
     novel: d.title || 'A novel',
     by: (d.authors || []).map((a) => a && a.name).filter(Boolean).join(', '),
     link: shareLink({ ...d, self: ctx.fetchedAddress }, paragraph ? { entry: entry.id, paragraph } : { entry: entry.id }),
@@ -388,7 +388,7 @@ function entryName(address, id) {
   const e = (m.entries || []).find((x) => x.id === id);
   if (!e) return 'A chapter';
   const words = kindWords(m.kind);
-  return `${entryLabel(e, words)}${e.title ? ': ' + e.title : ''}`;
+  return [labelAbove(e, words), e.title].filter(Boolean).join(': ');
 }
 
 export function renderMarks(root, params) {

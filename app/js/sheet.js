@@ -15,6 +15,19 @@ export function closeSheet() {
   returnTo = null;
 }
 
+// Escape closes it wherever the focus is.
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'keydown',
+    (ev) => {
+      if (ev.key !== 'Escape' || !sheetEl) return;
+      ev.stopPropagation();
+      closeSheet();
+    },
+    true,
+  );
+}
+
 export const sheetOpen = () => Boolean(sheetEl);
 
 // options: { class: extra class names }
@@ -25,12 +38,16 @@ export function openSheet(title, ...content) {
   returnTo = opener && opener !== document.body ? opener : null;
   sheetEl = h(
     'div',
-    { class: `sheet${options.class ? ' ' + options.class : ''}`, role: 'dialog', 'aria-label': title, onkeydown: (ev) => ev.key === 'Escape' && (ev.stopPropagation(), closeSheet()) },
+    { class: `sheet${options.class ? ' ' + options.class : ''}`, role: 'dialog', 'aria-label': title },
     h('div', { class: 'sheet-head' }, h('strong', {}, title), h('button', { type: 'button', class: 'icon-button', 'aria-label': 'Close', onclick: closeSheet }, icon('x'))),
     ...content,
   );
   document.body.appendChild(sheetEl);
-  (sheetEl.querySelector('textarea, button:not(.icon-button), input, select') || sheetEl.querySelector('button')).focus({ preventScroll: true });
+  // The first thing to use. One inside a closed fold can't take the focus, so ask until one does.
+  for (const el of [...sheetEl.querySelectorAll('textarea, button:not(.icon-button), input, select, summary, a[href]'), sheetEl.querySelector('button')]) {
+    el.focus({ preventScroll: true });
+    if (document.activeElement === el) break;
+  }
   return sheetEl;
 }
 

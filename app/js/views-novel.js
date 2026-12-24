@@ -186,7 +186,7 @@ export async function renderNovel(root, params) {
   const support = loaded.preview ? null : supportSection(address, d, { owned: Boolean(follow && follow.private) });
   const tabs = tabbed(
     [
-      ['chapters', words.Many, [latestNews(loaded), comingNext(d, loaded, words), chapterList(address, loaded, words, follow, isNew, params, progress)]],
+      ['chapters', words.Many, [latestNews(loaded), comingNext(d, loaded, words), chapterList(address, loaded, words, follow, isNew, params, startEntry)]],
       ['about', 'About', aboutTab(address, d, base, loaded, follow, words)],
       ['talk', comments ? 'Community' : 'Reviews', [reviews, comments], () => Boolean(comments) || !reviews.hidden],
       ['support', 'Support', support ? [support] : null],
@@ -487,7 +487,8 @@ export const REMOVED_WORDS = 'The author took this out of the story. You keep it
 const LONG_LIST = 40;
 const FIRST_SHOWN = 25;
 
-function chapterList(address, loaded, words, follow, isNew, params, progress) {
+// next: the chapter "Continue" opens, marked in the list.
+function chapterList(address, loaded, words, follow, isNew, params, next) {
   const d = loaded.data;
   // With any the author removed that this reader bought, in their old place (monetization 6.9).
   const chapters = inReadingOrder(loaded.entries);
@@ -498,7 +499,7 @@ function chapterList(address, loaded, words, follow, isNew, params, progress) {
   const row = (c) => {
     const locked = isLocked(c) && !c.contentAddress;
     const read = follow && L.isRead(follow, c);
-    const here = progress && progress.entry === c.id;
+    const here = Boolean(next) && next.id === c.id;
     const numbered = !c.label && typeof c.number === 'number';
     const minutes = minutesFor(c.word_count);
     return h(
@@ -534,7 +535,7 @@ function chapterList(address, loaded, words, follow, isNew, params, progress) {
   // A long novel starts near the reader's place; everything else is one tap away.
   const box = h('div', {});
   const draw = (whole) => {
-    const place = progress ? chapters.findIndex((c) => c.id === progress.entry) : -1;
+    const place = next ? chapters.findIndex((c) => c.id === next.id) : -1;
     const from = whole || chapters.length <= LONG_LIST ? 0 : Math.max(0, place - 2);
     const to = whole || chapters.length <= LONG_LIST ? chapters.length : from + FIRST_SHOWN;
     const shown = new Set(chapters.slice(from, to));

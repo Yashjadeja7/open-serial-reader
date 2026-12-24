@@ -3,7 +3,7 @@
 
 import { h, clear } from './dom.js';
 import { link } from './app.js';
-import { entryLabel, inReadingOrder } from './novel.js';
+import { labelAbove, inReadingOrder } from './novel.js';
 import { savedFiles, cachedFile } from './store.js';
 import { savableChapters } from './offline.js';
 import { searchChapters } from './find.js';
@@ -55,7 +55,7 @@ export function findPanel(address, loaded, words) {
                 h(
                   'a',
                   { href: link('read', { a: address, e: r.entry.id, p: String(r.paragraph), q: query }) },
-                  h('span', { class: 'find-where' }, `${entryLabel(r.entry, words)}: ${r.entry.title}`),
+                  h('span', { class: 'find-where' }, [labelAbove(r.entry, words), r.entry.title].filter(Boolean).join(': ')),
                   h('span', { class: 'find-snippet' }, r.before, h('mark', {}, r.match), r.after),
                 ),
               ),

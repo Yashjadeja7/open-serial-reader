@@ -254,7 +254,7 @@ test('"Previously…": summaries of the last few chapters, only after a break (r
 
 test('rights: licenses in plain words; unknown ids fall back to the author\'s own words (identity 4.2)', () => {
   assert.equal(N.licenseInWords({ id: 'CC-BY-NC-ND-4.0' }).text, 'You may share this with credit, but not change it or sell it.');
-  assert.match(N.licenseInWords({ id: 'all-rights-reserved' }).text, /All rights reserved/);
+  assert.equal(N.licenseInWords({ id: 'all-rights-reserved' }).text, 'Please ask the author before copying, translating or selling this story.');
   assert.deepEqual(N.licenseInWords({ id: 'custom', url: 'https://a.example/terms' }), { text: 'The author has their own terms.', url: 'https://a.example/terms' });
   assert.equal(N.licenseInWords({ id: 'custom', url: 'http://a.example/terms' }), null);
   assert.equal(N.licenseInWords({ id: 'WTFPL' }), null);

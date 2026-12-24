@@ -28,7 +28,7 @@ test('every module the app imports is in the saved shell, so it starts offline',
     seen.add(rel);
     assert.ok(files.has(rel), `${rel} is not saved for offline use`);
     // Also the parts fetched when they're asked for: import('./views-ebook.js').
-    for (const m of read(rel).matchAll(/^(?:import|export)[^'"]*['"](\.[^'"]+)['"]|\bimport\(['"](\.[^'"]+)['"]\)/gm)) visit(new URL(m[1] || m[2], new URL(rel, 'https://x/')).pathname.slice(1));
+    for (const m of read(rel).matchAll(/^(?:import|export)\s[\w\s{},*$]*['"](\.\.?\/[^'"]+)['"]|\bimport\(['"](\.[^'"]+)['"]\)/gm)) visit(new URL(m[1] || m[2], new URL(rel, 'https://x/')).pathname.slice(1));
   };
   visit('js/main.js');
   assert.ok(seen.size > 70, `${seen.size}`);

@@ -230,3 +230,10 @@ test('prices: smallest units, coins, durations', () => {
 test('test sites cover every example file (sanity check of the helper)', { skip }, () => {
   assert.ok(Object.keys(exampleSites()).length > 10);
 });
+
+test('an untitled chapter isn’t named twice', () => {
+  const words = N.kindWords('novel');
+  assert.equal(N.labelAbove({ type: 'chapter', number: 3, title: 'Chapter 3' }, words), null);
+  assert.equal(N.labelAbove({ type: 'chapter', number: 3, title: 'Low Tide' }, words), 'Chapter 3');
+  assert.equal(N.labelAbove({ type: 'chapter', number: 3 }, words), 'Chapter 3');
+});

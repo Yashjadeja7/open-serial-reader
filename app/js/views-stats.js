@@ -143,7 +143,7 @@ export function readingOverview(redraw) {
       'section',
       { class: 'you-hero' },
       h('div', { class: `you-streak${current ? '' : ' cold'}` }, icon('flame'), h('div', {}, h('strong', {}, String(current)), h('span', {}, current ? `day${current === 1 ? '' : 's'} in a row${best > current ? ` · best ${best}` : ''}` : best ? `Read today to start again. Best: ${daysWords(best)}` : 'Read today to start a streak'))),
-      sum.any ? weekChart(days, stats.goal) : null,
+      days.some((d) => d.minutes) ? weekChart(days, stats.goal) : null,
     ),
     sum.any ? h('div', { class: 'stat-line' }, total(minutesWords(sum.all.minutes), 'read'), total(String(sum.all.chapters), sum.all.chapters === 1 ? 'chapter' : 'chapters'), total(sum.all.words >= 1000 ? `${Math.round(sum.all.words / 1000)}k` : String(sum.all.words), 'words')) : null,
     h('section', {}, h('h2', { class: 'menu-title' }, 'Daily goal'), sum.goal ? h('div', { class: 'goal-row' }, ring(sum.goal), h('span', {}, sum.goal.met ? 'Done for today' : `${sum.goal.done} of ${sum.goal.minutes} min today`)) : null, goals),
@@ -156,7 +156,7 @@ export function historySection(redraw) {
     'section',
     { class: 'card' },
     h('h2', {}, 'Reading history'),
-    h('p', {}, "Time counts while a chapter is open and you're reading or listening. It stays on this device, and in your saved Library file."),
+    h('p', {}, "Time counts while a chapter is open and you're reading or listening. It stays on this device, and in your backup file."),
     h(
       'button',
       {
