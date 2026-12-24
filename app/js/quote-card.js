@@ -23,12 +23,12 @@ const cut = (text, max) => {
 };
 
 // The words that may go on the card: at most 300 characters from a locked chapter (readers 10.2),
-// and never more than CARD_MAX. Spaces tidied; paragraph breaks kept (at most one blank line).
+// and never more than CARD_MAX. Spaces tidied; a blank line between paragraphs and line breaks inside them kept.
 export function quoteForCard(words, entry) {
   const text = String(words || '')
     .replace(/[ \t\u00a0]+/g, ' ')
     .replace(/ ?\n ?/g, '\n')
-    .replace(/\n{2,}/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
   if (!text) return '';
   const limit = quoteAllowed(text, entry) ? CARD_MAX : LOCKED_QUOTE_LIMIT;
@@ -36,7 +36,7 @@ export function quoteForCard(words, entry) {
 }
 
 // Break text into lines no wider than width. Words that are too wide on their own (long words, or
-// writing without spaces) are broken between characters.
+// writing without spaces) are broken between characters. An empty line stands between paragraphs.
 export function wrapLines(text, width, measure) {
   const lines = [];
   for (const para of text.split('\n')) {
@@ -66,20 +66,28 @@ export function wrapLines(text, width, measure) {
   return lines;
 }
 
+// How tall lines are, in lines: the gap between paragraphs is half of one.
+const rows = (lines) => lines.reduce((n, l) => n + (l ? 1 : 0.5), 0);
+
 // The biggest type size (from sizes, largest first) at which the quote fits in width x height.
 // If none fits, the smallest size with the lines that fit and … on the last one.
 export function fitQuote(text, { width, height, sizes = [72, 64, 56, 50, 44, 40, 36, 32], lineHeight = 1.38, measureAt }) {
   for (const size of sizes) {
     const lines = wrapLines(text, width, (s) => measureAt(s, size));
-    if (lines.length * size * lineHeight <= height) return { size, lines, cut: false };
+    if (rows(lines) * size * lineHeight <= height) return { size, lines, cut: false };
   }
   const size = sizes[sizes.length - 1];
   const all = wrapLines(text, width, (s) => measureAt(s, size));
   const room = Math.max(1, Math.floor(height / (size * lineHeight)));
-  const lines = all.slice(0, room);
-  let last = lines[room - 1] || '';
+  let lines = all.slice(0, 1);
+  for (const l of all.slice(1)) {
+    if (rows([...lines, l]) > room) break;
+    lines = [...lines, l];
+  }
+  if (!lines[lines.length - 1]) lines = lines.slice(0, -1); // not a gap at the end
+  let last = lines[lines.length - 1] || '';
   while (last && measureAt(last + '…', size) > width) last = last.slice(0, -1);
-  lines[room - 1] = last.replace(/[\s,;:—–-]+$/, '') + '…';
+  lines[Math.max(0, lines.length - 1)] = last.replace(/[\s,;:—–-]+$/, '') + '…';
   return { size, lines, cut: true };
 }
 
@@ -122,10 +130,10 @@ export function layoutCard(info, { fonts, measure, card = CARD }) {
   const fit = fitQuote(info.quote, { width: inner, height: footTop - top - 40, measureAt: (s, size) => measure(s, serif(size)) });
   const lh = fit.size * 1.38;
   // The quote sits in the middle of its space.
-  let qy = top + Math.max(0, (footTop - 40 - top - fit.lines.length * lh) / 2) + fit.size;
+  let qy = top + Math.max(0, (footTop - 40 - top - rows(fit.lines) * lh) / 2) + fit.size;
   for (const line of fit.lines) {
-    items.push({ text: line, font: serif(fit.size), color: 'ink', y: qy });
-    qy += lh;
+    if (line) items.push({ text: line, font: serif(fit.size), color: 'ink', y: qy });
+    qy += line ? lh : lh / 2;
   }
   return { items, mark: { font: serif(220), y: card.pad + 170 }, rule: { y: footTop, x: card.pad, w: 120 }, cut: fit.cut, rtl: Boolean(info.rtl), card };
 }

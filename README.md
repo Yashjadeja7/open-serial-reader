@@ -146,6 +146,7 @@ The writing desk's *Preview in Serial Reader* opens this app in a new window and
 | `permanence.js`, `copies.js`, `lib/` | Seals and saved copies. `lib/` is the standard's own reference code, unchanged except for its module lines |
 | `library.js`, `store.js`, `file-store.js` | What's kept on the device: the Library and settings, and offline copies in the browser's database |
 | `account.js`, `connect.js` | Signing in: to an account service, and to an author's own site |
+| `away.js` | Coming back from there, without the other site's pages staying behind the Back button |
 | `text-view.js` | Chapter text on the page. It builds elements and never inserts HTML |
 | `checker.js` | When to ask an author's site again |
 | `sw.js`, `alerts-sw.js` | Starting without internet, and alerts. Authors' chapters never go through it |
@@ -174,7 +175,7 @@ The traps we fell into, so you don't have to. More in [what we learned](https://
 npm test
 ```
 
-510 tests, no packages. They include the standard's shared test files, and signing in and syncing against the real reference account service.
+488 tests, no packages. They include the standard's shared test files, and signing in and syncing against the real reference account service.
 
 After changing anything in `app/`, run `node tools/stamp-sw.mjs`. It gives the app a new version, so installed copies offer "Reload". A test reminds you if you forget.
 

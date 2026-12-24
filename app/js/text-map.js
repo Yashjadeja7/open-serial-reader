@@ -20,16 +20,19 @@ const tag = (n) => (n.tagName || '').toUpperCase();
 export function buildTextMap(blocks) {
   let text = '';
   const segments = []; // { node, start, end, block }
+  const lineBreaks = new Set(); // where a line ends inside a paragraph (a verse); every other \n ends a paragraph
 
   function inline(node, block) {
     for (const c of kids(node)) {
       if (isText(c)) {
         const d = dataOf(c);
         segments.push({ node: c, start: text.length, end: text.length + d.length, block });
+        for (let i = d.indexOf('\n'); i >= 0; i = d.indexOf('\n', i + 1)) lineBreaks.add(text.length + i);
         text += d;
       } else if (attr(c, 'data-ui')) {
         continue; // the app's own decorations (link domains, note markers) aren't chapter text
       } else if (tag(c) === 'BR') {
+        lineBreaks.add(text.length);
         text += '\n';
       } else if (tag(c) === 'IMG') {
         continue;
@@ -60,7 +63,14 @@ export function buildTextMap(blocks) {
       text += '\n';
     }
   }
-  return { text, segments };
+  return { text, segments, lineBreaks };
+}
+
+// The words from start to end for people to see: a blank line between paragraphs, single lines inside them.
+export function wordsBetween(map, start, end) {
+  let out = '';
+  for (let i = start; i < end; i++) out += map.text[i] === '\n' && !map.lineBreaks.has(i) ? '\n\n' : map.text[i];
+  return out.replace(/\n{3,}/g, '\n\n');
 }
 
 // Plain-text offset of a point on screen (a node and an offset inside it, like a selection end).

@@ -14,7 +14,7 @@
   // The code of the app and of the screen that comes first, all at once instead of file after file
   // (written by tools/stamp-sw.mjs).
   var CODE = {
-    app: 'app store library lib/library-merge novel lib/offers lib/moves net open-link same-host lib/share stats backup file-store reading-settings autoscroll service permanence lists novel-cache checker config author-says pwa icons dom sheet preview pictures',
+    app: 'app store library lib/library-merge novel lib/offers lib/moves net open-link same-host lib/share stats backup file-store reading-settings autoscroll service permanence lists novel-cache checker config author-says pwa icons dom sheet preview pictures away',
     welcome: 'views-welcome catalogs lib/directory stories views-lines text-view lib/serial-markdown first-line covers art money views-account device views-connect account connect',
     home: 'views-home catalogs lib/directory stories views-lines text-view lib/serial-markdown first-line covers art club-shelves clubs views-stats',
     library: 'views-library alerts alert-list library-tools view-parts covers art connect views-connect money account views-marks marks text-map views-home catalogs lib/directory stories views-lines text-view lib/serial-markdown first-line club-shelves clubs views-stats views-saved views-account device',

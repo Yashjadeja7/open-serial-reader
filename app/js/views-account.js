@@ -9,6 +9,7 @@ import { thisDevice } from './device.js';
 import { toNetwork } from './net.js';
 import { ownClient } from './views-connect.js';
 import * as A from './account.js';
+import { leave, comeHome } from './away.js';
 import { icon } from './icons.js';
 
 const KEY = 'osr.account';
@@ -208,8 +209,9 @@ async function signIn(address, status, { create = false, wantPrivate = false, ba
   const found = await A.discover(address, { toNetwork });
   // The service this app came with isn't something the reader typed wrong.
   if (found.error) return say(address === accountService() ? 'service-away' : found.error);
-  const { url } = await A.beginSignIn(found.provider, client, { create, wantPrivate, back, storage: tab() });
-  location.assign(toNetwork(url));
+  const trip = await A.beginSignIn(found.provider, client, { create, wantPrivate, back, storage: tab() });
+  window.addEventListener('pageshow', () => clear(status), { once: true }); // Back before signing in: no longer waiting
+  leave(toNetwork(trip.url), trip.state);
 }
 
 // "Make a free account" and "I have one", for any screen. Null when this copy has no account service.
@@ -243,7 +245,7 @@ export async function renderSignedIn(root, params) {
         { class: 'card connect-card', role: 'alert' },
         h('h1', {}, retry ? 'Not signed in yet' : "You weren't signed in"),
         h('p', {}, words),
-        h('div', { class: 'button-row' }, retry ? h('button', { type: 'button', class: 'primary', onclick: () => renderSignedIn(root, params) }, 'Try again') : null, h('a', { class: 'button', href: HERE }, 'Back to your account')),
+        h('div', { class: 'button-row' }, retry ? h('button', { type: 'button', class: 'primary', onclick: () => renderSignedIn(root, params) }, 'Try again') : null, h('a', { class: 'button', href: HERE, onclick: (ev) => comeHome(params.s, HERE) && ev.preventDefault() }, 'Back to your account')),
       ),
     );
   if (!p || (!p.code && !p.error)) return done('That sign-in had already finished, or took too long. Please try again from your account page.');
@@ -258,8 +260,13 @@ export async function renderSignedIn(root, params) {
   if (old && old.refreshToken) A.signOut(old, { toNetwork }); // the earlier sign-in isn't needed now
   clear(root, h('section', { class: 'card connect-card', 'aria-live': 'polite' }, h('p', { class: 'waiting' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Getting your Library…')));
   const synced = await syncNow();
-  toast(synced.ok ? `Signed in${r.session.user.name ? ` as ${r.session.user.name}` : ''}. Your reading is saved to your account.` : `Signed in. ${A.accountProblem(synced.error)}`);
-  location.replace(p.back && p.back.startsWith('#/') && !p.back.startsWith('#/signed-in') ? p.back : HERE);
+  const words = synced.ok ? `Signed in${r.session.user.name ? ` as ${r.session.user.name}` : ''}. Your reading is saved to your account.` : `Signed in. ${A.accountProblem(synced.error)}`;
+  const to = p.back && p.back.startsWith('#/') && !p.back.startsWith('#/signed-in') ? p.back : HERE;
+  const otherwise = () => {
+    toast(words);
+    location.replace(to);
+  };
+  if (!comeHome(p.state, to, words, { otherwise })) otherwise();
 }
 
 // ---------- your account (You, Account) ----------

@@ -3,12 +3,13 @@
 
 import { icon } from './icons.js';
 import { h, clear, toast, domainOf, externalLink } from './dom.js';
-import { state, now, link, go, updateLibrary, saveLocalState } from './app.js';
+import { state, now, link, updateLibrary, saveLocalState } from './app.js';
 import * as L from './library.js';
 import { toNetwork } from './net.js';
 import { openSheet } from './sheet.js';
 import { describeOption, guessCurrency } from './money.js';
 import { noteSignIn } from './account.js';
+import { leave, comeHome } from './away.js';
 import { CLIENT_FILE, appBase, checkClientInfo, connectAddresses, novelSelf, beginConnect, readReturn, noteReturn, pendingFor, dropPending, swapCode, saveToken, tripProblem, managePage } from './connect.js';
 
 export { managePage };
@@ -65,8 +66,8 @@ export async function startTrip(address, d, what) {
     );
     return;
   }
-  const { url } = await beginConnect(trip, connect, client, { storage: tab() });
-  location.assign(toNetwork(url));
+  const { url, state: word } = await beginConnect(trip, connect, client, { storage: tab() });
+  leave(toNetwork(url), word);
 }
 
 // Called once at start, before the address bar is tidied: a return from the author's site?
@@ -98,12 +99,11 @@ export async function renderConnected(root, params) {
 
   if (result.accessToken) {
     saveToken(device(), trip.token, result);
-    toast(`Signed in at ${domainOf(trip.token)}.`);
-    return leaveFor(trip);
+    return leaveFor(trip, `Signed in at ${domainOf(trip.token)}.`);
   }
   if (result.giftLink) {
     keepGift(trip, result.giftLink);
-    return clear(root, h('section', { class: 'card connect-card gift-card' }, h('h1', {}, 'Your gift is ready'), ...giftParts(result.giftLink, trip.title), h('p', {}, h('a', { class: 'button', href: link('novel', { a: trip.follow }) }, trip.title ? `Back to ${trip.title}` : 'Back to the novel'))));
+    return clear(root, h('section', { class: 'card connect-card gift-card' }, h('h1', {}, 'Your gift is ready'), ...giftParts(result.giftLink, trip.title), h('p', {}, h('a', { class: 'button', href: link('novel', { a: trip.follow }), onclick: stepBack(trip, link('novel', { a: trip.follow })) }, trip.title ? `Back to ${trip.title}` : 'Back to the novel'))));
   }
   // A personal link (monetization §6): follow the novel and keep the link only in the Library.
   const t = now();
@@ -114,13 +114,16 @@ export async function renderConnected(root, params) {
   state.novels.delete(trip.follow);
   const on = trip.entry ? link('read', { a: trip.follow, e: trip.entry }) : link('novel', { a: trip.follow });
   const done = trip.action === 'restore' ? 'Your unlocked chapters are back.' : 'Unlocked. Enjoy reading!';
-  if (await askToKeep(root, done, on)) return;
-  toast(done);
-  location.hash = on;
+  if (await askToKeep(root, trip, done, on)) return;
+  const otherwise = () => {
+    toast(done);
+    location.hash = on;
+  };
+  if (!comeHome(trip.state, on, done, { otherwise })) otherwise();
 }
 
 // Signed in, but the account doesn't hold what this reader buys: asked once, when it means something.
-async function askToKeep(root, done, on) {
+async function askToKeep(root, trip, done, on) {
   const account = await import('./views-account.js').catch(() => null);
   if (!account || !account.signedIn() || account.keepsPurchases() || (state.local.told || {}).purchase) return false;
   state.local.told = { ...(state.local.told || {}), purchase: true };
@@ -134,16 +137,24 @@ async function askToKeep(root, done, on) {
       h('h1', {}, done),
       h('p', {}, 'Keep this purchase in your account, so it opens on your other devices?'),
       h('p', { class: 'muted small' }, 'It’s kept as a private link. Anyone who gets into your account could read what you bought.'),
-      h('div', { class: 'button-row' }, h('button', { type: 'button', class: 'primary', onclick: () => account.keepPurchases(status, on) }, 'Keep it in my account'), h('a', { class: 'button', href: on }, 'Not now')),
+      h('div', { class: 'button-row' }, h('button', { type: 'button', class: 'primary', onclick: () => account.keepPurchases(status, on) }, 'Keep it in my account'), h('a', { class: 'button', href: on, onclick: stepBack(trip, on) }, 'Not now')),
       status,
     ),
   );
   return true;
 }
 
-function leaveFor(trip) {
-  if (trip.back && trip.back.startsWith('#/') && !trip.back.startsWith('#/connected')) location.replace(trip.back);
-  else go('novel', { a: trip.follow });
+// Where the trip began, or else the novel.
+const cameFrom = (trip) => (trip.back && trip.back.startsWith('#/') && !trip.back.startsWith('#/connected') ? trip.back : link('novel', { a: trip.follow }));
+// For links that end a trip: the author's site doesn't stay behind the Back button (away.js).
+const stepBack = (trip, to) => (ev) => comeHome(trip.state, to) && ev.preventDefault();
+
+function leaveFor(trip, words) {
+  const otherwise = () => {
+    toast(words);
+    location.replace(cameFrom(trip));
+  };
+  if (!comeHome(trip.state, cameFrom(trip), words, { otherwise })) otherwise();
 }
 
 function problem(root, trip, words, { retry = false } = {}) {
@@ -160,7 +171,7 @@ function problem(root, trip, words, { retry = false } = {}) {
         { class: 'button-row' },
         retry ? h('button', { type: 'button', class: 'primary', onclick: () => renderConnected(root, { s: trip.state }) }, 'Try again') : null,
         canRestore && trip.error !== 'cancelled' ? h('button', { type: 'button', onclick: () => restoreFrom(trip) }, 'Restore access') : null,
-        trip && trip.follow ? h('a', { class: 'button', href: trip.back && trip.back.startsWith('#/') && !trip.back.startsWith('#/connected') ? trip.back : link('novel', { a: trip.follow }) }, trip.title ? `Back to ${trip.title}` : 'Back to the novel') : h('a', { class: 'button', href: link('library') }, 'Go to your Library'),
+        trip && trip.follow ? h('a', { class: 'button', href: cameFrom(trip), onclick: stepBack(trip, cameFrom(trip)) }, trip.title ? `Back to ${trip.title}` : 'Back to the novel') : h('a', { class: 'button', href: link('library') }, 'Go to your Library'),
       ),
     ),
   );

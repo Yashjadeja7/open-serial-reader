@@ -9,7 +9,7 @@ import { icon } from './icons.js';
 import { h, clear, toast, didNotLoad } from './dom.js';
 import { state, now, link, go, updateLibrary, placeOf, metaEntries } from './app.js';
 import * as M from './marks.js';
-import { buildTextMap, offsetOf, pointsFor, blockAt } from './text-map.js';
+import { buildTextMap, offsetOf, pointsFor, blockAt, wordsBetween } from './text-map.js';
 import { visibleTerms, findTermsInText, kindWords, labelAbove } from './novel.js';
 import { isRead, findFollow } from './library.js';
 import { getFile } from './service.js';
@@ -204,7 +204,7 @@ export function enhanceChapter(ctx) {
         pending = null;
         hideBar();
         getSelection().removeAllRanges();
-        quotePicture(ctx, entry, keep.exact, block && block.paragraph);
+        quotePicture(ctx, entry, wordsBetween(map, keep.start, keep.end), block && block.paragraph);
       },
     }, 'Share'),
     // Comment on the paragraph the words are in (community 2.4), where the novel takes comments.
@@ -309,7 +309,7 @@ export function enhanceChapter(ctx) {
         'div',
         { class: 'actions' },
         as !== 'bookmark' ? h('button', { type: 'button', class: 'primary', onclick: saveNote }, 'Save') : null,
-        as === 'highlight' && fresh.quote ? h('button', { type: 'button', onclick: () => quotePicture(ctx, entry, fresh.quote.exact, fresh.paragraph) }, 'Share as a picture') : null,
+        as === 'highlight' && fresh.quote ? h('button', { type: 'button', onclick: () => quotePicture(ctx, entry, spot ? wordsBetween(map, spot.start, spot.end) : fresh.quote.exact, fresh.paragraph) }, 'Share as a picture') : null,
         as !== 'note' ? h('button', { type: 'button', onclick: shareIt }, as === 'highlight' ? 'Share the link' : 'Share') : null,
         h('button', { type: 'button', onclick: del }, 'Remove'),
       ),

@@ -11,7 +11,8 @@ import { shownTheme, isDarkTheme } from './reading-settings.js';
 import { withDefaults, lastConfig, rememberConfig } from './config.js';
 import { writingDesk } from './preview.js';
 import { showKeptPictures } from './pictures.js';
-import { h, clear } from './dom.js';
+import { h, clear, toast } from './dom.js';
+import { land, isLanding } from './away.js';
 
 const root = document.getElementById('main');
 
@@ -103,7 +104,12 @@ async function show() {
   import('./views-stats.js').then((m) => m.drawStreakChip(document.getElementById('streak')), () => {});
 }
 
+// Back from signing in or buying, the browser may bring this page back as it was left, with the Library
+// from before. It starts again then.
+window.addEventListener('pageshow', (ev) => ev.persisted && isLanding() && location.reload());
+
 async function start() {
+  const words = land();
   if (location.hash.length > 1) routeOf(currentRoute().route)[0]().catch(() => {}); // meanwhile
   // Back from the author's site after buying, restoring or signing in (connect flow): the one-time
   // code leaves the address bar at once. Otherwise a link shared into the app from another app
@@ -149,6 +155,7 @@ async function start() {
   });
   document.documentElement.dataset.ready = '1'; // (boot.js speaks up if this never happens)
   await show();
+  if (words) toast(words);
   // What nobody waits for comes after the first screen: library sync with the reader's account, if they
   // signed in (readers §7; new things from other devices show on the Library at once, and on other screens
   // the next time they open), and looking for new chapters while the app stays open.

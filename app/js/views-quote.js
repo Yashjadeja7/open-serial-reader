@@ -38,7 +38,7 @@ export function openQuoteCard({ words, entry, source, novel, by, link, rtl = fal
     drawCard(ctx, layout, STYLES[look]);
     blob = null;
     canvas.toBlob((b) => (blob = b), 'image/png');
-    note.textContent = layout.cut || quote !== String(words).trim() ? 'The quote is shortened to fit.' : '';
+    note.textContent = layout.cut || (quote.endsWith('…') && !/…\s*$/.test(words)) ? 'The quote is shortened to fit.' : '';
   };
   const note = h('p', { class: 'muted small', 'aria-live': 'polite' });
   const chips = h(

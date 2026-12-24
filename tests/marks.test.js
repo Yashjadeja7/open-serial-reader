@@ -8,7 +8,7 @@ import * as N from '../app/js/novel.js';
 import { findQuote } from '../app/js/lib/library-merge.js';
 import { parse, plainText } from '../app/js/lib/serial-markdown.js';
 import { buildText } from '../app/js/text-view.js';
-import { buildTextMap, pointsFor, blockAt, offsetOf } from '../app/js/text-map.js';
+import { buildTextMap, pointsFor, blockAt, offsetOf, wordsBetween } from '../app/js/text-map.js';
 import { fakeDocument } from './fake-dom.js';
 
 const A = 'https://saltlantern.example/novel.json';
@@ -63,6 +63,12 @@ test('text map: offsets <-> text nodes and paragraphs', () => {
   assert.equal(blockAt(map, map.text.indexOf('Four')).paragraph, 2);
   const fourNode = map.segments.find((s) => s.node.text === 'Four five.').node;
   assert.equal(offsetOf(map, fourNode, 5), map.text.indexOf('five'));
+});
+
+test('words to show: a blank line between paragraphs, single line breaks inside them', () => {
+  const map = buildTextMap(buildText(fakeDocument, 'One *two*.\n\nRoses are red,\\\nviolets are blue.\n\n***\n\n> A letter.\n\nLast.'));
+  assert.equal(wordsBetween(map, 0, map.text.length).trim(), 'One two.\n\nRoses are red,\nviolets are blue.\n\nA letter.\n\nLast.');
+  assert.equal(wordsBetween(map, 4, 7), 'two');
 });
 
 test('the app\'s own markers are never part of the text', () => {
