@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { mergeLibraries } from '../app/js/lib/library-merge.js';
 import { shareLink, parseShareLink, parseFollowLink, takeCampaign } from '../app/js/lib/share.js';
 import { moveConfirmed, finalAddress } from '../app/js/lib/moves.js';
-import { hash, verifySignature, acceptedHandover } from '../app/js/permanence.js';
+import { hash, verifySignature, newKeysAccepted } from '../app/js/permanence.js';
 import { followMoves, moveConfirmedByProfile } from '../app/js/novel.js';
 import { fakeFetch } from './helpers.js';
 
@@ -44,15 +44,15 @@ test('fingerprints of exact bytes', async () => {
 });
 for (const c of SIG.files) {
   test(`seal: ${c.name}`, async () => {
-    const at = c.profile.self;
-    const r = await verifySignature(bytes(c.file), c.signature, { profile: c.profile, profileAddress: at, allowedProfiles: [at], pinned: c.pinned });
-    assert.equal(r.ok ? 'ok' : r.unknown ? 'cannot-check' : 'refuse', c.expect, r.reason);
+    const at = c.signature.key.split('#')[0];
+    const r = await verifySignature(bytes(c.file), c.signature, { profile: c.profile, profileAddress: c.profile && c.profile.self, allowedProfiles: [at], pinned: c.pinned });
+    assert.equal(r.ok ? 'ok' : r.unknown ? 'cannot-check' : r.keyChanged ? 'new-key' : 'refuse', c.expect, r.reason);
   });
 }
 for (const c of SIG.new_keys) {
   test(`new keys: ${c.name}`, async () => {
     const profile = JSON.parse(c.profile);
-    const r = await acceptedHandover(bytes(c.profile), c.signature, profile, profile.self, { pinned: c.pinned, recovery: c.recovery });
+    const r = await newKeysAccepted(bytes(c.profile), c.signature, profile, profile.self, { pinned: c.pinned, newest: c.newest });
     assert.deepEqual(r, c.expect);
   });
 }

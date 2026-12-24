@@ -1,5 +1,5 @@
 // What this app keeps besides the Library itself, for the backup file: the clubs and lists the reader is
-// in (with the key of any club they run), the seals it remembers, gift links they bought, the exact
+// in (with the key of any club they run), gift links they bought, the exact
 // paragraph in each story, and the app's settings. It rides along in library.json as an extension, so
 // the file still opens in every other reader app. The format is described in docs/backup.md.
 // Plain functions, tested without a browser; the screen is views-backup.js.
@@ -23,8 +23,6 @@ export function exportApp(local, settings) {
     lists: Object.fromEntries(objects(local.catalogs).map(([a, m]) => [a, pick(m, ['link', 'name', 'maintainer', 'signed', 'updated', 'total'])])),
     clubs: Object.fromEntries(objects(local.clubs).map(([a, c]) => [a, pick(c, CLUB)])),
     left: Array.isArray(local.left) ? local.left : [],
-    seals: isObj(local.pins) ? local.pins : {},
-    next_seals: isObj(local.recovery) ? local.recovery : {},
     gifts: Array.isArray(local.gifts) ? local.gifts : [],
     spots: isObj(local.anchors) ? local.anchors : {},
   };
@@ -34,7 +32,7 @@ export function exportApp(local, settings) {
 // value. Returns { local, settings, clubs, lists } (the counts are how many are new here).
 export function importApp(local, settings, incoming, defaults = {}) {
   if (!isObj(incoming) || incoming.v !== 1) return { local, settings, clubs: 0, lists: 0 };
-  const out = { ...local, catalogs: { ...(local.catalogs || {}) }, clubs: { ...(local.clubs || {}) }, pins: { ...(local.pins || {}) }, anchors: { ...(local.anchors || {}) } };
+  const out = { ...local, catalogs: { ...(local.catalogs || {}) }, clubs: { ...(local.clubs || {}) }, anchors: { ...(local.anchors || {}) } };
   let clubs = 0;
   let lists = 0;
   for (const [a, m] of objects(incoming.lists)) {
@@ -52,12 +50,6 @@ export function importApp(local, settings, incoming, defaults = {}) {
   }
   const here = new Set(Object.keys(out.catalogs));
   out.left = [...new Set([...(local.left || []), ...(Array.isArray(incoming.left) ? incoming.left.filter((a) => typeof a === 'string') : [])])].filter((a) => !here.has(a));
-  // A seal remembered on this device is never swapped for one from a file.
-  for (const [id, keys] of Object.entries(isObj(incoming.seals) ? incoming.seals : {})) if (!out.pins[id] && Array.isArray(keys) && keys.every((k) => typeof k === 'string')) out.pins[id] = keys;
-  if (isObj(incoming.next_seals)) {
-    out.recovery = { ...(local.recovery || {}) };
-    for (const [id, keys] of Object.entries(incoming.next_seals)) if (!out.recovery[id] && out.pins[id] && String(out.pins[id]) === String((incoming.seals || {})[id])) out.recovery[id] = keys;
-  }
   for (const [a, spot] of objects(incoming.spots)) if (!out.anchors[a] && typeof spot.entry === 'string') out.anchors[a] = spot;
   const gifts = [...(local.gifts || []), ...(Array.isArray(incoming.gifts) ? incoming.gifts : [])].filter((g) => isObj(g) && https(g.link));
   if (gifts.length) out.gifts = [...new Map(gifts.map((g) => [g.link, g])).values()].slice(0, 50);

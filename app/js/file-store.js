@@ -9,10 +9,13 @@
 //
 // Each copy: { address, text, at (saved, ms), size (bytes), novel? (the followed address it belongs to),
 //              entry? (chapter id), ...extra (e.g. updated and hash for older-chapter files) }
+//
+// The same database keeps the app's chapter lists (lists.js): notes about novels, not copies of files, so
+// they don't count as saved copies and "Free up space" leaves them alone.
 
 export const LEGACY_PREFIX = 'osr.file:';
 const DB_NAME = 'serial-reader';
-const DB_VERSION = 1;
+const DB_VERSION = 2; // 2: the lists, and finding a novel's copies without reading all of them
 const encoder = new TextEncoder();
 export const byteSize = (text) => encoder.encode(text).length;
 
@@ -22,8 +25,10 @@ const isQuotaError = (e) => Boolean(e && (e.name === 'QuotaExceededError' || e.n
 
 export function memoryBackend() {
   const map = new Map();
+  const lists = new Map();
   return {
     kind: 'memory',
+    lists: { all: async () => [...lists], put: async (key, text) => void lists.set(key, text), remove: async (key) => void lists.delete(key) },
     async get(address) {
       return map.get(address);
     },
@@ -35,6 +40,9 @@ export function memoryBackend() {
     },
     async infos() {
       return [...map.values()].map(({ text, ...info }) => info);
+    },
+    async infosOf(novel) {
+      return [...map.values()].filter((r) => r.novel === novel).map(({ text, ...info }) => info);
     },
   };
 }
@@ -49,6 +57,25 @@ function idbBackend(db) {
     });
   return {
     kind: 'device',
+    lists: {
+      async all() {
+        const tx = db.transaction('lists', 'readonly');
+        const keys = tx.objectStore('lists').getAllKeys();
+        const texts = tx.objectStore('lists').getAll();
+        await done(tx);
+        return keys.result.map((k, i) => [k, texts.result[i]]);
+      },
+      async put(key, text) {
+        const tx = db.transaction('lists', 'readwrite');
+        tx.objectStore('lists').put(text, key);
+        await done(tx);
+      },
+      async remove(key) {
+        const tx = db.transaction('lists', 'readwrite');
+        tx.objectStore('lists').delete(key);
+        await done(tx);
+      },
+    },
     async get(address) {
       const tx = db.transaction(['texts', 'info'], 'readonly');
       const t = tx.objectStore('texts').get(address);
@@ -77,6 +104,12 @@ function idbBackend(db) {
       await done(tx);
       return all.result || [];
     },
+    async infosOf(novel) {
+      const tx = db.transaction('info', 'readonly');
+      const all = tx.objectStore('info').index('novel').getAll(novel);
+      await done(tx);
+      return all.result || [];
+    },
   };
 }
 
@@ -98,7 +131,9 @@ export function openDeviceBackend({ idb = typeof indexedDB !== 'undefined' ? ind
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains('texts')) db.createObjectStore('texts', { keyPath: 'address' });
-      if (!db.objectStoreNames.contains('info')) db.createObjectStore('info', { keyPath: 'address' });
+      const info = db.objectStoreNames.contains('info') ? req.transaction.objectStore('info') : db.createObjectStore('info', { keyPath: 'address' });
+      if (!info.indexNames.contains('novel')) info.createIndex('novel', 'novel');
+      if (!db.objectStoreNames.contains('lists')) db.createObjectStore('lists');
     };
     req.onsuccess = () => {
       const db = req.result;
@@ -144,6 +179,7 @@ export function createFileStore({ backend, legacy = null, now = () => Date.now()
 
   const store = {
     ready,
+    lists: ready.then((b) => b.lists),
     async kind() {
       return (await ready).kind;
     },
@@ -185,23 +221,23 @@ export function createFileStore({ backend, legacy = null, now = () => Date.now()
       }
     },
 
-    // Descriptions of every copy (no texts).
-    async list() {
+    // Descriptions of every copy, or of one novel's (no texts).
+    async list(novel) {
       const b = await ready;
       let infos = [];
       try {
-        infos = await b.infos();
+        infos = await (novel ? b.infosOf(novel) : b.infos());
       } catch {
         /* treat as empty */
       }
       const seen = new Set(infos.map((i) => i.address));
-      for (const m of [pending, overflow]) for (const [a, { text, ...info }] of m) if (!seen.has(a)) infos.push(info);
+      for (const m of [pending, overflow]) for (const [a, { text, ...info }] of m) if (!seen.has(a) && (!novel || info.novel === novel)) infos.push(info);
       return infos;
     },
 
-    // Remove every copy whose description matches; returns { count, bytes } freed.
-    async removeWhere(match) {
-      const gone = (await store.list()).filter(match);
+    // Remove every copy (or only one novel's) whose description matches; returns { count, bytes } freed.
+    async removeWhere(match, novel) {
+      const gone = (await store.list(novel)).filter(match);
       if (gone.length) await store.forget(gone.map((i) => i.address));
       return { count: gone.length, bytes: gone.reduce((n, i) => n + (i.size || 0), 0) };
     },

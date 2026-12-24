@@ -42,3 +42,21 @@ export function withDefaults(fetched) {
   const all = { ...DEFAULT_CONFIG, ...own };
   return { ...all, ...withAccounts({ accounts: 'accounts' in own || !('providers' in own) ? all.accounts : undefined, providers: all.providers }) };
 }
+
+// The last config.json seen, so that starting the app doesn't wait for the network. {} = this host has none.
+const KEY = 'osr.config';
+export function lastConfig(storage = globalThis.localStorage) {
+  try {
+    return JSON.parse(storage.getItem(KEY));
+  } catch {
+    return null;
+  }
+}
+export function rememberConfig(config, storage = globalThis.localStorage) {
+  try {
+    storage.setItem(KEY, JSON.stringify(config || {}));
+  } catch {
+    /* storage blocked: asked again next time */
+  }
+  return config;
+}

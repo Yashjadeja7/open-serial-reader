@@ -294,7 +294,7 @@ function lint(text) {
   lines.forEach((line, i) => {
     const n = i + 1;
     if (isSceneBreak(line) && !QUOTE.test(line)) {
-      if (line !== '* * *') add('error', n, `Scene break must be written exactly "* * *" (found "${line.trim()}")`);
+      if (line !== '* * *') add('warning', n, `Scene breaks are best written "* * *" (found "${line.trim()}"). Apps accept both`);
     }
     if (/^ {0,3}#{4,}[ \t]/.test(line)) add('warning', n, 'Only headings # to ### are supported; this line will show as plain text');
     if (/<\/?[a-zA-Z][^>]*>/.test(line)) add('warning', n, 'HTML tags are not supported and will show as plain text');

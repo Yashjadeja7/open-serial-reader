@@ -31,18 +31,19 @@ const FOLLOW_SCHEME = 'web+openserial:';
 const followLink = (address) => FOLLOW_SCHEME + address;
 function parseFollowLink(link) {
   if (!link.startsWith(FOLLOW_SCHEME)) return null;
-  const rest = decodeURIComponent(link.slice(FOLLOW_SCHEME.length));
   try {
-    const u = new URL(rest);
-    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+    const rest = link.slice(FOLLOW_SCHEME.length);
+    const u = new URL(/^https?%3a/i.test(rest) ? decodeURIComponent(rest) : rest); // some browsers pass the address on encoded
+    const testing = u.protocol === 'http:' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname); // core 1.3.1
+    return u.protocol === 'https:' || testing ? u.href : null;
   } catch {
     return null;
   }
 }
 
 // A link may end in the tag of the place it was posted: https://saltlantern.example/?from=newsletter on the
-// novel's page, #from=newsletter on a Follow link or novel address (community §6.5). Apps take it off before
-// saving or sharing the address. Answers { link, campaign }; campaign is undefined when there is none.
+// novel's page, #from=newsletter on a Follow link or novel address (community 6.5). Answers { link, campaign }:
+// the link without its tag, and the tag. Anything after "from" that can't be a tag is left alone.
 const CAMPAIGN = /^[a-z0-9][a-z0-9-]{0,31}$/;
 function takeCampaign(link) {
   const prefix = link.startsWith(FOLLOW_SCHEME) ? FOLLOW_SCHEME : '';
@@ -51,7 +52,7 @@ function takeCampaign(link) {
   const take = (text) => {
     const params = new URLSearchParams(text);
     const tag = params.get('from');
-    if (tag === null) return null;
+    if (tag === null || !CAMPAIGN.test(tag)) return null;
     params.delete('from');
     return { tag, rest: params.toString() };
   };
@@ -62,7 +63,7 @@ function takeCampaign(link) {
     if (found) url.hash = found.rest;
   }
   if (!found) return { link, campaign: undefined };
-  return { link: prefix + url.href, campaign: CAMPAIGN.test(found.tag) ? found.tag : undefined };
+  return { link: prefix + url.href, campaign: found.tag };
 }
 
 // Quotes from locked chapters are kept short, to protect the author's paid work.

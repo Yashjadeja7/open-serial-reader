@@ -1,21 +1,20 @@
 // The novel page (app-maker step 2) with its chapter list (step 3), and the author profile.
 
 import { h, clear, externalLink, contactLink, toast, didNotLoad } from './dom.js';
-import { state, now, link, go, message, updateLibrary, saveLocalState, getNovel, setPreview, placeOf, isUnchecked, UNCHECKED_WARNING } from './app.js';
+import { state, now, link, go, message, updateLibrary, saveLocalState, getNovel, setPreview, placeOf, isUnchecked, trustSeal, noticeKeys, seenOf, setList, UNCHECKED_WARNING } from './app.js';
 import * as L from './library.js';
-import { kindWords, ratingInfo, statusLabel, roleLabel, linkType, relLabel, textDirection, groupByVolume, inReadingOrder, entryLabel, isLocked, minutesFor, WORDS_PER_MINUTE, isVerifiedBy, translationIsOfficial, chapterCount as countChapters, licenseInWords, copiesInWords, rightsContact, nextToCome, neighbours } from './novel.js';
+import { kindWords, ratingInfo, statusLabel, roleLabel, linkType, relLabel, textDirection, groupByVolume, inReadingOrder, entryLabel, isLocked, minutesFor, WORDS_PER_MINUTE, longTime, isVerifiedBy, translationIsOfficial, chapterCount as countChapters, licenseInWords, copiesInWords, rightsContact, nextToCome, neighbours } from './novel.js';
 import { shelfPicker, marksCount } from './views-marks.js';
 import { reviewsSection } from './views-reviews.js';
-import { getProfile, getFile, loadNotice, acceptSeal } from './service.js';
+import { getProfile, getFile, loadNotice } from './service.js';
 import { PRACTICE_KEY } from './permanence.js';
 import { nextWords, scheduleWords, madeWords, aiWords } from './author-says.js';
 import { followedNote } from './views-saved.js';
-import { toNetwork, parseJson } from './net.js';
+import { toNetwork, parseJson, isAllowedAddress } from './net.js';
 import { buildText } from './text-view.js';
 import { shareLink } from './lib/share.js';
-import { moveBanner, handleMove } from './views-library.js';
+import { loadingView, problemView, adultGate, share, REMOVED_WORDS, moveBanner, handleMove } from './view-parts.js';
 import { coverImage, tint } from './covers.js';
-import { longTime } from './stories.js';
 import { openSheet, closeSheet } from './sheet.js';
 import { icon } from './icons.js';
 import { offlinePanel } from './views-storage.js';
@@ -33,63 +32,27 @@ const resolve = (l, base) => {
   }
 };
 
-// Loading skeletons: grey shapes where the content will be, instead of a plain "Loading…".
-export function loadingView(root, kind = 'novel') {
-  const lines = (n) => Array.from({ length: n }, (_, i) => h('div', { class: `sk sk-line${i % 3 === 2 ? ' short' : ''}` }));
-  const shape =
-    kind === 'reading'
-      ? h('div', { class: 'skeleton reading' }, h('div', { class: 'sk sk-line short' }), h('div', { class: 'sk sk-title' }), ...lines(12))
-      : h('div', { class: 'skeleton' }, h('div', { class: 'sk-row' }, h('div', { class: 'sk sk-cover' }), h('div', {}, h('div', { class: 'sk sk-title' }), ...lines(4))), ...lines(6));
-  clear(root, h('div', { 'aria-busy': 'true', 'aria-live': 'polite' }, h('span', { class: 'visually-hidden' }, 'Loading'), shape));
-}
-
-export function problemView(root, code, extra) {
-  const retry = ['fetch-failed', 'network', 'not-found', 'archive-missing', 'seal-broken'].includes(code);
-  clear(
-    root,
-    h(
-      'div',
-      { class: 'empty' },
-      icon('info'),
-      h('p', { class: 'problem', role: 'alert' }, message(code)),
-      extra || null,
-      h('p', { class: 'button-row centred' }, retry ? h('button', { type: 'button', class: 'primary', onclick: () => window.dispatchEvent(new HashChangeEvent('hashchange')) }, 'Try again') : null, h('a', { class: 'button', href: link('library') }, 'Back to your Library')),
-    ),
-  );
-}
-
-// Adult novels (and unknown ratings) stay hidden unless the reader opted in (core 6.2).
-export function adultGate(root, onShow) {
-  clear(
-    root,
-    h(
-      'div',
-      { class: 'empty' },
-      icon('lock'),
-      h('h1', {}, 'For adults only'),
-      h('p', {}, "This story is marked 18+, or has a rating this app doesn't know."),
-      h('button', { type: 'button', class: 'primary', onclick: () => { state.settings.showAdult = true; import('./app.js').then((m) => m.updateSettings({ showAdult: true })); onShow(); } }, 'Show stories for adults'),
-      ' ',
-      h('a', { class: 'button', href: link('home') }, 'Go back'),
-    ),
-  );
-}
-
-export async function renderNovel(root, params) {
+// given: a newer version of what is on the screen already, with what the reader had seen before they came.
+export async function renderNovel(root, params, given = null) {
   const address = params.a;
   if (!address) return problemView(root, 'unsupported-link');
-  loadingView(root);
+  if (!given) loadingView(root);
   // The novel page is the full chapter list, so older chapters (archives) load here (core 5.5).
   // Background checks for new chapters only read the main file.
-  const loaded = await getNovel(address, { withArchives: true });
+  // What's on this device shows at once; if the author's site has something newer, the page is drawn again.
+  let shownTab = () => params.tab;
+  let seenBefore = given ? given.seenBefore : seenOf(address);
+  const onFresh = (loaded) => root.isConnected && renderNovel(root, { ...params, tab: shownTab() }, { loaded, seenBefore });
+  const loaded = given ? given.loaded : await getNovel(address, { withArchives: true, inSteps: true, onFresh });
+  if (!root.isConnected) return; // the reader has gone elsewhere meanwhile
   if (loaded.error) return problemView(root, loaded.error);
   if (loaded.moved) handleMove(address, loaded.moved);
-  else if (state.local.moves[address]) {
+  else if (state.local.moves[address] && !loaded.saved && !loaded.fromCache) {
     delete state.local.moves[address];
     saveLocalState();
   }
   const d = loaded.data;
-  if (loaded.gone) return goneView(root, address, d);
+  if (loaded.gone) return goneView(root, address, d, loaded);
   if (ratingInfo(d.rating).adult && !state.settings.showAdult) return adultGate(root, () => renderNovel(root, params));
 
   const words = kindWords(d.kind);
@@ -99,12 +62,12 @@ export async function renderNovel(root, params) {
   const dir = textDirection(d);
 
   // "New" badges compare with what the reader saw last time; then remember what they see now.
-  const seenBefore = state.local.seen[address];
-  state.local.seen[address] = L.updateSeen(seenBefore, loaded.entries.all);
-  saveLocalState();
-  const isNew = (e) => follow && !L.isRead(follow, e) && (seenBefore ? !seenBefore.ids.includes(e.id) : follow.followed && Date.parse(e.published) > Date.parse(follow.followed));
+  // (Not while older chapters are still on their way: they'd all look new.)
+  if (!loaded.archivesComing) setList(address, { seen: L.updateSeen(seenOf(address), loaded.entries.all) });
+  const seenIds = seenBefore && new Set(seenBefore.ids);
+  const isNew = (e) => follow && !loaded.archivesComing && !L.isRead(follow, e) && (seenIds ? !seenIds.has(e.id) : follow.followed && Date.parse(e.published) > Date.parse(follow.followed));
 
-  const redraw = () => renderNovel(root, params);
+  const redraw = () => renderNovel(root, { ...params, tab: shownTab() });
   const followButton = h(
     'button',
     {
@@ -126,13 +89,12 @@ export async function renderNovel(root, params) {
     following ? 'Following' : 'Follow',
   );
 
-  const verified = await verifiedAuthors(base, d, loaded.preview);
   const progress = placeOf(address);
   // On from where they are: the same chapter, or the one after it once it's finished.
   const placeEntry = progress ? loaded.entries.chapters.find((c) => c.id === progress.entry) : null;
   const finished = placeEntry && follow && L.isRead(follow, placeEntry) && progress.position >= 0.9;
-  const startEntry = finished ? neighbours(loaded.entries.chapters, placeEntry.id).next : placeEntry;
-  const firstReadable = loaded.entries.chapters[0];
+  const startEntry = finished ? neighbours(loaded.entries.chapters, placeEntry.id).next : placeEntry || (loaded.archivesComing && progress ? { id: progress.entry, number: progress.number } : null);
+  const firstReadable = loaded.entries.chapters[0] || loaded.archivesComing;
   const reader = loaded.privateCopy && loaded.privateCopy.data && loaded.privateCopy.data.reader;
   const coverSrc = d.cover ? resolve(d.cover, base) : null;
 
@@ -164,7 +126,7 @@ export async function renderNovel(root, params) {
         { class: 'novel-info' },
         h('h1', {}, d.title),
         d.subtitle ? h('p', { class: 'subtitle' }, d.subtitle) : null,
-        authorsLine(address, d, verified),
+        authorsLine(address, d, base, loaded.preview),
         factsRow(loaded, words),
         reader ? supporterLine(reader, reader.subscription ? managePage(d, loaded.fetchedAddress || address) : null) : null,
         h(
@@ -193,6 +155,7 @@ export async function renderNovel(root, params) {
     ],
     params.tab,
   );
+  shownTab = tabs.current;
   new MutationObserver(() => tabs.refresh()).observe(reviews, { attributes: true, attributeFilter: ['hidden'] });
 
   const note = justFollowed;
@@ -246,7 +209,7 @@ function factsRow(loaded, words) {
   const total = loaded.entries.chapters.reduce((sum, c) => sum + (c.word_count || 0), 0);
   const facts = [
     n ? [String(n), n === 1 ? words.one : words.many] : null,
-    total >= WORDS_PER_MINUTE ? [longTime(minutesFor(total)), 'to read'] : null,
+    total >= WORDS_PER_MINUTE && !loaded.archivesComing ? [longTime(minutesFor(total)), 'to read'] : null,
     ratingInfo(d.rating).label ? [ratingInfo(d.rating).label, 'rating'] : null,
     statusLabel(d.status) ? [statusLabel(d.status), 'status'] : null,
   ].filter(Boolean);
@@ -287,7 +250,7 @@ function tabbed(sections, wanted) {
     refresh();
   }
   refresh();
-  return { el: h('div', {}, bar, all.map((t) => t.panel)), refresh };
+  return { el: h('div', {}, bar, all.map((t) => t.panel)), refresh, current: () => current };
 }
 
 function aboutTab(address, d, base, loaded, follow, words) {
@@ -347,7 +310,9 @@ export function rightsSection(d, stolen) {
 }
 const LICENSE_UNSAID = licenseInWords({ id: 'all-rights-reserved' }).text; // copyright is automatic
 
-function goneView(root, address, d) {
+function goneView(root, address, d, loaded) {
+  const words = kindWords(d.kind);
+  const here = inReadingOrder(loaded.entries);
   const following = L.isFollowing(state.lib, address);
   clear(
     root,
@@ -356,7 +321,8 @@ function goneView(root, address, d) {
       { class: 'card' },
       h('h1', {}, d.title || 'Novel'),
       h('p', {}, message('gone')),
-      h('p', { class: 'muted' }, 'Chapters you saved on this device stay readable.'),
+      here.length ? h('p', { class: 'muted' }, 'You can still read what is saved on this device:') : null,
+      here.length ? h('ol', { class: 'chapter-list' }, here.map((c) => h('li', {}, h('a', { href: link('read', { a: address, e: c.id }) }, h('span', { class: 'num' }, typeof c.number === 'number' && !c.label ? String(c.number) : ''), h('span', { class: 'title' }, c.label ? `${entryLabel(c, words)}: ${c.title}` : c.title))))) : null,
       following ? h('button', { type: 'button', onclick: () => { updateLibrary((lib) => L.unfollow(lib, address, { now: now() })); go('library'); } }, 'Remove from Library') : null,
     ),
   );
@@ -396,22 +362,29 @@ function restoreRow(loaded) {
 // judge (4.3). What isn't what was sealed is never shown: this is the copy from before (service.js).
 function sealQuestion(loaded, redraw) {
   const seal = loaded.signature;
-  if (!seal || !['failed', 'changed'].includes(seal.state)) return null;
+  if (!seal || !['failed', 'changed', 'missing'].includes(seal.state)) return null;
   if (seal.state === 'failed') return h('p', { class: 'warning', role: 'alert' }, seal.reason === 'signature-mismatch' ? 'This was changed after it was sealed.' : 'The seal now on this novel isn’t its author’s.', ' You’re seeing the last copy that was in order, saved on this device.');
-  const key = loaded.data.id || loaded.address;
+  const key = loaded.address;
+  const last = loaded.kept ? ' Until then you’re seeing the last copy that had the old one, saved on this device.' : '';
   const accept = () => {
-    acceptSeal(state.local, loaded.data, loaded.fetchedAddress, seal.publicKey);
-    saveLocalState();
-    state.novels.delete(loaded.address);
-    toast('OK. We’ll go by the new seal from now on.');
+    trustSeal(loaded.address, seal.publicKey || null);
+    toast(seal.publicKey ? 'OK. We’ll go by the new seal from now on.' : 'OK. This novel goes on without a seal.');
     redraw();
   };
+  if (seal.state === 'missing')
+    return h(
+      'div',
+      { class: 'warning seal-question', role: 'alert' },
+      h('p', {}, h('strong', {}, 'This novel had a seal before. Now it has none.')),
+      h('p', {}, `The author may have changed how they publish. It can also mean that someone else now has this address.${loaded.kept ? ' You’re seeing the last copy that had its seal, saved on this device.' : ''}`),
+      h('div', { class: 'button-row' }, h('button', { type: 'button', onclick: accept }, 'Go on without a seal')),
+    );
   if ((state.local.leftSeals || {})[key] === seal.publicKey) return h('p', { class: 'warning small' }, 'This novel has another seal than before. ', h('button', { type: 'button', class: 'link-button', onclick: accept }, 'It’s still them'));
   return h(
     'div',
     { class: 'warning seal-question', role: 'alert' },
     h('p', {}, h('strong', {}, 'Is this still the same author?')),
-    h('p', {}, 'This novel has another seal than last time. Authors get a new one when they lose the old one. It can also mean that someone else now has this address. If you’re not sure, look for news from the author somewhere else.'),
+    h('p', {}, 'This novel has another seal than last time. Authors get a new one when they lose the old one. It can also mean that someone else now has this address. If you’re not sure, look for news from the author somewhere else.' + last),
     h(
       'div',
       { class: 'button-row' },
@@ -425,43 +398,28 @@ function sealQuestion(loaded, redraw) {
   );
 }
 
-async function verifiedAuthors(address, d, preview) {
-  const out = new Map();
-  for (const a of d.authors || []) {
-    if (!a || !a.profile) continue;
-    const profileAddress = resolve(a.profile, address);
-    const p = profileAddress ? await getProfile(profileAddress) : null;
-    if (p && !p.error) out.set(a, { address: p.address, ok: preview || isVerifiedBy(address, a, p.address, p.profile) });
-  }
-  return out;
-}
-
-function authorsLine(address, d, verified) {
-  const authors = (d.authors || []).filter((a) => a && a.name);
+// Who wrote it, with links to their own pages. Whether those pages list this story (core 8.2) is looked up
+// afterwards. Both files pointing at each other is the normal case, so then nothing is said: a story whose
+// author's own page doesn't know it is the one to notice.
+function authorsLine(address, d, base, preview) {
+  const authors = (Array.isArray(d.authors) ? d.authors : []).filter((a) => a && a.name);
   if (!authors.length) return null;
   return h(
     'p',
     { class: 'authors' },
     authors.map((a, i) => {
-      const v = verified.get(a);
+      const page = a.profile ? resolve(a.profile, base) : null;
       const role = roleLabel(a.role);
-      return [
-        i ? ', ' : '',
-        v ? h('a', { href: link('author', { a: v.address }) }, a.name) : a.name,
-        role ? ` (${role})` : '',
-        // Both files point at each other (core 8.2): the normal case, so nothing is said. A story that
-        // names an author whose own page doesn't know it is the one to notice.
-        v && !v.ok ? h('span', { class: 'muted small' }, ' (their page doesn’t list this story)') : '',
-      ];
+      const doubt = h('span', { class: 'muted small' });
+      if (page && !preview)
+        getProfile(page, { recent: true }).then((p) => {
+          if (p.error) return;
+          if (!isVerifiedBy(base, a, p.address, p.profile)) doubt.textContent = ' (their page doesn’t list this story)';
+          noticeKeys(address, p);
+        });
+      return [i ? ', ' : '', page && isAllowedAddress(page) ? h('a', { href: link('author', { a: page }) }, a.name) : a.name, role ? ` (${role})` : '', doubt];
     }),
   );
-}
-
-export function share(address, title) {
-  // A share link is always the public page plus #entry=…: never a personal link (readers 10.1.2).
-  if (navigator.share) navigator.share({ title, url: address }).catch(() => {});
-  else if (navigator.clipboard) navigator.clipboard.writeText(address).then(() => toast('Link copied'), () => prompt('Copy this link', address));
-  else prompt('Copy this link', address);
 }
 
 // Notices are news, not chapters (core 3.3). The latest one shows above the chapters while it's fresh.
@@ -482,7 +440,6 @@ function newsSection(loaded) {
 
 const shortDate = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
-export const REMOVED_WORDS = 'The author took this out of the story. You keep it because you bought it.';
 
 const LONG_LIST = 40;
 const FIRST_SHOWN = 25;
@@ -492,6 +449,7 @@ function chapterList(address, loaded, words, follow, isNew, params, next) {
   const d = loaded.data;
   // With any the author removed that this reader bought, in their old place (monetization 6.9).
   const chapters = inReadingOrder(loaded.entries);
+  if (loaded.archivesComing) return h('div', { class: 'skeleton', 'aria-busy': 'true' }, Array.from({ length: 8 }, () => h('div', { class: 'sk sk-line' })));
   if (!chapters.length) return h('p', { class: 'muted' }, `No ${words.many} yet.`);
   const groups = groupByVolume(chapters, d.volumes || []);
   const missing = !loaded.archivesLoaded && d.archives && d.archives.length;

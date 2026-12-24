@@ -4,7 +4,7 @@
 //     installed apps). Elsewhere the app can only look while it's open, and says so.
 //   - The number of new chapters goes on the app icon (Badging API) where the browser allows it.
 
-import { state, updateSettings } from './app.js';
+import { state, updateSettings, metaEntries, seenOf } from './app.js';
 import { followedNovels } from './library.js';
 import { toNetwork } from './net.js';
 import { watchList } from './alert-list.js';
@@ -32,7 +32,7 @@ async function readWatch() {
 export async function saveWatchList() {
   if (typeof caches === 'undefined' || !state.settings.alerts) return;
   try {
-    const list = watchList({ follows: followedNovels(state.lib), seen: state.local.seen, meta: state.local.meta, fetchAddress: toNetwork, previous: await readWatch(), settings: state.settings });
+    const list = watchList({ follows: followedNovels(state.lib), seenOf, entriesOf: metaEntries, meta: state.local.meta, fetchAddress: toNetwork, previous: await readWatch(), settings: state.settings });
     const cache = await caches.open(CACHE);
     await cache.put(new URL(WATCH, location.href).href, new Response(JSON.stringify(list), { headers: { 'Content-Type': 'application/json' } }));
   } catch {
@@ -109,7 +109,7 @@ export async function announceNew() {
     const m = state.local.meta[w.novel];
     if (!m) continue;
     const known = new Set(w.known || []);
-    const fresh = (m.entries || []).filter((e) => !known.has(e.id) && e.type !== 'notice' && !e.draft);
+    const fresh = metaEntries(w.novel).filter((e) => !known.has(e.id) && e.type !== 'notice' && !e.draft);
     if (!fresh.length) continue;
     const name = fresh[0].title || '';
     const body = fresh.length === 1 ? `New ${w.one}: ${name}` : `${fresh.length} new ${w.many}, starting with “${name}”`;

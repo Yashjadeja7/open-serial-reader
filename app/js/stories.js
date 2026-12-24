@@ -112,7 +112,6 @@ export function oneOfEach(items) {
 // ---------- how long a story takes ----------
 
 export const minutesOf = (item) => (typeof item.words === 'number' && item.words > 0 ? Math.max(1, Math.round(item.words / WORDS_PER_MINUTE)) : null);
-export const longTime = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`);
 
 // "How long have you got?"
 export const TIMES = [

@@ -1,7 +1,7 @@
 // Home: straight back into the story you're in the middle of, or one good story at a time if you're new.
 
 import { h, clear } from './dom.js';
-import { state, now, link, metaEntries, getNovel } from './app.js';
+import { state, now, link, metaEntries, seenOf, getNovel } from './app.js';
 import * as L from './library.js';
 import { byOrder, ratingInfo } from './novel.js';
 import { listSearch, topTags } from './catalogs.js';
@@ -150,7 +150,7 @@ export async function renderHome(root) {
   const follows = L.followedNovels(state.lib).filter((f) => !hiddenForRating(f.novel));
   const cont = onTheGo();
   const fresh = follows
-    .map((f) => ({ f, n: L.newEntries(f, metaEntries(f.novel), state.local.seen[f.novel]).filter((e) => e.type !== 'notice').length }))
+    .map((f) => ({ f, n: L.newEntries(f, metaEntries(f.novel), seenOf(f.novel)).filter((e) => e.type !== 'notice').length }))
     .filter((x) => x.n)
     .sort((a, b) => b.n - a.n);
   const browse = h('div', {}, h('div', { class: 'skeleton', 'aria-busy': 'true' }, cont.length ? null : h('div', { class: 'sk sk-hero' }), h('div', { class: 'sk-row' }, Array.from({ length: 4 }, () => h('div', { class: 'sk sk-cover' })))));

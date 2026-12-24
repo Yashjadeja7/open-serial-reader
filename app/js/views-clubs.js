@@ -7,7 +7,7 @@ import { state, link, go } from './app.js';
 import { loadStories, savedCatalogs, storiesIn } from './stories.js';
 import { bookCard, coverImage } from './covers.js';
 import { openSheet, closeSheet } from './sheet.js';
-import { share } from './views-novel.js';
+import { share } from './view-parts.js';
 import { forEveryone } from './club-shelves.js';
 import { REASONS } from './report.js';
 import * as C from './clubs.js';

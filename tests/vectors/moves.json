@@ -73,6 +73,27 @@
       "to": "https://new-host.example/novel.json",
       "seal": "none",
       "confirmed": false
+    },
+    {
+      "name": "another folder on the same site: nothing to prove",
+      "from": "https://a.example/old/novel.json",
+      "to": "https://a.example/new/novel.json",
+      "seal": "none",
+      "confirmed": true
+    },
+    {
+      "name": "on a shared host, inside the same @ folder",
+      "from": "https://host.example/@rhea/fox/novel.json",
+      "to": "https://host.example/@rhea/the-fox/novel.json",
+      "seal": "none",
+      "confirmed": true
+    },
+    {
+      "name": "on a shared host, into somebody else's @ folder",
+      "from": "https://host.example/@rhea/fox/novel.json",
+      "to": "https://host.example/@maya/fox/novel.json",
+      "seal": "none",
+      "confirmed": false
     }
   ],
   "chains": [

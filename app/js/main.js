@@ -2,13 +2,13 @@
 // service worker keeps all of it on the device after the first visit), so one file that doesn't arrive
 // takes away one screen, not the app.
 
-import { state, applySettings, currentRoute, updateSettings } from './app.js';
+import { state, applySettings, currentRoute, updateSettings, openLists } from './app.js';
 import { loadTestHosts } from './net.js';
 import { prepareFiles, loadSettings } from './store.js';
 import { startPwa, sharedLink, install, canInstall, onInstallChange } from './pwa.js';
 import { closeSheet } from './sheet.js';
 import { shownTheme, isDarkTheme } from './reading-settings.js';
-import { withDefaults } from './config.js';
+import { withDefaults, lastConfig, rememberConfig } from './config.js';
 import { writingDesk } from './preview.js';
 import { showKeptPictures } from './pictures.js';
 import { h, clear } from './dom.js';
@@ -77,7 +77,6 @@ async function show() {
     // Its words are in index.html; the parts with stories in them step aside if they can't be shown.
     return import('./views-welcome.js').then((m) => m.drawWelcome()).catch(() => document.querySelectorAll('.welcome [data-part]:not(p)').forEach((el) => el.closest('section').classList.add('no-picture')));
   }
-  import('./views-stats.js').then((m) => m.drawStreakChip(document.getElementById('streak')), () => {});
   for (const a of document.querySelectorAll('.app-nav a')) a.setAttribute('aria-current', a.dataset.route === TAB[route] ? 'page' : 'false');
   const [load, name] = routeOf(route);
   // Every screen draws into an element of its own: a slow one that finishes after the reader has moved
@@ -101,6 +100,7 @@ async function show() {
   if (!screen.isConnected) return;
   if (route !== 'read') window.scrollTo(0, 0);
   root.focus({ preventScroll: true });
+  import('./views-stats.js').then((m) => m.drawStreakChip(document.getElementById('streak')), () => {});
 }
 
 async function start() {
@@ -119,11 +119,16 @@ async function start() {
   showKeptPictures(document);
   applySettings();
   prepareFiles(); // opens saved copies (and moves any an older version kept in localStorage)
-  // Settings from whoever hosts this copy of the app: config.json next to index.html, else the defaults (config.js).
-  state.config = withDefaults(await fetch('config.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  // Settings from whoever hosts this copy of the app: config.json next to index.html, else the defaults
+  // (config.js). After the first visit the app starts with the ones it had, and looks for changes meanwhile.
+  const asked = fetch('config.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then(rememberConfig, () => null);
+  const lists = openLists(); // what's known about the novels in the Library (lists.js)
+  const hosts = loadTestHosts();
+  state.config = withDefaults(lastConfig() ?? (await asked));
   const desk = writingDesk(state.config);
   for (const el of document.querySelectorAll('[data-desk]')) desk ? (el.href = desk) : el.closest('section').remove();
-  state.testHosts = await loadTestHosts();
+  state.testHosts = await hosts;
+  await lists;
   // Keep the look in step if the reader changes it in another tab.
   window.addEventListener('storage', (ev) => {
     if (ev.key !== 'osr.settings') return;
@@ -134,10 +139,6 @@ async function start() {
     if (changed.length) window.dispatchEvent(new CustomEvent('osr-settings', { detail: changed }));
   });
   window.addEventListener('hashchange', show);
-  // Library sync with the reader's account, if they signed in (readers §7). New things from other
-  // devices show on the Library at once; other screens pick them up next time they open.
-  import('./views-account.js').then((m) => m.startAccount(), () => {});
-  library().then((m) => m.startAlertChecks(), () => {});
   window.addEventListener('osr-synced', () => {
     if (['home', 'library', 'list'].includes(currentRoute().route)) show();
   });
@@ -147,7 +148,12 @@ async function start() {
     updateSettings({ theme: dark ? 'light' : 'dark' });
   });
   document.documentElement.dataset.ready = '1'; // (boot.js speaks up if this never happens)
-  show();
+  await show();
+  // What nobody waits for comes after the first screen: library sync with the reader's account, if they
+  // signed in (readers §7; new things from other devices show on the Library at once, and on other screens
+  // the next time they open), and looking for new chapters while the app stays open.
+  import('./views-account.js').then((m) => m.startAccount(), () => {});
+  library().then((m) => m.startAlertChecks(), () => {});
 }
 
 start();

@@ -2,9 +2,8 @@
 // seal says "the same person as before, and nothing changed on the way". It never says who that is.
 //   - hashes: "sha256-<base64>" of a file's exact bytes; a mismatch means damaged or altered (3.1)
 //   - signatures: novel.json.sig, made with the author's Ed25519 key from their profile (§4)
-//   - pinning: the first key we accept for a novel id is remembered by its bytes; later signatures
-//     must use a pinned key, unless the profile itself is signed by a pinned key, or by the recovery key
-//     remembered from before (planned change, 4.3)
+//   - pinning: the first key we accept for a novel is remembered; later signatures must use a remembered
+//     key, unless the author's profile itself is signed with one and names a new key (4.3.1)
 //   - no going back: never accept a copy older than one we've already seen (4.4)
 // Same rules as the reference tools/lib/integrity.js, which uses Node's crypto instead.
 
@@ -52,48 +51,50 @@ export const canCheckSeals = () =>
 // Anyone can make this seal, so it says nothing.
 export const PRACTICE_KEY = 'icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8';
 
-// bytes: the signed file's exact bytes. sig: the parsed .sig file. profile + profileAddress: the
-// author profile named in sig.key, as fetched. allowedProfiles: the novel's authors[].profile addresses.
-// pinned: public keys already trusted for this novel id (or undefined the first time).
+const forSigning = (k) => !k.use || k.use === 'sign';
+const readable = (sig) => Boolean(sig && sig.kind === 'signature' && sig.algorithm === 'ed25519');
+
+// The key this app remembers for the novel that made this seal, or null. When there is one, nothing else
+// is needed: not the author's page, which may be gone or in other hands by now (4.2, step 2).
+export async function rememberedKeyFor(bytes, sig, pinned) {
+  if (!readable(sig) || !pinned || !pinned.length || !(await canCheckSeals())) return null;
+  for (const k of pinned) if (await verifyEd25519(bytes, sig.signature, k)) return k;
+  return null;
+}
+
+// Checks a seal in the order of 4.2. bytes: the signed file's exact bytes. sig: the parsed .sig file.
+// profile + profileAddress: the author profile named in sig.key, as fetched. allowedProfiles: the novel's
+// authors[].profile addresses. pinned: the keys remembered for this novel (none the first time).
 // Returns { ok, reason, publicKey, unknown, keyChanged }.
 export async function verifySignature(bytes, sig, { profile, profileAddress, allowedProfiles = [], pinned }) {
   if (!sig || sig.kind !== 'signature') return { ok: false, reason: 'not-a-signature' };
   if (sig.algorithm !== 'ed25519') return { ok: false, unknown: true, reason: 'unknown-algorithm' }; // "can't check" is not "invalid" (4.6)
+  if (!(await canCheckSeals())) return { ok: false, unknown: true, reason: 'browser' };
+  const remembered = await rememberedKeyFor(bytes, sig, pinned);
+  if (remembered) return { ok: true, publicKey: remembered };
   const [profileUrl, keyId] = String(sig.key || '').split('#');
   if (!allowedProfiles.includes(profileUrl)) return { ok: false, reason: 'signer-not-an-author' };
   if (!profile) return { ok: false, unknown: true, reason: 'no-profile' }; // the author's page couldn't be reached
   if (profileAddress !== profileUrl) return { ok: false, reason: 'profile-mismatch' };
-  const key = (profile.keys || []).find((k) => k.id === keyId);
+  const key = (Array.isArray(profile.keys) ? profile.keys : []).find((k) => k && k.id === keyId);
   if (!key) return { ok: false, reason: 'key-missing' };
   if (key.type !== 'ed25519') return { ok: false, unknown: true, reason: 'unknown-key-type' };
-  if (key.revoked) return { ok: false, reason: 'key-revoked' };
-  if (!forSigning(key)) return { ok: false, reason: 'not-a-signing-key' }; // a recovery key never seals a novel (4.3)
-  if (!(await canCheckSeals())) return { ok: false, unknown: true, reason: 'browser' };
-  const fits = await verifyEd25519(bytes, sig.signature, key.public_key);
-  if (pinned && pinned.length && !pinned.includes(key.public_key)) return { ok: false, keyChanged: true, reason: 'key-changed', publicKey: key.public_key, fits };
-  if (!fits) return { ok: false, reason: 'signature-mismatch' };
+  if (!(await verifyEd25519(bytes, sig.signature, key.public_key))) return { ok: false, reason: 'signature-mismatch' };
+  if (key.revoked) return { ok: false, reason: 'key-revoked' }; // never trusted for the first time
+  if (!forSigning(key)) return { ok: false, reason: 'not-a-signing-key' };
+  if (pinned && pinned.length) return { ok: false, keyChanged: true, reason: 'key-changed', publicKey: key.public_key };
   return { ok: true, publicKey: key.public_key };
 }
 
-const forSigning = (k) => !k.use || k.use === 'sign';
-
-// The author changed their seal. May the app take the new one without asking (4.3)? Only when the
-// profile's own signature was made with a key it already trusts for this author: a pinned one, or a
-// recovery key remembered from before. Same rules as newKeysAccepted in the reference code.
-// Returns { ok, keys, recovery }: what to pin from now on, and the recovery keys to remember.
-export async function acceptedHandover(profileBytes, profileSig, profile, profileAddress, { pinned = [], recovery = [] } = {}) {
-  if (!profile || !profileSig || profileSig.kind !== 'signature' || profileSig.algorithm !== 'ed25519') return { ok: false };
-  if (String(profileSig.key || '').split('#')[0] !== profileAddress || !(await canCheckSeals())) return { ok: false };
-  const signedBy = async (keys) => {
-    for (const k of keys) if (await verifyEd25519(profileBytes, profileSig.signature, k)) return true;
-    return false;
-  };
-  const byRecovery = await signedBy(recovery);
-  if (!byRecovery && !(await signedBy(pinned))) return { ok: false };
-  const live = (Array.isArray(profile.keys) ? profile.keys : []).filter((k) => k && k.type === 'ed25519' && !k.revoked);
-  const spare = live.filter((k) => k.use === 'recovery').map((k) => k.public_key);
-  // A thief with the main key must not be able to throw out the recovery key: only it can do that.
-  return { ok: true, keys: live.filter(forSigning).map((k) => k.public_key), recovery: byRecovery ? spare : [...new Set([...recovery, ...spare])] };
+// The author changed keys. May the app take the new ones without asking (4.3.1)? Only when the profile's own
+// signature was made with a key it already remembers for this author, and the profile isn't an old one sent
+// again (4.4). Same rules as newKeysAccepted in the reference code. Returns { ok, keys }.
+export async function newKeysAccepted(profileBytes, sig, profile, profileAddress, { pinned = [], newest } = {}) {
+  if (!profile || !readable(sig) || String(sig.key || '').split('#')[0] !== profileAddress) return { ok: false };
+  if (newest && !(Date.parse(profile.updated) >= Date.parse(newest))) return { ok: false };
+  if (!(await rememberedKeyFor(profileBytes, sig, pinned))) return { ok: false };
+  const keys = (Array.isArray(profile.keys) ? profile.keys : []).filter((k) => k && k.type === 'ed25519' && !k.revoked && forSigning(k)).map((k) => k.public_key);
+  return keys.length ? { ok: true, keys } : { ok: false };
 }
 
 // No going back in time (4.4).
@@ -101,3 +102,5 @@ export function isOlderThanSeen(data, newestSeen) {
   if (!newestSeen || !data.updated) return false;
   return Date.parse(data.updated) < Date.parse(newestSeen);
 }
+// What to remember as the newest: a date more than a day ahead is a wrong clock, or a trick to block updates.
+export const newestSeen = (data, now = Date.now()) => (typeof data.updated === 'string' && Date.parse(data.updated) <= now + 86400000 ? data.updated : undefined);

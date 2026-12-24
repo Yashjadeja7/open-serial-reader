@@ -49,7 +49,7 @@ test('new to this device: "sealed"; after that: "same seal as last time"', async
   const s = await site(await newKey());
   const local = device();
   assert.equal(await state(s.at, local), 'first');
-  assert.deepEqual(local.pins[`urn:test:${s.host}`], [s.key.entry.public_key]);
+  assert.deepEqual(local.pins[s.at], [s.key.entry.public_key]);
   await s.write({ title: 'Fox, chapter two' });
   assert.equal(await state(s.at, local), 'same');
 });
@@ -62,15 +62,36 @@ test('no seal and none before: nothing is said. A web page answered in its place
   assert.equal(await state(s.at, device()), 'unsigned');
 });
 
-test('a seal that was there before and is gone, or can’t be checked just now: said, but the novel opens', async () => {
+// The first time something doesn't fit, the author may just be uploading (4.9). Later, it's said.
+const LATER = 11 * 60e3;
+
+test('a seal that was there before and is gone: the sealed copy stays, until the reader goes on without one (4.10)', async () => {
   const s = await site(await newKey());
   const local = device();
   await state(s.at, local);
-  await s.write({ title: 'New' }, { sealed: false });
-  assert.equal(await state(s.at, local), 'unknown');
+  await s.write({ title: 'No seal' }, { sealed: false });
+  let r = await loadNovel(s.at, { local });
+  assert.deepEqual([r.data.title, r.kept, r.signature.state, r.signature.reason], ['Fox', true, 'unknown', 'waiting']);
+  r = await loadNovel(s.at, { local, now: Date.now() + LATER });
+  assert.deepEqual([r.data.title, r.kept, r.signature.state], ['Fox', true, 'missing']);
+  acceptSeal(local, s.at, null);
+  r = await loadNovel(s.at, { local });
+  assert.deepEqual([r.data.title, r.kept, r.signature.state], ['No seal', false, 'unsigned']);
+});
+
+test('a seal that can’t be checked just now: said, and a sealed copy isn’t replaced', async () => {
+  const s = await site(await newKey());
+  down.add(new URL(s.author).hostname);
+  assert.equal(await state(s.at, device()), 'unknown', 'new here, and the author’s page is away');
   const t = await site(await newKey());
+  const local = device();
+  await state(t.at, local);
   down.add(new URL(t.author).hostname);
-  assert.equal(await state(t.at, device()), 'unknown', 'the author’s page is away');
+  await t.write({ title: 'Fox, chapter two' });
+  assert.equal(await state(t.at, local), 'same', 'a remembered key needs no page');
+  await t.write({ title: 'Somebody else' }, { by: await newKey('new') });
+  const r = await loadNovel(t.at, { local });
+  assert.deepEqual([r.data.title, r.kept, r.signature.state], ['Fox, chapter two', true, 'unknown']);
 });
 
 test('changed after it was sealed: never shown; the last good copy is, and it isn’t overwritten', async () => {
@@ -79,13 +100,38 @@ test('changed after it was sealed: never shown; the last good copy is, and it is
   await state(s.at, local);
   await new Promise((r) => setTimeout(r, 5));
   web[s.at] = web[s.at].replace('Fox', 'Bought by someone else');
-  for (let i = 0; i < 2; i++) {
-    const r = await loadNovel(s.at, { local });
-    assert.deepEqual([r.data.title, r.kept, r.signature.state], ['Fox', true, 'failed']);
+  for (const [later, says] of [[0, 'unknown'], [LATER, 'failed']]) {
+    const r = await loadNovel(s.at, { local, now: Date.now() + later });
+    assert.deepEqual([r.data.title, r.kept, r.signature.state], ['Fox', true, says]);
   }
   await s.write({ title: 'Fox, mended', updated: '2026-12-02T00:00:00Z' });
   const back = await loadNovel(s.at, { local });
   assert.deepEqual([back.data.title, back.kept, back.signature.state], ['Fox, mended', false, 'same']);
+  assert.deepEqual(local.doubts, {}, 'and the doubt is forgotten');
+});
+
+test('an older file sent again, with its real seal: the newer copy stays (4.4)', async () => {
+  const s = await site(await newKey());
+  const local = device();
+  const old = [web[s.at], web[`${s.at}.sig`]];
+  await s.write({ title: 'Fox, chapter two', updated: '2026-12-05T00:00:00Z' });
+  await state(s.at, local);
+  await new Promise((r) => setTimeout(r, 5));
+  [web[s.at], web[`${s.at}.sig`]] = old;
+  const r = await loadNovel(s.at, { local });
+  assert.deepEqual([r.data.title, r.kept, r.signature.state], ['Fox, chapter two', true, 'same']);
+});
+
+test('410 or "gone" without the seal: the sealed copy stays. With it: taken down, and what is saved stays readable', async () => {
+  const s = await site(await newKey());
+  const local = device();
+  await state(s.at, local);
+  await s.write({ gone: true }, { sealed: false });
+  let r = await loadNovel(s.at, { local });
+  assert.deepEqual([r.gone, r.kept, r.data.title], [undefined, true, 'Fox']);
+  await s.write({ gone: true });
+  r = await loadNovel(s.at, { local });
+  assert.deepEqual([r.gone, r.data.title], [true, 'Fox']);
 });
 
 test('changed, and never seen here before: not opened at all', async () => {
@@ -107,11 +153,11 @@ test('another seal than before is the reader’s to judge; "it’s still them" s
   const local = device();
   await state(s.at, local);
   const next = await newKey();
-  await s.write({ title: 'Fox' }, { by: next, keys: [next.entry] });
+  await s.write({ title: 'Fox?' }, { by: next, keys: [next.entry] });
   const r = await loadNovel(s.at, { local });
   assert.equal(r.signature.state, 'changed');
-  assert.deepEqual(local.pins[r.data.id], [s.key.entry.public_key], 'nothing changes until they say so');
-  acceptSeal(local, r.data, r.fetchedAddress, r.signature.publicKey);
+  assert.deepEqual([local.pins[s.at], r.kept, r.data.title], [[s.key.entry.public_key], true, 'Fox'], 'nothing changes until they say so');
+  acceptSeal(local, s.at, r.signature.publicKey);
   assert.equal(await state(s.at, local), 'same');
 });
 
@@ -120,24 +166,10 @@ test('a new seal the old one vouches for needs no question', async () => {
   const local = device();
   await state(s.at, local);
   const next = await newKey('second');
-  await s.write({ title: 'Fox' }, { by: next, keys: [{ ...s.key.entry, revoked: '2026-12-02T00:00:00Z' }, next.entry] });
+  await s.write({ title: 'Fox, by a new key' }, { by: next, keys: [{ ...s.key.entry, revoked: '2026-12-02T00:00:00Z' }, next.entry] });
   web[`${s.author}.sig`] = await sealOf(web[s.author], s.author, s.key);
   assert.equal(await state(s.at, local), 'same');
-  assert.deepEqual(local.pins[`urn:test:${s.host}`], [next.entry.public_key]);
-});
-
-test('a lost seal: the spare key remembered from before vouches for the new one; an unknown one can’t', async () => {
-  for (const remembered of [true, false]) {
-    const spare = await newKey('spare', { use: 'recovery' });
-    const s = await site(await newKey());
-    if (remembered) s.profile([s.key.entry, spare.entry]);
-    const local = device();
-    await state(s.at, local);
-    const next = await newKey('second');
-    await s.write({}, { by: next, keys: [next.entry, spare.entry] });
-    web[`${s.author}.sig`] = await sealOf(web[s.author], s.author, spare);
-    assert.equal(await state(s.at, local), remembered ? 'same' : 'changed');
-  }
+  assert.deepEqual(local.pins[s.at], [next.entry.public_key]);
 });
 
 test('a move is followed by itself only with a proof the old host can’t make: the same seal, or the author’s page', async () => {
@@ -163,6 +195,7 @@ test('a move is followed by itself only with a proof the old host can’t make: 
   web[t.at] = JSON.stringify({ ...JSON.parse(web[t.at]), moved_to: theirs, authors: [{ name: 'Rhea', profile: page }] });
   r = await loadNovel(t.at, { local: mine });
   assert.equal(r.moved.confirmed, false, 'a page the old address names only now proves nothing');
+  assert.equal(r.kept, true);
   assert.equal(r.signature.state, 'changed');
 
   // The author's own page, known before the move, lists the new address.
@@ -176,10 +209,10 @@ test('a move is followed by itself only with a proof the old host can’t make: 
   assert.equal((await loadNovel(u.at, { local: third })).moved.confirmed, true);
 });
 
-test('offline: the saved copy opens, and nothing is said about its seal', async () => {
+test('offline: the saved copy opens, with the seal it had', async () => {
   const s = await site(await newKey());
   const local = device();
   await state(s.at, local);
   down.add(new URL(s.at).hostname);
-  assert.equal(await state(s.at, local), 'offline');
+  assert.equal(await state(s.at, local), 'same');
 });

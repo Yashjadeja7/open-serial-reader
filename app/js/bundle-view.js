@@ -3,7 +3,7 @@
 // peer-to-peer: the file checks itself, so it doesn't matter who passed it on.
 
 import { h, clear, toast } from './dom.js';
-import { state, go, saveLocalState, setPreview, UNCHECKED_WARNING } from './app.js';
+import { state, go, saveLocalState, setPreview, keysOf, UNCHECKED_WARNING } from './app.js';
 import { collectPublicFiles, verifyCopy, readPreview } from './copies.js';
 import { readZip, writeZip } from './zip.js';
 import { getProfile } from './service.js';
@@ -48,7 +48,7 @@ function keep(result, { preview = false } = {}) {
   const extra = preview ? { novel: result.address, preview: true } : { novel: result.address };
   for (const [rel, bytes] of result.accepted) {
     const address = new URL(rel, dir).href;
-    if (/\.(json|md|sig)$/.test(rel)) cacheFile(address, dec.decode(bytes), extra);
+    if (/\.(json|md|sig)$/.test(rel)) cacheFile(address, dec.decode(bytes), rel === 'novel.json' && result.how === 'signature' ? { ...extra, seal: 'first' } : extra);
     else {
       const picture = pictureData(rel, bytes);
       if (picture) cacheFile(address, picture, { ...extra, picture: true });
@@ -61,7 +61,7 @@ function keep(result, { preview = false } = {}) {
   saveLocalState();
 }
 
-const check = (files) => verifyCopy(files, { local: state.local, getProfile, trusted: async (address) => ((await cachedFile(address)) || {}).text || null });
+const check = (files) => verifyCopy(files, { local: state.local, keysFor: keysOf, getProfile, trusted: async (address) => ((await cachedFile(address)) || {}).text || null });
 
 // Open a novel file the reader chose (or a writing desk sent, with preview: true).
 // onOpened() / onFailed(reason) say how it ended, for the writing desk.

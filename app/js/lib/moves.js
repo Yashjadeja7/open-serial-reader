@@ -4,13 +4,23 @@
 //
 // Whoever breaks into the old host controls everything it says: `moved_to`, `moved_from`, redirects,
 // and even which author profile the old file names. So the proof has to come from somewhere else.
+// Inside one site there is nothing to prove: whoever moves a folder there already runs the place.
 const originOf = (u) => { try { return new URL(u).origin; } catch { return null; } };
+// What one author controls: a host, or on a shared host one @ folder (core 13.1.6).
+const homeOf = (u) => {
+  try {
+    const { origin, pathname } = new URL(u);
+    const m = /^\/(?:@|%40)([^/]+)(?:\/|$)/i.exec(pathname);
+    return m ? `${origin}/@${m[1].toLowerCase()}/` : `${origin}/`;
+  } catch { return null; }
+};
 const MAX_MOVES = 5;
 
 // from: the address the reader follows. to: where the novel says it went.
 // seal: 'pinned' if the file at the new address is signed by a key the app had already pinned for this novel.
 // profile: the author's profile, fetched from the address the app knew BEFORE the move was announced.
 function moveConfirmed({ from, to, seal, profile }) {
+  if (homeOf(from) && homeOf(from) === homeOf(to)) return { confirmed: true, by: 'same-site' };
   if (seal === 'pinned') return { confirmed: true, by: 'seal' };
   if (profile && originOf(profile.self) && originOf(profile.self) !== originOf(from) && (profile.novels || []).includes(to)) return { confirmed: true, by: 'profile' };
   return { confirmed: false };
@@ -31,4 +41,4 @@ function finalAddress(start, next) {
   return null;
 }
 
-export { moveConfirmed, finalAddress, MAX_MOVES };
+export { moveConfirmed, finalAddress, homeOf, MAX_MOVES };

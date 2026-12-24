@@ -1,5 +1,5 @@
 {
-  "about": "Links readers paste, tap and share (spec/3-readers.md §10, spec/4-community.md §6.5). \"share\": the link an app makes. \"open\": what an app finds in a link. \"campaign\": taking the tag off a link before saving it.",
+  "about": "Links readers paste, tap and share (spec/3-readers.md §10, spec/4-community.md §6). \"share\": the link an app makes. \"open\": what an app finds in a link. \"campaign\": taking the tag off a link before saving it.",
   "share": [
     {
       "name": "the novel: its web page",
@@ -84,6 +84,16 @@
       "name": "a Follow link to something that isn't a web address is refused",
       "link": "web+openserial:javascript:alert(1)",
       "address": null
+    },
+    {
+      "name": "a Follow link without https is refused",
+      "link": "web+openserial:http://a.example/novel.json",
+      "address": null
+    },
+    {
+      "name": "an address with an encoded part in it stays as it is",
+      "link": "web+openserial:https://a.example/50%25/novel.json",
+      "address": "https://a.example/50%25/novel.json"
     }
   ],
   "campaign": [
@@ -112,9 +122,9 @@
       "campaign": "newsletter"
     },
     {
-      "name": "a tag that could be about one person isn't a tag, but it still goes",
-      "link": "https://a.example/?from=Maya@example.com",
-      "saved": "https://a.example/"
+      "name": "something that can't be a tag is left alone: it belongs to the website",
+      "link": "https://a.example/?from=2024/11",
+      "saved": "https://a.example/?from=2024/11"
     },
     {
       "name": "no tag",

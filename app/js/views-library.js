@@ -4,13 +4,14 @@ import { saveWatchList, showBadge, announceNew } from './alerts.js';
 import * as T from './library-tools.js';
 import { h, clear, toast, domainOf, didNotLoad } from './dom.js';
 import { icon } from './icons.js';
-import { state, now, link, go, currentRoute, message, updateLibrary, updateSettings, saveLocalState, getNovel, metaEntries } from './app.js';
+import { moveBanner, handleMove } from './view-parts.js';
+import { state, now, link, go, currentRoute, message, updateLibrary, updateSettings, saveLocalState, getNovel, metaEntries, seenOf } from './app.js';
 import * as L from './library.js';
 import { openLink } from './open-link.js';
 import { parseGiftLink, connectAddresses } from './connect.js';
 import { startTrip } from './views-connect.js';
 import { canCheck, afterCheck } from './checker.js';
-import { parseJson, toNetwork } from './net.js';
+import { parseJson, toNetwork, eachOf } from './net.js';
 import { getProfile, getFile } from './service.js';
 import { shelvesSection, marksCount } from './views-marks.js';
 import { rememberedCover, novelTitle, sectionHead } from './covers.js';
@@ -188,8 +189,8 @@ async function checkFollowed(force) {
     return force ? !c || c.status !== 'gone' : canCheck(c, t) || !state.local.meta[f.novel];
   });
   let changed = false;
-  for (const f of due) {
-    if (!force && !canCheck(state.local.checks[f.novel], t) && state.local.meta[f.novel]) continue;
+  await eachOf(due, async (f) => {
+    if (!force && !canCheck(state.local.checks[f.novel], t) && state.local.meta[f.novel]) return;
     const loaded = await getNovel(f.novel, { fresh: true });
     const res = loaded.error ? { ok: false, status: loaded.status || (loaded.error === 'gone' ? 410 : 0) } : { ok: !loaded.fromCache, status: loaded.fromCache ? 0 : 200 };
     state.local.checks[f.novel] = afterCheck(state.local.checks[f.novel], res, t, loaded.data);
@@ -198,14 +199,14 @@ async function checkFollowed(force) {
     // The saved place is in an older chapter: load the archives (cached unless they changed) to name it.
     if (!loaded.error && f.progress && !metaEntries(f.novel).some((e) => e.id === f.progress.entry) && loaded.data.archives) await getNovel(f.novel, { withArchives: true });
     changed = true;
-  }
+  });
   // Followed authors: new novels in their profile (readers 3.3).
-  for (const a of (state.lib.authors || []).filter((x) => !x.unfollowed)) {
+  await eachOf((state.lib.authors || []).filter((x) => !x.unfollowed), async (a) => {
     const key = 'author:' + a.profile;
-    if (!force && !canCheck(state.local.checks[key], t)) continue;
+    if (!force && !canCheck(state.local.checks[key], t)) return;
     const p = await getProfile(a.profile);
     state.local.checks[key] = afterCheck(state.local.checks[key], p.error ? { ok: false, status: p.status || 0 } : { ok: true, status: 200 }, t);
-    if (p.error) continue;
+    if (p.error) return;
     const known = state.local.authorNovels[a.profile];
     const novels = p.profile.novels || [];
     if (!known) state.local.authorNovels[a.profile] = { seen: novels, fresh: [] };
@@ -214,7 +215,7 @@ async function checkFollowed(force) {
       state.local.authorNovels[a.profile] = { seen: [...new Set([...known.seen, ...fresh])], fresh: [...new Set([...(known.fresh || []), ...fresh])], name: p.profile.name };
     }
     changed = true;
-  }
+  });
   saveLocalState();
   if (changed) await announceNew().catch(() => {});
   saveWatchList();
@@ -226,17 +227,6 @@ export function startAlertChecks() {
   setInterval(() => {
     if (state.settings.alerts && document.visibilityState === 'hidden') checkFollowed(false);
   }, 30 * 60e3);
-}
-
-export function handleMove(address, moved) {
-  if (moved.confirmed) {
-    // Confirmed by the author profile: switch the follow, keep progress (core 13.2.1, 13.2.4).
-    if (L.findFollow(state.lib, address)) updateLibrary((lib) => L.applyMove(lib, address, moved.to, { now: now() }));
-    delete state.local.moves[address];
-  } else {
-    state.local.moves[address] = moved; // ask the reader
-  }
-  saveLocalState();
 }
 
 // ---------- the Library ----------
@@ -254,7 +244,7 @@ function draw(root) {
   const unlocked = [];
   for (const f of follows) {
     const entries = metaEntries(f.novel);
-    const seen = state.local.seen[f.novel];
+    const seen = seenOf(f.novel);
     for (const e of L.newEntries(f, entries, seen)) fresh.push({ f, e });
     for (const e of L.unlockedEntries(f, entries, seen)) unlocked.push({ f, e });
   }
@@ -342,7 +332,7 @@ function newList(title, items, to, max = 4) {
 // Every followed novel, with search, sort, filters and a grid or list (library-tools.js).
 // Typing in the search redraws only the results, so the field keeps its focus.
 function followingSection(follows) {
-  const rows = follows.map((f) => ({ f, row: T.libraryRow(f, state.local.meta[f.novel], metaEntries(f.novel), state.local.seen[f.novel]) }));
+  const rows = follows.map((f) => ({ f, row: T.libraryRow(f, state.local.meta[f.novel], metaEntries(f.novel), seenOf(f.novel)) }));
   const s = () => state.settings; // read fresh: updateSettings replaces the object
   let query = '';
   const tools = rows.length >= 3;
@@ -417,22 +407,6 @@ function dismissAuthorNews(n, root) {
   v.fresh = (v.fresh || []).filter((x) => x !== n.novel);
   saveLocalState();
   draw(root);
-}
-
-export function moveBanner(address, redraw) {
-  const m = state.local.moves[address];
-  if (!m) return null;
-  const to = new URL(m.to);
-  const host = to.hostname === new URL(address).hostname ? to.hostname + to.pathname.replace(/\/[^/]*$/, '/') : to.hostname;
-  return h(
-    'div',
-    { class: 'banner', role: 'alert' },
-    h('p', {}, `"${m.title || novelTitle(address)}" says it moved to ${host}. Follow it there?`),
-    h('p', { class: 'muted small' }, "We couldn't confirm this move with the author's profile, so we're asking you first."),
-    h('button', { type: 'button', class: 'primary', onclick: () => { updateLibrary((lib) => L.applyMove(lib, address, m.to, { now: now() })); delete state.local.moves[address]; saveLocalState(); state.novels.delete(address); redraw(); } }, 'Yes, follow it there'),
-    ' ',
-    h('button', { type: 'button', onclick: () => { delete state.local.moves[address]; state.local.moveDeclined = { ...(state.local.moveDeclined || {}), [address]: m.to }; saveLocalState(); redraw(); } }, 'No, keep the old address'),
-  );
 }
 
 export { checkFollowed };

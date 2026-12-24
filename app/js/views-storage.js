@@ -4,7 +4,7 @@
 import { icon } from './icons.js';
 import { thisDevice } from './device.js';
 import { h, clear, toast } from './dom.js';
-import { state } from './app.js';
+import { state, metaEntries } from './app.js';
 import * as L from './library.js';
 import { savedFiles, removeFiles, filesKeptIn } from './store.js';
 import { usageSummary, formatBytes } from './file-store.js';
@@ -25,7 +25,7 @@ async function askToKeep() {
 function isFinished(novel, entryId) {
   const f = L.findFollow(state.lib, novel);
   if (!f) return false;
-  const e = ((state.local.meta[novel] || {}).entries || []).find((x) => x.id === entryId);
+  const e = metaEntries(novel).find((x) => x.id === entryId);
   return Boolean(e && L.isRead(f, e));
 }
 
@@ -39,7 +39,7 @@ export function offlinePanel(address, loaded, words) {
   let controller = null;
 
   async function draw() {
-    const infos = await savedFiles();
+    const infos = await savedFiles(address);
     const have = savedCount(chapters, infos);
     if (controller) return;
     if (have >= total) {
@@ -63,7 +63,7 @@ export function offlinePanel(address, loaded, words) {
     const bar = h('span', { class: 'progress', role: 'progressbar', 'aria-label': 'Saving for offline', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0' }, h('span'));
     const status = h('span', { class: 'muted small', 'aria-live': 'polite' }, 'Starting…');
     clear(box, h('span', { class: 'offline-progress' }, bar, status), h('button', { type: 'button', class: 'link-button small', onclick: () => controller.abort() }, 'Stop'));
-    const result = await saveNovelOffline(address, chapters, await savedFiles(), {
+    const result = await saveNovelOffline(address, chapters, await savedFiles(address), {
       signal: controller.signal,
       onProgress: (done, all) => {
         const pct = all ? Math.round((done / all) * 100) : 100;
@@ -80,7 +80,7 @@ export function offlinePanel(address, loaded, words) {
 
   async function remove() {
     const addresses = new Set(savableChapters(chapters).map((c) => c.contentAddress));
-    const freed = await removeFiles((i) => addresses.has(i.address) && !i.owned);
+    const freed = await removeFiles((i) => addresses.has(i.address) && !i.owned, address);
     toast(`Removed. ${formatBytes(freed.bytes)} freed.`);
     draw();
   }

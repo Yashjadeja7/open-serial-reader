@@ -18,7 +18,7 @@ export function findPanel(address, loaded, words) {
 
   async function savedTexts() {
     if (texts) return texts;
-    const have = new Set((await savedFiles()).map((i) => i.address));
+    const have = new Set((await savedFiles(address)).map((i) => i.address));
     const out = [];
     for (const entry of all) {
       if (!have.has(entry.contentAddress)) continue;

@@ -2,13 +2,13 @@
 // read-aloud, reading position, "read" marks, share links, and every unlock option for locked chapters.
 
 import { h, clear, domainOf, toast } from './dom.js';
-import { state, now, link, go, message, updateLibrary, updateSettings, saveLocalState, getNovel, placeOf, isUnchecked, UNCHECKED_WARNING } from './app.js';
+import { state, now, link, go, message, updateLibrary, updateSettings, saveLocalState, getNovel, metaEntries, placeOf, isUnchecked, UNCHECKED_WARNING } from './app.js';
 import * as L from './library.js';
 import { kindWords, ratingInfo, textDirection, entryLabel, labelAbove, inReadingOrder, neighbours, nextAfterDeleted, isLocked, unknownAccess, notePosition, recapFor, upNext, nextToCome, minutesFor, WORDS_PER_MINUTE } from './novel.js';
 import { enhanceChapter } from './views-marks.js';
 import { reviewsSection } from './views-reviews.js';
 import * as M from './marks.js';
-import { loadChapterText } from './service.js';
+import { loadChapterText, textMark } from './service.js';
 import { toNetwork } from './net.js';
 import { buildText, buildNote, speakableText } from './text-view.js';
 import { shareLink, quoteAllowed } from './lib/share.js';
@@ -19,7 +19,7 @@ import { findAll } from './find.js';
 import { openListenSheet, mediaControls, mediaState } from './views-listen.js';
 import { startCounting } from './views-stats.js';
 import { translateTool } from './views-translate.js';
-import { loadingView, problemView, adultGate, share, REMOVED_WORDS } from './views-novel.js';
+import { loadingView, problemView, adultGate, share, REMOVED_WORDS } from './view-parts.js';
 import { openSheet, closeSheet, sheetOptions, sheetOpen } from './sheet.js';
 import { readingControls } from './views-display.js';
 import { createPager } from './pager.js';
@@ -36,35 +36,59 @@ import { tint } from './covers.js';
 import { canFullScreen, isFullScreen, toggleFullScreen, canKeepScreenOn, keepScreenOn } from './screen.js';
 
 let active = null; // cleanup for the chapter on screen
+let latest = 0; // counts drawings, so a slow one stops when a newer one has begun
 
 export function leaveReader() {
   if (active) active();
   active = null;
 }
 
-export async function renderReader(root, params) {
+// given: the novel as it was just loaded, when the chapter is drawn a second time.
+export async function renderReader(root, params, given = null) {
   leaveReader();
+  const run = ++latest;
+  const left = () => !root.isConnected || run !== latest; // the reader has gone elsewhere meanwhile
   const address = params.a;
-  loadingView(root, 'reading');
-  let loaded = await getNovel(address);
-  if (!root.isConnected) return; // the reader has gone elsewhere meanwhile
-  if (loaded.error) return problemView(root, loaded.error);
-  if (loaded.gone) return go('novel', { a: address });
-  if (ratingInfo(loaded.data.rating).adult && !state.settings.showAdult) return adultGate(root, () => renderReader(root, params));
+  if (!given) loadingView(root, 'reading');
+  const want = params.first ? { withArchives: true } : { need: params.e };
 
-  if (params.first && loaded.data.archives && !loaded.archivesLoaded) loaded = await getNovel(address, { withArchives: true });
-  let entry = params.first ? loaded.entries.chapters[0] : loaded.entries.all.find((e) => e.id === params.e);
-  if (!entry && loaded.data.archives && !loaded.archivesLoaded) {
-    loaded = await getNovel(address, { withArchives: true }); // an older chapter: load the archives
-    entry = loaded.entries.all.find((e) => e.id === params.e);
+  // What's on this device shows at once. Meanwhile the author's site is asked; the chapter is drawn again
+  // only if something about it changed (its text, its lock, the chapter after it).
+  let shown = null; // { entry, prev, next } once known
+  let busy = () => false; // reading aloud, or scrolling by itself: don't interrupt
+  let keepPlace = null; // once the text is on the screen
+  let news = null;
+  const redrawIfNeeded = () => {
+    if (!news || !shown || left() || news.error || busy()) return;
+    const entry = news.entries.all.find((e) => e.id === shown.entry.id);
+    const around = entry ? neighbours(news.entries.chapters, entry.id, entry) : {};
+    if (entry && what(entry) === what(shown.entry) && (around.prev || {}).id === (shown.prev || {}).id && (around.next || {}).id === (shown.next || {}).id && news.gone === shown.gone) return;
+    const e = shown.entry.id;
+    if (keepPlace) keepPlace();
+    renderReader(root, keepPlace ? { a: address, e, ok: params.ok } : { ...params, e, first: undefined }, news);
+  };
+  const what = (e) => [textMark(e), e.contentAddress, e.access, e.title].join('|');
+  const onFresh = (loaded) => ((news = loaded), redrawIfNeeded());
+
+  let loaded = given || (await getNovel(address, { ...want, onFresh }));
+  if (left()) return;
+  const find = () => (params.first ? loaded.entries.chapters[0] : loaded.entries.all.find((e) => e.id === params.e));
+  // Not in the saved copy: a chapter that came out since, or a link the reader just opened.
+  if (loaded.saved && !given && !find()) {
+    loaded = await getNovel(address, { ...want, fresh: true });
+    if (left()) return;
   }
+  if (loaded.error) return problemView(root, loaded.error);
+  if (ratingInfo(loaded.data.rating).adult && !state.settings.showAdult) return adultGate(root, () => renderReader(root, params));
+  const entry = find();
+  if (loaded.gone && !entry) return go('novel', { a: address });
   const words = kindWords(loaded.data.kind);
   if (!entry || (entry.type && !['chapter', 'extra', 'notice'].includes(entry.type))) {
     // The chapter was deleted while being read: move to the next one by number (core 3.2.4).
     // The number comes from the saved reading position (readers 3.4), or else from what this app saw before.
     const saved = placeOf(address);
     const fromPlace = saved && saved.entry === params.e ? saved.number : undefined;
-    const old = fromPlace ?? (((state.local.meta[address] || {}).entries || []).find((e) => e.id === params.e) || {}).number;
+    const old = fromPlace ?? (metaEntries(address).find((e) => e.id === params.e) || {}).number;
     const next = nextAfterDeleted(loaded.entries.chapters, old);
     if (next && params.e) {
       clear(root, h('div', { class: 'banner' }, h('p', {}, `That ${words.one} is no longer available. Taking you to the next one.`)));
@@ -77,8 +101,8 @@ export async function renderReader(root, params) {
   const d = loaded.data;
   const dir = textDirection(d);
   const { prev, next } = neighbours(loaded.entries.chapters, entry.id, entry);
-  const follow = L.findFollow(state.lib, address);
-  const shell = readerShell({ address, d, entry, words, prev, next, chapters: inReadingOrder(loaded.entries), follow, root, preview: loaded.preview });
+  shown = { entry, prev, next, gone: loaded.gone };
+  const shell = readerShell({ address, d, entry, words, prev, next, loaded, root, preview: loaded.preview });
   const page = shell.page;
   page.setAttribute('dir', dir);
   if (d.language) page.setAttribute('lang', d.language);
@@ -104,6 +128,7 @@ export async function renderReader(root, params) {
   // Locked: when it's free, and every way to read it now (monetization §3).
   if (!entry.contentAddress) {
     page.append(header, lockedPanel(address, d, entry, words, loaded.privateCopy && loaded.privateCopy.data && loaded.privateCopy.data.reader), navRow(address, prev, next, words));
+    redrawIfNeeded();
     return;
   }
 
@@ -114,9 +139,15 @@ export async function renderReader(root, params) {
     return;
   }
 
-  page.append(header, h('div', { class: 'skeleton' }, ...Array.from({ length: 8 }, (_, i) => h('div', { class: `sk sk-line${i % 3 === 2 ? ' short' : ''}` }))));
+  if (!given) page.append(header, h('div', { class: 'skeleton' }, ...Array.from({ length: 8 }, (_, i) => h('div', { class: `sk sk-line${i % 3 === 2 ? ' short' : ''}` }))));
   const got = await loadChapterText(entry, { novel: address });
-  if (!root.isConnected) return;
+  if (left()) return;
+  // The saved list may be older than the chapter online: ask once what's true now.
+  if (got.error && loaded.saved && !given) {
+    const now = await getNovel(address, { ...want, fresh: true });
+    if (left()) return;
+    if (!now.error && now.entries.all.some((e) => e.id === entry.id)) return renderReader(root, { ...params, e: entry.id, first: undefined }, now);
+  }
   if (got.error) {
     clear(page, header, h('p', { class: 'problem', role: 'alert' }, message(got.error)), navRow(address, prev, next, words));
     return;
@@ -242,7 +273,7 @@ export async function renderReader(root, params) {
   const translation = !mayTranslate(d) ? null : translateTool({ address, d, textEl: text, words, topBlock: () => text.querySelector(`[data-paragraph="${topSpot().paragraph}"]`), relayout: () => pager && pager.layout(), restored: () => marks && marks.repaint() });
 
   // "Up next" at the end of the chapter: one tap on, the way to unlock, or all caught up.
-  const nextCard = upNextCard({ address, d, entry, next, words, chapters: loaded.entries.chapters, entries: loaded.entries.all, preview: loaded.preview });
+  const nextCard = upNextCard({ address, d, entry, next, words, chapters: loaded.entries.chapters, complete: loaded.archivesLoaded, entries: loaded.entries.all, preview: loaded.preview });
 
   // The author's comments, with counts beside paragraphs (community §2). None if the novel has none.
   // A chapter the author removed is no longer public: no comments or reviews there (monetization 6.9).
@@ -256,7 +287,7 @@ export async function renderReader(root, params) {
       'div',
       { class: 'reader-tools' },
       narration && narration.url ? audioPlayer(narration.url, entry.source, `Recorded reading${narration.by ? ' by ' + narration.by : ''}`) : narration ? h('p', { class: 'muted small' }, 'A recorded reading comes with unlocking.') : null,
-      got.fromCache && isUnchecked(address) ? h('p', { class: 'warning small', role: 'note' }, UNCHECKED_WARNING) : got.fromCache && !loaded.preview ? h('p', { class: 'muted small' }, 'Reading the copy saved on this device.') : null,
+      isUnchecked(address) ? h('p', { class: 'warning small', role: 'note' }, UNCHECKED_WARNING) : got.fromCache && !loaded.preview ? h('p', { class: 'muted small' }, 'Reading the copy saved on this device.') : null,
       translation ? translation.button : null,
     ),
     translation ? translation.banner : null,
@@ -530,7 +561,7 @@ export async function renderReader(root, params) {
     counting.finished();
     const f = L.findFollow(state.lib, address);
     const before = Boolean(f && L.isRead(f, entry));
-    if (!before) updateLibrary((lib) => L.markRead(lib, address, entry, loaded.entries.chapters, { now: now(), title: d.title }), { reason: 'finished' });
+    if (!before) updateLibrary((lib) => L.markRead(lib, address, entry, loaded.entries.chapters, { now: now(), title: d.title, complete: loaded.archivesLoaded }), { reason: 'finished' });
     nextCard.finished(!before);
   }, { rootMargin: '100000px 0px 0px 0px' }); // or was passed in one jump (above the screen counts too)
 
@@ -572,9 +603,13 @@ export async function renderReader(root, params) {
     if (!pager) window.addEventListener('scroll', onScroll, { passive: true });
     for (const ev of ['wheel', 'touchmove', 'keydown']) window.addEventListener(ev, markMoved, { passive: true });
     observer.observe(end);
-    nextTimer = setTimeout(() => saveNext(address, next), 4000);
+    nextTimer = setTimeout(() => saveNext(address, next), 1500);
     if (takeListenOn(address, entry.id) && speechAvailable()) startListening({ fromTop: true });
   });
+
+  busy = () => speechBar.dataset.state !== 'stopped' || auto.state !== 'stopped';
+  keepPlace = savePosition;
+  redrawIfNeeded();
 
   let nextTimer;
   active = () => {
@@ -618,7 +653,7 @@ function scrollTopParagraph(text) {
 
 // The distraction-free frame around a chapter: slim top bar, progress line, bottom controls,
 // and the chapters / highlights panels (side columns on wide screens, drawers on small ones).
-function readerShell({ address, d, entry, words, prev, next, chapters, follow, root, preview }) {
+function readerShell({ address, d, entry, words, prev, next, loaded, root, preview }) {
   document.body.classList.add('reading');
   document.body.classList.remove('bars-hidden');
   const fill = h('span');
@@ -628,25 +663,20 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
 
   const panelHead = (title, panel) => h('div', { class: 'panel-head' }, h('h2', {}, title), h('button', { type: 'button', class: 'icon-button panel-close', 'aria-label': 'Close', onclick: () => closePanels() }, icon('x')));
 
-  // Chapters panel
-  let volume = null;
-  const tocItems = [];
-  for (const c of chapters) {
-    if (c.volume && c.volume !== volume) {
-      volume = c.volume;
-      const v = (d.volumes || []).find((x) => x.id === c.volume);
-      if (v) tocItems.push(h('li', { class: 'vol' }, v.title));
+  // Chapters panel: made when it's opened, around the chapter on screen. A novel can have thousands.
+  const contents = h('div', {});
+  const toc = h('aside', { class: 'side-panel toc', 'aria-label': words.Many }, panelHead(words.Many), h('p', { class: 'small' }, h('a', { href: link('novel', { a: address }) }, d.title)), contents);
+  async function openContents() {
+    if (!contents.childNodes.length) {
+      if (!loaded.archivesLoaded) {
+        clear(contents, h('p', { class: 'muted small' }, 'Opening…'));
+        const whole = await getNovel(address, { withArchives: true });
+        if (!whole.error) loaded = whole;
+      }
+      clear(contents, chapterList({ address, d, entry, words, chapters: inReadingOrder(loaded.entries) }));
     }
-    const read = follow && L.isRead(follow, c);
-    tocItems.push(
-      h(
-        'li',
-        { class: read ? 'read' : '' },
-        h('a', { href: link('read', { a: address, e: c.id }), 'aria-current': c.id === entry.id ? 'true' : null }, h('span', { class: 'num' }, c.label ? '' : typeof c.number === 'number' ? String(c.number) : ''), h('span', { class: 't' }, c.label ? `${c.label}: ${c.title}` : c.title, c.removed ? h('span', { class: 'muted small' }, ' (removed by the author)') : null), isLocked(c) && !c.contentAddress ? h('span', { role: 'img', 'aria-label': 'Locked' }, icon('lock')) : read ? h('span', { class: 'read-mark', role: 'img', 'aria-label': 'Read' }, icon('check')) : null),
-      ),
-    );
+    openPanel(toc);
   }
-  const toc = h('aside', { class: 'side-panel toc', 'aria-label': words.Many }, panelHead(words.Many), h('p', { class: 'small' }, h('a', { href: link('novel', { a: address }) }, d.title)), h('ol', { class: 'toc-list' }, tocItems));
 
   // Highlights and notes panel (filled once the chapter's marks are known)
   const marksBody = h('div', {});
@@ -686,7 +716,7 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
     h('a', { class: 'button icon-button', href: link('novel', { a: address }), 'aria-label': `Back to ${d.title}` }, icon('back')),
     h('a', { class: 'bar-title', href: link('novel', { a: address }) }, h('strong', {}, d.title), h('span', {}, preview ? h('b', { class: 'preview-word' }, 'Preview · ') : null, entryLabel(entry, words), minutesEl)),
     fullButton,
-    h('button', { type: 'button', class: 'icon-button panel-toggle', 'aria-label': words.Many, title: `${words.Many} (T)`, onclick: () => openPanel(toc) }, icon('list')),
+    h('button', { type: 'button', class: 'icon-button panel-toggle', 'aria-label': words.Many, title: `${words.Many} (T)`, onclick: () => openContents() }, icon('list')),
   );
 
   const display = h('button', { type: 'button', class: 'aa-button', 'aria-label': 'Text and display', title: 'Text and display', onclick: () => openSheet('Text and display', sheetOptions({ class: 'display-sheet' }), readingControls()) }, 'Aa');
@@ -711,7 +741,7 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
     setPageNumber(n, of) {
       pageFoot.textContent = of > 1 ? `${n} of ${of}` : '';
     },
-    openContents: () => openPanel(toc),
+    openContents,
     fillBottom({ speechBar, addBookmark, addNote, autoButton, shareSpot, shareEntry }) {
       const row = (name, words2, onclick) => h('button', { type: 'button', onclick }, icon(name), words2);
       const then = (fn) => () => (closeSheet(), fn());
@@ -788,6 +818,57 @@ function readerShell({ address, d, entry, words, prev, next, chapters, follow, r
   };
 }
 
+// The chapters around the one on screen, with buttons for the ones before and after.
+const LIST_STEP = 100;
+function chapterList({ address, d, entry, words, chapters }) {
+  const follow = L.findFollow(state.lib, address);
+  const at = Math.max(0, chapters.findIndex((c) => c.id === entry.id));
+  let from = Math.max(0, at - LIST_STEP);
+  let to = Math.min(chapters.length, at + LIST_STEP);
+  const list = h('ol', { class: 'toc-list' });
+  const row = (c) => {
+    const read = follow && L.isRead(follow, c);
+    return h(
+      'li',
+      { class: read ? 'read' : '' },
+      h('a', { href: link('read', { a: address, e: c.id }), 'aria-current': c.id === entry.id ? 'true' : null }, h('span', { class: 'num' }, c.label ? '' : typeof c.number === 'number' ? String(c.number) : ''), h('span', { class: 't' }, c.label ? `${c.label}: ${c.title}` : c.title, c.removed ? h('span', { class: 'muted small' }, ' (removed by the author)') : null), isLocked(c) && !c.contentAddress ? h('span', { role: 'img', 'aria-label': 'Locked' }, icon('lock')) : read ? h('span', { class: 'read-mark', role: 'img', 'aria-label': 'Read' }, icon('check')) : null),
+    );
+  };
+  const draw = () => {
+    const items = [];
+    if (from > 0) items.push(more(`Earlier ${words.many}`, () => (from = Math.max(0, from - LIST_STEP))));
+    let volume = from > 0 ? chapters[from - 1].volume : null;
+    for (const c of chapters.slice(from, to)) {
+      if (c.volume && c.volume !== volume) {
+        volume = c.volume;
+        const v = (d.volumes || []).find((x) => x.id === c.volume);
+        if (v) items.push(h('li', { class: 'vol' }, v.title));
+      }
+      items.push(row(c));
+    }
+    if (to < chapters.length) items.push(more(`Later ${words.many}`, () => (to = Math.min(chapters.length, to + LIST_STEP))));
+    clear(list, items);
+  };
+  // The list stays where it is on the screen while it grows.
+  const more = (label, grow) =>
+    h('li', {}, h('button', {
+      type: 'button',
+      class: 'toc-more',
+      onclick: () => {
+        const panel = list.closest('.side-panel');
+        const first = list.querySelector('a');
+        const before = first.getBoundingClientRect().top;
+        const href = first.getAttribute('href');
+        grow();
+        draw();
+        const same = [...list.querySelectorAll('a')].find((a) => a.getAttribute('href') === href);
+        if (panel && same) panel.scrollTop += same.getBoundingClientRect().top - before;
+      },
+    }, label));
+  draw();
+  return list;
+}
+
 function audioPlayer(url, base, label) {
   let address;
   try {
@@ -835,7 +916,7 @@ function showShortcuts(words) {
 }
 
 // The card at the end of a chapter. finished() is called once the end of the text has been seen.
-function upNextCard({ address, d, entry, next, words, chapters, entries, preview }) {
+function upNextCard({ address, d, entry, next, words, chapters, complete, entries, preview }) {
   const status = h('p', { class: 'up-next-done', 'aria-live': 'polite' });
   const what = upNext(next);
   const followRow = h('div', {});
@@ -848,7 +929,7 @@ function upNextCard({ address, d, entry, next, words, chapters, entries, preview
         type: 'button',
         onclick: () => {
           const t = now();
-          updateLibrary((lib) => L.markRead(L.follow(lib, address, { title: d.title, now: t }), address, entry, chapters, { now: t }), { reason: 'finished' });
+          updateLibrary((lib) => L.markRead(L.follow(lib, address, { title: d.title, now: t }), address, entry, chapters, { now: t, complete }), { reason: 'finished' });
           const note = followedNote(nextToCome(d, chapters, words));
           if (note) clear(noteRow, note);
           else toast('In your Library.');

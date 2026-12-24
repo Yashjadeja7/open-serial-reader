@@ -7,7 +7,7 @@
 
 import { icon } from './icons.js';
 import { h, clear, toast, didNotLoad } from './dom.js';
-import { state, now, link, go, updateLibrary, placeOf } from './app.js';
+import { state, now, link, go, updateLibrary, placeOf, metaEntries } from './app.js';
 import * as M from './marks.js';
 import { buildTextMap, offsetOf, pointsFor, blockAt } from './text-map.js';
 import { visibleTerms, findTermsInText, kindWords, labelAbove } from './novel.js';
@@ -385,7 +385,7 @@ export function enhanceChapter(ctx) {
 
 function entryName(address, id) {
   const m = state.local.meta[address] || {};
-  const e = (m.entries || []).find((x) => x.id === id);
+  const e = metaEntries(address).find((x) => x.id === id);
   if (!e) return 'A chapter';
   const words = kindWords(m.kind);
   return [labelAbove(e, words), e.title].filter(Boolean).join(': ');

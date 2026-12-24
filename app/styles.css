@@ -851,6 +851,7 @@ body.paged .reader-bottom { z-index: 40; }
 .toc-list .t { flex: 1; min-width: 0; }
 .toc-list .num { color: var(--muted); min-width: 2.2rem; font-variant-numeric: tabular-nums; font-size: 0.82rem; }
 .toc-list .read .t { color: var(--muted); }
+.toc-more { width: 100%; margin: 0.35rem 0; }
 .panel-backdrop { position: fixed; inset: 0; z-index: 49; background: rgb(0 0 0 / 0.35); }
 .panel-backdrop[hidden] { display: none; }
 .panel-marks { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }

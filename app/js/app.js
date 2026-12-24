@@ -3,9 +3,10 @@
 
 import { loadLibrary, saveLibrary, loadLocal, saveLocal, loadSettings, saveSettings, loadStatsRaw } from './store.js';
 import * as L from './library.js';
-import { loadNovel, setPreviewNovels } from './service.js';
+import { loadNovel, savedNovel, keepOwned, rememberedKeys, learnKeys, acceptSeal, setPreviewNovels } from './service.js';
+import { loadLists, hasList, entriesOf, setList, moveList } from './lists.js';
 import { kindWords } from './novel.js';
-import { canReuse } from './novel-cache.js';
+import { canReuse, hasEnough } from './novel-cache.js';
 import { afterCheck } from './checker.js';
 import { readingStyle, THEME_COLORS } from './reading-settings.js';
 import { withDefaults } from './config.js';
@@ -44,10 +45,38 @@ const libraryListeners = new Set();
 export const onLibraryChange = (fn) => libraryListeners.add(fn);
 export function updateLibrary(change, { reason = 'change', quiet = false } = {}) {
   state.lib = change(state.lib);
+  keysWithFollows();
   saveLibrary(state.lib);
   if (!quiet) for (const fn of libraryListeners) fn(reason);
 }
 export const saveLocalState = () => saveLocal(state.local);
+
+// The authors' keys this app remembers belong to the Library (permanence 4.3.2). A novel that was only
+// opened has no record there yet: its keys wait in local.pins and move over when it gets one.
+function keysWithFollows() {
+  for (const [address, keys] of Object.entries(state.local.pins)) {
+    const f = L.findFollow(state.lib, address);
+    if (!f) continue;
+    if (String(f.keys) !== String(keys)) state.lib = L.setKeys(state.lib, address, keys, { now: now() });
+    delete state.local.pins[address];
+  }
+}
+export const keysOf = (address) => rememberedKeys(state.local, L.findFollow(state.lib, address), address);
+// The reader's answer to "is this still the same author?": the new key, or null to go on without a seal.
+export function trustSeal(address, publicKey) {
+  acceptSeal(state.local, address, publicKey);
+  updateLibrary((lib) => lib);
+  saveLocalState();
+  state.novels.delete(address);
+}
+// The author's page was loaded: it may say that they have a new key (permanence 4.3.1).
+export async function noticeKeys(address, prof) {
+  const keys = await learnKeys(prof, keysOf(address), state.local);
+  if (!keys) return;
+  state.local.pins[address] = keys;
+  updateLibrary((lib) => lib);
+  saveLocalState();
+}
 
 // Where the reader is in a novel, followed or not. Previews keep their place apart from the Library.
 export const placeOf = (address) => (L.findFollow(state.lib, address) || {}).progress || state.local.places[address];
@@ -61,6 +90,16 @@ export const placeOf = (address) => (L.findFollow(state.lib, address) || {}).pro
     for (const a of moved.adopted) delete state.local.places[a];
     if (saveLibrary(state.lib)) saveLocal(state.local);
   }
+}
+// The chapter lists (lists.js), with those an older version kept in localStorage. Screens wait for this.
+export async function openLists() {
+  const old = {};
+  for (const [address, m] of Object.entries(state.local.meta)) if (Array.isArray(m.entries)) old[address] = { entries: m.entries, seen: (state.local.seen || {})[address] };
+  await loadLists(old);
+  if (!Object.keys(old).length) return;
+  for (const address of Object.keys(old)) delete state.local.meta[address].entries;
+  delete state.local.seen;
+  saveLocalState();
 }
 // Screens that care (the reading view, the Aa controls) listen for 'osr-settings' with the changed keys.
 export function updateSettings(change) {
@@ -140,13 +179,37 @@ export const message = (code) => MESSAGES[code] || 'Something went wrong.';
 
 // ---------- loading novels, remembering what the Library needs ----------
 
-// Reuses this tab's copy only briefly (see novel-cache.js), so new chapters and edits show up
-// when the reader opens the novel again. fresh: true always asks the host.
-export async function getNovel(address, { withArchives = false, fresh = false } = {}) {
+// Reuses this tab's copy only briefly (see novel-cache.js), so new chapters and edits show up when the
+// reader opens the novel again. fresh: true always asks the host and waits for the answer.
+//
+// need: the id of the one chapter a screen is about, so older chapters are loaded only if it's one of them.
+//
+// onFresh(loaded): for screens. They get what is on this device at once and draw it; meanwhile the host is
+// asked, and onFresh is called only if that changes what's on the screen. A novel that is new here comes in
+// two steps when it is long and the screen can use the first (inSteps): without its older chapters
+// (archivesComing), then all of it.
+export async function getNovel(address, { withArchives = false, need = null, fresh = false, inSteps = false, onFresh = null } = {}) {
   const have = state.novels.get(address);
-  if (canReuse(have, { withArchives, fresh })) return have;
+  const want = { withArchives, need };
+  if (canReuse(have, { ...want, fresh })) return have;
+  if (!onFresh || fresh) return ask(address, { ...want, have });
+  const here = have && hasEnough(have, want) ? have : await savedNovel(address, { local: state.local, follow: L.findFollow(state.lib, address), ...want });
+  if (here && hasEnough(here, want)) {
+    state.novels.set(address, here);
+    ask(address, { ...want, have: here }).then((loaded) => (loaded.error || (loaded.same && !loaded.fromCache) ? null : onFresh(loaded)));
+    return here;
+  }
+  if (!inSteps) return ask(address, want);
+  return new Promise((resolve) => {
+    let shown = false;
+    const onMain = (part) => ((shown = true), resolve(part));
+    ask(address, { ...want, onMain }).then((loaded) => (shown ? onFresh(loaded) : resolve(loaded)));
+  });
+}
+
+async function ask(address, { have = null, ...how }) {
   const follow = L.findFollow(state.lib, address);
-  const loaded = await loadNovel(address, { local: state.local, follow, withArchives });
+  const loaded = await loadNovel(address, { local: state.local, follow, have, ...how });
   if (!loaded.error) {
     loaded.loadedAt = Date.now();
     state.novels.set(address, loaded);
@@ -156,8 +219,11 @@ export async function getNovel(address, { withArchives = false, fresh = false } 
       // The author's own site answered, so a copy that couldn't be checked is now replaced by the real thing.
       if (state.local.unchecked && !loaded.kept) delete state.local.unchecked[address];
     }
-    rememberMeta(address, loaded);
+    if (!loaded.same || !hasList(address)) rememberMeta(address, loaded);
+    // What the reader bought is saved on this device straight away (monetization §8).
+    if (loaded.privateCopy && loaded.privateCopy.data && !loaded.privateCopy.fromCache) keepOwned(address, loaded.entries);
   }
+  if (state.local.pins[address] && follow) updateLibrary((lib) => lib);
   saveLocalState();
   return loaded;
 }
@@ -165,7 +231,6 @@ export async function getNovel(address, { withArchives = false, fresh = false } 
 // A small summary of each novel, so the Library home works offline and without re-downloading.
 export function rememberMeta(address, loaded) {
   const d = loaded.data;
-  const prev = state.local.meta[address] || {};
   state.local.meta[address] = {
     title: d.title,
     kind: d.kind,
@@ -180,32 +245,42 @@ export function rememberMeta(address, loaded) {
     // The next chapters the author promised, for the Library.
     upcoming: comingUp(d).slice(0, 5).map(({ published, type, number, id, access }) => ({ published, type, number, id, access })),
     status: d.status,
-    entries: loaded.entries
-      ? mergeEntrySummaries(prev.entries, loaded).map((e) => ({
-          id: e.id,
-          title: e.title,
-          label: e.label,
-          number: e.number,
-          type: e.type,
-          access: e.access,
-          published: e.published,
-          fromPrivate: e.fromPrivate || undefined,
-          contentAddress: e.contentAddress ? true : undefined,
-          draft: e.draft || undefined,
-          removed: e.removed || undefined,
-        }))
-      : prev.entries || [],
     words: kindWords(d.kind).Many,
   };
+  if (loaded.gone) return; // the list stays as it was: a chapter that was bought keeps its name
+  setList(address, {
+    entries: mergeEntrySummaries(entriesOf(address), loaded).map((e) => ({
+      id: e.id,
+      title: e.title,
+      label: e.label,
+      number: e.number,
+      type: e.type,
+      access: e.access,
+      published: e.published,
+      fromPrivate: e.fromPrivate || undefined,
+      contentAddress: e.contentAddress ? true : undefined,
+      draft: e.draft || undefined,
+      removed: e.removed || undefined,
+    })),
+  });
 }
 
 // Checks usually load only the main file; keep what we learned earlier from archives.
-function mergeEntrySummaries(prevEntries = [], loaded) {
+function mergeEntrySummaries(prevEntries, loaded) {
   const now = loaded.entries.all;
   if (loaded.archivesLoaded) return now;
   const ids = new Set(now.map((e) => e.id));
   return [...prevEntries.filter((e) => !ids.has(e.id) && e.type !== 'notice'), ...now];
 }
 
-// Entry shape the Library logic expects, from the summary.
-export const metaEntries = (address) => ((state.local.meta[address] || {}).entries || []).map((e) => ({ ...e, contentAddress: e.contentAddress ? 'yes' : null }));
+// The follow goes to the new address with everything that belongs to it (core 13.2.4).
+export function moveNovel(from, to) {
+  updateLibrary((lib) => L.applyMove(lib, from, to, { now: now() }));
+  moveList(from, to);
+  for (const notes of [state.local.meta, state.local.newest, state.local.known, state.local.anchors]) {
+    if (notes && notes[from] !== undefined && notes[to] === undefined) notes[to] = notes[from];
+    if (notes) delete notes[from];
+  }
+}
+
+export { hasList, setList, seenOf, entriesOf as metaEntries } from './lists.js';
