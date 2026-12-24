@@ -11,7 +11,7 @@ import * as M from './marks.js';
 import { loadChapterText, textMark } from './service.js';
 import { toNetwork } from './net.js';
 import { buildText, buildNote, speakableText } from './text-view.js';
-import { countWords } from './lib/serial-markdown.js';
+import { stats as textStats } from './lib/serial-markdown.js';
 import { shareLink, quoteAllowed } from './lib/share.js';
 import { unlockOptions } from './lib/offers.js';
 import { describeOption, formatDate, guessCurrency } from './money.js';
@@ -460,7 +460,7 @@ export async function renderReader(root, params, given = null) {
   }
 
   // ---------- reading position (readers 3.4), progress bar, minutes left ----------
-  const totalWords = entry.word_count || countWords(got.text);
+  const totalWords = entry.word_count || textStats(got.text).words;
   const paragraphs = () => text.querySelectorAll('[data-paragraph]');
   function fraction() {
     if (pager) return pager.fraction();

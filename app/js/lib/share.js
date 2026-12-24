@@ -42,7 +42,7 @@ function parseFollowLink(link) {
 }
 
 // A link may end in the tag of the place it was posted: https://saltlantern.example/?from=newsletter on the
-// novel's page, #from=newsletter on a Follow link or novel address (community 6.5). Answers { link, campaign }:
+// novel's page, #from=newsletter on a Follow link or novel address (community §6). Answers { link, campaign }:
 // the link without its tag, and the tag. Anything after "from" that can't be a tag is left alone.
 const CAMPAIGN = /^[a-z0-9][a-z0-9-]{0,31}$/;
 function takeCampaign(link) {
