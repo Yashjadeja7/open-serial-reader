@@ -3,8 +3,8 @@
 // peer-to-peer: the file checks itself, so it doesn't matter who passed it on.
 
 import { h, clear, toast } from './dom.js';
-import { state, go, saveLocalState, setPreview } from './app.js';
-import { collectPublicFiles, verifyCopy } from './copies.js';
+import { state, go, saveLocalState, setPreview, keysOf, UNCHECKED_WARNING } from './app.js';
+import { collectPublicFiles, verifyCopy, readPreview } from './copies.js';
 import { readZip, writeZip } from './zip.js';
 import { getProfile } from './service.js';
 import { cacheFile, cachedFile } from './store.js';
@@ -15,8 +15,8 @@ const dec = new TextDecoder('utf-8', { ignoreBOM: true });
 const COPY_MESSAGES = {
   'copy-no-novel': "This file doesn't contain a novel.",
   'copy-unsigned': "We can't check that this copy really comes from the author, so it isn't opened.",
-  'copy-signature-failed': "This copy has been changed since the author published it, so it isn't opened.",
-  'copy-key-changed': 'This copy doesn\'t seem to come from the same author as before, so it isn\'t opened.',
+  'copy-signature-failed': "This copy was changed after it was sealed, so it isn't opened.",
+  'copy-key-changed': "This copy has another seal than the story you've read before, so it isn't opened.",
   'copy-cannot-check': "This app can't check this copy yet.",
   'older-copy': 'This copy is older than a version you already have, so it isn\'t opened.',
   unreadable: "This file couldn't be read.",
@@ -32,8 +32,7 @@ const COPY_MESSAGES = {
 };
 const copyMessage = (code) => COPY_MESSAGES[code] || 'Something went wrong.';
 
-// The warning for copies that can't be checked (permanence 5.2.1a). Never call these genuine.
-export const UNCHECKED_WARNING = "We couldn't check this copy. It may have been changed.";
+// Why a copy couldn't be checked.
 const UNCHECKED_WHY = {
   unsigned: "The author didn't sign it, and you haven't read this novel before.",
   'no-profile': "Checking needs the author's page, which couldn't be reached, and the file doesn't include it.",
@@ -49,28 +48,20 @@ function keep(result, { preview = false } = {}) {
   const extra = preview ? { novel: result.address, preview: true } : { novel: result.address };
   for (const [rel, bytes] of result.accepted) {
     const address = new URL(rel, dir).href;
-    if (/\.(json|md|sig)$/.test(rel)) cacheFile(address, dec.decode(bytes), extra);
+    if (/\.(json|md|sig)$/.test(rel)) cacheFile(address, dec.decode(bytes), rel === 'novel.json' && result.how === 'signature' ? { ...extra, seal: 'first' } : extra);
     else {
       const picture = pictureData(rel, bytes);
       if (picture) cacheFile(address, picture, { ...extra, picture: true });
     }
   }
   state.local.unchecked = state.local.unchecked || {};
-  if (result.how === 'unchecked') state.local.unchecked[result.address] = true;
+  if (result.how === 'unchecked' && !preview) state.local.unchecked[result.address] = true;
   else delete state.local.unchecked[result.address];
   setPreview(result.address, preview); // also forgets this tab's loaded copy and saves
   saveLocalState();
 }
 
-export const isUnchecked = (address) => Boolean(state.local.unchecked && state.local.unchecked[address]);
-
-// A preview may replace an earlier preview of the same novel, and doesn't count as "the newest version
-// seen" (the author may never upload it), so the device's own copy isn't used to judge it.
-async function check(files, { preview = false } = {}) {
-  const local = preview ? { ...state.local, newest: { ...state.local.newest } } : state.local;
-  const trusted = preview ? async () => null : async (address) => ((await cachedFile(address)) || {}).text || null;
-  return verifyCopy(files, { local, getProfile, trusted });
-}
+const check = (files) => verifyCopy(files, { local: state.local, keysFor: keysOf, getProfile, trusted: async (address) => ((await cachedFile(address)) || {}).text || null });
 
 // Open a novel file the reader chose (or a writing desk sent, with preview: true).
 // onOpened() / onFailed(reason) say how it ended, for the writing desk.
@@ -86,7 +77,9 @@ export async function openBundleFile(file, status, { preview = false, onOpened =
   } catch (e) {
     return fail(copyMessage(e.message));
   }
-  const result = await check(files, { preview });
+  // A preview is the author looking at their own story: drafts, no seal yet and all. It opens as it is,
+  // with "Preview" on it, and never counts as something this device has checked.
+  const result = preview ? await readPreview(files) : await check(files);
   if (result.error) return fail(copyMessage(result.error));
   const open = () => {
     keep(result, { preview });
@@ -108,7 +101,7 @@ export async function openBundleFile(file, status, { preview = false, onOpened =
       ),
     );
   }
-  if (!preview) toast('Checked: this really is the author\'s novel. It\'s saved on this device.');
+  if (!preview) toast('Checked: nobody changed it since it was sealed. It’s saved on this device.');
   open();
 }
 
@@ -126,7 +119,7 @@ async function saveBundle(address, title, button) {
       URL.revokeObjectURL(a.href);
       a.remove();
     }, 1000);
-    toast(missing.length ? 'Saved, but a few parts couldn\'t be downloaded.' : 'Saved. You can read it offline or give the file to a friend.');
+    toast(missing.length ? 'Saved, but a few parts couldn\'t be downloaded.' : 'Saved.');
   } catch (e) {
     toast(copyMessage(e.message));
   }
@@ -164,16 +157,16 @@ export function bundleSection(address, loaded) {
   const mirrors = (copies.mirrors || []).filter((m) => /^https:\/\//.test(m));
   const p2p = (copies.p2p || []).filter((x) => typeof x === 'string');
   const status = h('p', { class: 'muted small', 'aria-live': 'polite' });
-  const saveButton = h('button', { type: 'button', onclick: (ev) => saveBundle(loaded.fetchedAddress, loaded.data.title, ev.currentTarget) }, 'Save a copy');
+  const saveButton = h('button', { type: 'button', onclick: (ev) => saveBundle(loaded.fetchedAddress, loaded.data.title, ev.currentTarget) }, 'Save the file');
   const readingCopy = state.local.readingCopy && state.local.readingCopy[address] && loaded.fromCache;
   // Folded away normally; open when the author's site is down, because that's when it matters.
   return h(
     'details',
     { class: 'fold copies', open: loaded.fromCache || null },
-    h('summary', {}, loaded.fromCache ? "The author's site is down" : 'Save as a file to share'),
+    h('summary', {}, loaded.fromCache ? "The author's site is down" : 'Advanced: a file to pass on'),
     readingCopy ? h('p', { class: 'signed' }, "You're reading a checked copy from another site.") : null,
     loaded.fromCache && !readingCopy && mirrors.length ? [h('p', {}, 'The author keeps backup copies on other sites. We can fetch one and check it for you.'), h('button', { type: 'button', class: 'primary', onclick: () => readFromMirror(address, mirrors, status) }, 'Get a backup copy')] : null,
-    h('p', {}, 'Save this novel as one file to read without internet, or to give to a friend. The author allows this.'),
+    h('p', {}, 'One file that opens in any app like this one, with its seal. The author allows readers to pass it on.'),
     saveButton,
     status,
     p2p.length ? h('p', { class: 'muted small' }, "Other readers also share copies of this novel. This app can't fetch those yet.") : null,

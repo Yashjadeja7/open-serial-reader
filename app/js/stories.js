@@ -7,7 +7,7 @@ import { loadCatalog, indexFrom } from './catalogs.js';
 import { getProfile } from './service.js';
 import { cacheFile, cachedFile } from './store.js';
 import { fetchFile, parseJson } from './net.js';
-import { WORDS_PER_MINUTE } from './novel.js';
+import { minutesFor } from './novel.js';
 
 const CATALOG_MESSAGES = {
   'not-a-link': "That doesn't look like a web link.",
@@ -111,8 +111,7 @@ export function oneOfEach(items) {
 
 // ---------- how long a story takes ----------
 
-export const minutesOf = (item) => (typeof item.words === 'number' && item.words > 0 ? Math.max(1, Math.round(item.words / WORDS_PER_MINUTE)) : null);
-export const longTime = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`);
+export const minutesOf = (item) => minutesFor(item.words, item.language);
 
 // "How long have you got?"
 export const TIMES = [

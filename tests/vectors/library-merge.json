@@ -1,0 +1,818 @@
+{
+  "about": "Merging two Libraries (spec/3-readers.md §8). Merge a with b, then b with a, at the time \"now\": both times the parts named in \"expect\" must come out as shown. \"exported\" is up to you. An empty list may also be left out.",
+  "now": "2026-12-01T00:00:00Z",
+  "cases": [
+    {
+      "name": "a different novel on each device: both kept",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-01T00:00:00Z"
+          }
+        ],
+        "authors": []
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://b.example/novel.json",
+            "followed": "2026-11-02T00:00:00Z",
+            "updated": "2026-11-02T00:00:00Z"
+          }
+        ],
+        "authors": []
+      },
+      "expect": {
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-01T00:00:00Z"
+          },
+          {
+            "novel": "https://b.example/novel.json",
+            "followed": "2026-11-02T00:00:00Z",
+            "updated": "2026-11-02T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the newest place wins, even if the other device changed something later",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-10T00:00:00Z",
+            "progress": {
+              "entry": "c5",
+              "position": 0.2,
+              "updated": "2026-11-09T00:00:00Z"
+            }
+          }
+        ],
+        "authors": []
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-09T00:00:00Z",
+            "progress": {
+              "entry": "c7",
+              "position": 0.5,
+              "updated": "2026-11-09T12:00:00Z"
+            }
+          }
+        ],
+        "authors": []
+      },
+      "expect": {
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-10T00:00:00Z",
+            "progress": {
+              "entry": "c7",
+              "position": 0.5,
+              "updated": "2026-11-09T12:00:00Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "finished chapters are added together, and the higher read_through wins",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-01T00:00:00Z",
+            "read_through": 4,
+            "read": [
+              "side-1"
+            ]
+          }
+        ],
+        "authors": []
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-01T00:00:00Z",
+            "read_through": 9,
+            "read": [
+              "side-2"
+            ]
+          }
+        ],
+        "authors": []
+      },
+      "expect": {
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-01T00:00:00Z",
+            "read_through": 9,
+            "read": [
+              "side-1",
+              "side-2"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "unfollowed on one device: unfollowed everywhere",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-01T00:00:00Z"
+          }
+        ],
+        "authors": []
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "unfollowed": "2026-11-20T00:00:00Z",
+            "updated": "2026-11-20T00:00:00Z"
+          }
+        ],
+        "authors": []
+      },
+      "expect": {
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "unfollowed": "2026-11-20T00:00:00Z",
+            "updated": "2026-11-20T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "followed again after unfollowing: following",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "unfollowed": "2026-11-20T00:00:00Z",
+            "updated": "2026-11-20T00:00:00Z"
+          }
+        ],
+        "authors": []
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-25T00:00:00Z",
+            "updated": "2026-11-25T00:00:00Z"
+          }
+        ],
+        "authors": []
+      },
+      "expect": {
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-25T00:00:00Z",
+            "updated": "2026-11-25T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a newer paid link is never lost because the other device changed something else later",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-01T00:00:00Z",
+            "private": "https://a.example/r/new/novel.json",
+            "private_updated": "2026-11-05T00:00:00Z"
+          }
+        ],
+        "authors": []
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-28T00:00:00Z",
+            "private": "https://a.example/r/old/novel.json",
+            "private_updated": "2026-11-02T00:00:00Z"
+          }
+        ],
+        "authors": []
+      },
+      "expect": {
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-28T00:00:00Z",
+            "private": "https://a.example/r/new/novel.json",
+            "private_updated": "2026-11-05T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an old unfollow record goes after 90 days, unless it holds a paid link",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "unfollowed": "2026-01-01T00:00:00Z",
+            "updated": "2026-01-01T00:00:00Z"
+          },
+          {
+            "novel": "https://b.example/novel.json",
+            "unfollowed": "2026-01-01T00:00:00Z",
+            "updated": "2026-01-01T00:00:00Z",
+            "private": "https://b.example/r/k/novel.json"
+          }
+        ],
+        "authors": []
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [],
+        "authors": []
+      },
+      "expect": {
+        "follows": [
+          {
+            "novel": "https://b.example/novel.json",
+            "unfollowed": "2026-01-01T00:00:00Z",
+            "updated": "2026-01-01T00:00:00Z",
+            "private": "https://b.example/r/k/novel.json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the novel moved on one device: still one follow, at the new address",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-28T00:00:00Z",
+            "read": [
+              "c1"
+            ]
+          }
+        ],
+        "authors": []
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://new-host.example/novel.json",
+            "previous": [
+              "https://a.example/novel.json"
+            ],
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-15T00:00:00Z",
+            "read": [
+              "c2"
+            ]
+          }
+        ],
+        "authors": []
+      },
+      "expect": {
+        "follows": [
+          {
+            "novel": "https://new-host.example/novel.json",
+            "previous": [
+              "https://a.example/novel.json"
+            ],
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-28T00:00:00Z",
+            "read": [
+              "c1",
+              "c2"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a tie goes to the value that sorts later as text",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "updated": "2026-11-05T00:00:00Z",
+            "progress": {
+              "entry": "c1",
+              "position": 0.1,
+              "updated": "2026-11-05T00:00:00Z"
+            }
+          }
+        ],
+        "authors": []
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "updated": "2026-11-05T00:00:00Z",
+            "progress": {
+              "entry": "c2",
+              "position": 0.2,
+              "updated": "2026-11-05T00:00:00Z"
+            }
+          }
+        ],
+        "authors": []
+      },
+      "expect": {
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "updated": "2026-11-05T00:00:00Z",
+            "progress": {
+              "entry": "c2",
+              "position": 0.2,
+              "updated": "2026-11-05T00:00:00Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "followed authors merge the same way",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [],
+        "authors": [
+          {
+            "profile": "https://author.example/author.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-01T00:00:00Z"
+          }
+        ]
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [],
+        "authors": [
+          {
+            "profile": "https://author.example/author.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "unfollowed": "2026-11-10T00:00:00Z",
+            "updated": "2026-11-10T00:00:00Z"
+          }
+        ]
+      },
+      "expect": {
+        "authors": [
+          {
+            "profile": "https://author.example/author.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "unfollowed": "2026-11-10T00:00:00Z",
+            "updated": "2026-11-10T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a deleted bookmark stays deleted",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [],
+        "authors": [],
+        "annotations": [
+          {
+            "id": "a7f3c2e91b04",
+            "novel": "https://a.example/novel.json",
+            "entry": "c1",
+            "type": "bookmark",
+            "position": 0.4,
+            "created": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-01T00:00:00Z"
+          }
+        ]
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [],
+        "authors": [],
+        "annotations": [
+          {
+            "id": "a7f3c2e91b04",
+            "novel": "https://a.example/novel.json",
+            "entry": "c1",
+            "type": "bookmark",
+            "position": 0.4,
+            "created": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-09T00:00:00Z",
+            "deleted": "2026-11-09T00:00:00Z"
+          }
+        ]
+      },
+      "expect": {
+        "annotations": [
+          {
+            "id": "a7f3c2e91b04",
+            "novel": "https://a.example/novel.json",
+            "entry": "c1",
+            "type": "bookmark",
+            "position": 0.4,
+            "created": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-09T00:00:00Z",
+            "deleted": "2026-11-09T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a club joined on one device is there on the other",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [],
+        "authors": [],
+        "catalogs": [
+          {
+            "url": "https://clubs.example/ghosts/catalog.json",
+            "name": "Ghosts",
+            "added": "2026-11-03T00:00:00Z",
+            "updated": "2026-11-03T00:00:00Z"
+          }
+        ]
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [],
+        "authors": []
+      },
+      "expect": {
+        "catalogs": [
+          {
+            "url": "https://clubs.example/ghosts/catalog.json",
+            "name": "Ghosts",
+            "added": "2026-11-03T00:00:00Z",
+            "updated": "2026-11-03T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a default list the reader took out never comes back by itself, however old the record is",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [],
+        "authors": [],
+        "catalogs": [
+          {
+            "url": "https://clubs.example/ghosts/catalog.json",
+            "removed": "2026-01-05T00:00:00Z",
+            "updated": "2026-01-05T00:00:00Z"
+          }
+        ]
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [],
+        "authors": []
+      },
+      "expect": {
+        "catalogs": [
+          {
+            "url": "https://clubs.example/ghosts/catalog.json",
+            "removed": "2026-01-05T00:00:00Z",
+            "updated": "2026-01-05T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a list taken out and added again is there",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [],
+        "authors": [],
+        "catalogs": [
+          {
+            "url": "https://clubs.example/ghosts/catalog.json",
+            "added": "2026-11-01T00:00:00Z",
+            "removed": "2026-11-05T00:00:00Z",
+            "updated": "2026-11-05T00:00:00Z"
+          }
+        ]
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-12-01T00:00:00Z",
+        "follows": [],
+        "authors": [],
+        "catalogs": [
+          {
+            "url": "https://clubs.example/ghosts/catalog.json",
+            "added": "2026-11-09T00:00:00Z",
+            "updated": "2026-11-09T00:00:00Z"
+          }
+        ]
+      },
+      "expect": {
+        "catalogs": [
+          {
+            "url": "https://clubs.example/ghosts/catalog.json",
+            "added": "2026-11-09T00:00:00Z",
+            "updated": "2026-11-09T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a field from a later version of the standard is kept",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-11-20T00:00:00Z",
+        "follows": [],
+        "authors": [],
+        "goals": {
+          "chapters_a_week": 5
+        }
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-11-20T00:00:00Z",
+        "follows": [],
+        "authors": []
+      },
+      "expect": {
+        "goals": {
+          "chapters_a_week": 5
+        }
+      }
+    },
+    {
+      "name": "the novel moved: its bookmarks and its place on a shelf move along",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-11-20T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://new-host.example/novel.json",
+            "previous": [
+              "https://a.example/novel.json"
+            ],
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-15T00:00:00Z"
+          }
+        ],
+        "authors": []
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-11-20T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-10T00:00:00Z"
+          }
+        ],
+        "authors": [],
+        "annotations": [
+          {
+            "id": "bookmark-1",
+            "novel": "https://a.example/novel.json",
+            "entry": "one",
+            "type": "bookmark",
+            "position": 0.5,
+            "created": "2026-11-05T00:00:00Z",
+            "updated": "2026-11-05T00:00:00Z"
+          }
+        ],
+        "shelves": [
+          {
+            "id": "favourites",
+            "name": "Favourites",
+            "novels": [
+              "https://a.example/novel.json"
+            ],
+            "updated": "2026-11-05T00:00:00Z"
+          }
+        ]
+      },
+      "expect": {
+        "annotations": [
+          {
+            "id": "bookmark-1",
+            "novel": "https://new-host.example/novel.json",
+            "entry": "one",
+            "type": "bookmark",
+            "position": 0.5,
+            "created": "2026-11-05T00:00:00Z",
+            "updated": "2026-11-05T00:00:00Z"
+          }
+        ],
+        "shelves": [
+          {
+            "id": "favourites",
+            "name": "Favourites",
+            "novels": [
+              "https://new-host.example/novel.json"
+            ],
+            "updated": "2026-11-05T00:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a clock that runs a year ahead counts as now",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-11-20T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2027-11-20T00:00:00Z",
+            "progress": {
+              "entry": "one",
+              "position": 0.1,
+              "updated": "2027-11-20T00:00:00Z"
+            }
+          }
+        ],
+        "authors": []
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-11-20T00:00:00Z",
+        "follows": [],
+        "authors": []
+      },
+      "expect": {
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-12-01T00:00:00Z",
+            "progress": {
+              "entry": "one",
+              "position": 0.1,
+              "updated": "2026-12-01T00:00:00Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a tie is the same tie, whatever order the fields were written in",
+      "a": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-11-20T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-10T00:00:00Z",
+            "progress": {
+              "entry": "one",
+              "position": 0.2,
+              "updated": "2026-11-10T00:00:00Z"
+            }
+          }
+        ],
+        "authors": []
+      },
+      "b": {
+        "spec": "1.0",
+        "kind": "library",
+        "exported": "2026-11-20T00:00:00Z",
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-10T00:00:00Z",
+            "progress": {
+              "updated": "2026-11-10T00:00:00Z",
+              "position": 0.3,
+              "entry": "one"
+            }
+          }
+        ],
+        "authors": []
+      },
+      "expect": {
+        "follows": [
+          {
+            "novel": "https://a.example/novel.json",
+            "followed": "2026-11-01T00:00:00Z",
+            "updated": "2026-11-10T00:00:00Z",
+            "progress": {
+              "entry": "one",
+              "position": 0.3,
+              "updated": "2026-11-10T00:00:00Z"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

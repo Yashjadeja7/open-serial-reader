@@ -1,0 +1,409 @@
+{
+  "about": "Fingerprints and seals (spec/6-permanence.md §3-4). \"file\", \"profile\" and \"text\" are exact: their UTF-8 bytes are what is hashed and signed. \"pinned\" are the public keys an app already remembers for this novel; none means it is new to the app. \"profile\": null means that the author's page couldn't be loaded. \"expect\": ok; refuse (this isn't what was sealed); new-key (a fitting seal, but not the one the app remembers: ask the reader, or see \"new_keys\"); cannot-check (say nothing about tampering). All keys here are public test keys.",
+  "hashes": [
+    {
+      "text": "hello",
+      "hash": "sha256-LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ="
+    },
+    {
+      "text": "",
+      "hash": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+    },
+    {
+      "text": "She said “no”.\n",
+      "hash": "sha256-k/pshw8Va2njo3zRe0snOB5vmAmNHDhvEF3COnjfCxI="
+    },
+    {
+      "text": "She said “no”.\r\n",
+      "hash": "sha256-I5SPgO+Vht4IjBUzV/5X+9OpE6CiLtoMQXV55AEDXzU="
+    }
+  ],
+  "files": [
+    {
+      "name": "first time: the seal fits, so remember this key",
+      "file": "{ \"spec\": \"1.0\", \"kind\": \"novel\", \"title\": \"A File To Sign\" }\n",
+      "signature": {
+        "spec": "1.0",
+        "kind": "signature",
+        "key": "https://tamsinvale.example/author.json#main",
+        "algorithm": "ed25519",
+        "signature": "m2aowt1Wf98t-xN5ra9fG456A2nfunhAvhwUlxDdpUDptcUI9s6X6a0_H7rrh6XlckMDs_SCrTzfS88RRYCqBg",
+        "signed": "2026-11-28T21:16:58Z"
+      },
+      "profile": {
+        "spec": "1.0",
+        "kind": "author",
+        "self": "https://tamsinvale.example/author.json",
+        "name": "Tamsin Vale",
+        "novels": [],
+        "keys": [
+          {
+            "id": "main",
+            "type": "ed25519",
+            "public_key": "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8",
+            "created": "2026-11-01T00:00:00Z"
+          }
+        ]
+      },
+      "expect": "ok"
+    },
+    {
+      "name": "the same key as last time",
+      "file": "{ \"spec\": \"1.0\", \"kind\": \"novel\", \"title\": \"A File To Sign\" }\n",
+      "signature": {
+        "spec": "1.0",
+        "kind": "signature",
+        "key": "https://tamsinvale.example/author.json#main",
+        "algorithm": "ed25519",
+        "signature": "m2aowt1Wf98t-xN5ra9fG456A2nfunhAvhwUlxDdpUDptcUI9s6X6a0_H7rrh6XlckMDs_SCrTzfS88RRYCqBg",
+        "signed": "2026-11-28T21:16:58Z"
+      },
+      "profile": {
+        "spec": "1.0",
+        "kind": "author",
+        "self": "https://tamsinvale.example/author.json",
+        "name": "Tamsin Vale",
+        "novels": [],
+        "keys": [
+          {
+            "id": "main",
+            "type": "ed25519",
+            "public_key": "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8",
+            "created": "2026-11-01T00:00:00Z"
+          }
+        ]
+      },
+      "pinned": [
+        "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8"
+      ],
+      "expect": "ok"
+    },
+    {
+      "name": "one letter changed",
+      "file": "{ \"spec\": \"1.0\", \"kind\": \"novel\", \"title\": \"A File To Sing\" }\n",
+      "signature": {
+        "spec": "1.0",
+        "kind": "signature",
+        "key": "https://tamsinvale.example/author.json#main",
+        "algorithm": "ed25519",
+        "signature": "m2aowt1Wf98t-xN5ra9fG456A2nfunhAvhwUlxDdpUDptcUI9s6X6a0_H7rrh6XlckMDs_SCrTzfS88RRYCqBg",
+        "signed": "2026-11-28T21:16:58Z"
+      },
+      "profile": {
+        "spec": "1.0",
+        "kind": "author",
+        "self": "https://tamsinvale.example/author.json",
+        "name": "Tamsin Vale",
+        "novels": [],
+        "keys": [
+          {
+            "id": "main",
+            "type": "ed25519",
+            "public_key": "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8",
+            "created": "2026-11-01T00:00:00Z"
+          }
+        ]
+      },
+      "pinned": [
+        "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8"
+      ],
+      "expect": "refuse"
+    },
+    {
+      "name": "the signature itself is damaged",
+      "file": "{ \"spec\": \"1.0\", \"kind\": \"novel\", \"title\": \"A File To Sign\" }\n",
+      "signature": {
+        "spec": "1.0",
+        "kind": "signature",
+        "key": "https://tamsinvale.example/author.json#main",
+        "algorithm": "ed25519",
+        "signature": "A2aowt1Wf98t-xN5ra9fG456A2nfunhAvhwUlxDdpUDptcUI9s6X6a0_H7rrh6XlckMDs_SCrTzfS88RRYCqBg",
+        "signed": "2026-11-28T21:16:58Z"
+      },
+      "profile": {
+        "spec": "1.0",
+        "kind": "author",
+        "self": "https://tamsinvale.example/author.json",
+        "name": "Tamsin Vale",
+        "novels": [],
+        "keys": [
+          {
+            "id": "main",
+            "type": "ed25519",
+            "public_key": "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8",
+            "created": "2026-11-01T00:00:00Z"
+          }
+        ]
+      },
+      "expect": "refuse"
+    },
+    {
+      "name": "the same key name with other key bytes: someone took over the address",
+      "file": "{ \"spec\": \"1.0\", \"kind\": \"novel\", \"title\": \"A File To Sign\" }\n",
+      "signature": {
+        "spec": "1.0",
+        "kind": "signature",
+        "key": "https://tamsinvale.example/author.json#main",
+        "algorithm": "ed25519",
+        "signature": "kNUq0eZyurFLAfaLFmtKrkaOptzVz41xseqhqVx59kXqRF-3EXWqngpaRUT-3WGSmvZL4Pl8tEXg0PV2ti9MDw",
+        "signed": "2026-11-28T21:16:58Z"
+      },
+      "profile": {
+        "spec": "1.0",
+        "kind": "author",
+        "self": "https://tamsinvale.example/author.json",
+        "name": "Tamsin Vale",
+        "novels": [],
+        "keys": [
+          {
+            "id": "main",
+            "type": "ed25519",
+            "public_key": "ZnkGsPGG1fPZIlhZTz9kIudZWDp7F9It_zxmMAdzT2g",
+            "created": "2026-11-01T00:00:00Z"
+          }
+        ]
+      },
+      "pinned": [
+        "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8"
+      ],
+      "expect": "new-key"
+    },
+    {
+      "name": "a retired key is never trusted for the first time",
+      "file": "{ \"spec\": \"1.0\", \"kind\": \"novel\", \"title\": \"A File To Sign\" }\n",
+      "signature": {
+        "spec": "1.0",
+        "kind": "signature",
+        "key": "https://tamsinvale.example/author.json#main",
+        "algorithm": "ed25519",
+        "signature": "m2aowt1Wf98t-xN5ra9fG456A2nfunhAvhwUlxDdpUDptcUI9s6X6a0_H7rrh6XlckMDs_SCrTzfS88RRYCqBg",
+        "signed": "2026-11-28T21:16:58Z"
+      },
+      "profile": {
+        "spec": "1.0",
+        "kind": "author",
+        "self": "https://tamsinvale.example/author.json",
+        "name": "Tamsin Vale",
+        "novels": [],
+        "keys": [
+          {
+            "id": "main",
+            "type": "ed25519",
+            "public_key": "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8",
+            "created": "2026-11-01T00:00:00Z",
+            "revoked": "2026-12-01T00:00:00Z"
+          }
+        ]
+      },
+      "expect": "refuse"
+    },
+    {
+      "name": "the app remembers the key, and the author's page calls it retired without the old key's signature: the page can't take it away",
+      "file": "{ \"spec\": \"1.0\", \"kind\": \"novel\", \"title\": \"A File To Sign\" }\n",
+      "signature": {
+        "spec": "1.0",
+        "kind": "signature",
+        "key": "https://tamsinvale.example/author.json#main",
+        "algorithm": "ed25519",
+        "signature": "m2aowt1Wf98t-xN5ra9fG456A2nfunhAvhwUlxDdpUDptcUI9s6X6a0_H7rrh6XlckMDs_SCrTzfS88RRYCqBg",
+        "signed": "2026-11-28T21:16:58Z"
+      },
+      "profile": {
+        "spec": "1.0",
+        "kind": "author",
+        "self": "https://tamsinvale.example/author.json",
+        "name": "Tamsin Vale",
+        "novels": [],
+        "keys": [
+          {
+            "id": "main",
+            "type": "ed25519",
+            "public_key": "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8",
+            "created": "2026-11-01T00:00:00Z",
+            "revoked": "2026-12-01T00:00:00Z"
+          }
+        ]
+      },
+      "pinned": [
+        "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8"
+      ],
+      "expect": "ok"
+    },
+    {
+      "name": "the app remembers the key, and the author's website is gone: the seal still counts",
+      "file": "{ \"spec\": \"1.0\", \"kind\": \"novel\", \"title\": \"A File To Sign\" }\n",
+      "signature": {
+        "spec": "1.0",
+        "kind": "signature",
+        "key": "https://tamsinvale.example/author.json#main",
+        "algorithm": "ed25519",
+        "signature": "m2aowt1Wf98t-xN5ra9fG456A2nfunhAvhwUlxDdpUDptcUI9s6X6a0_H7rrh6XlckMDs_SCrTzfS88RRYCqBg",
+        "signed": "2026-11-28T21:16:58Z"
+      },
+      "profile": null,
+      "pinned": [
+        "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8"
+      ],
+      "expect": "ok"
+    },
+    {
+      "name": "the author's page can't be loaded, and the app remembers nothing",
+      "file": "{ \"spec\": \"1.0\", \"kind\": \"novel\", \"title\": \"A File To Sign\" }\n",
+      "signature": {
+        "spec": "1.0",
+        "kind": "signature",
+        "key": "https://tamsinvale.example/author.json#main",
+        "algorithm": "ed25519",
+        "signature": "m2aowt1Wf98t-xN5ra9fG456A2nfunhAvhwUlxDdpUDptcUI9s6X6a0_H7rrh6XlckMDs_SCrTzfS88RRYCqBg",
+        "signed": "2026-11-28T21:16:58Z"
+      },
+      "profile": null,
+      "expect": "cannot-check"
+    },
+    {
+      "name": "a key with another \"use\" never signs novels",
+      "file": "{ \"spec\": \"1.0\", \"kind\": \"novel\", \"title\": \"A File To Sign\" }\n",
+      "signature": {
+        "spec": "1.0",
+        "kind": "signature",
+        "key": "https://tamsinvale.example/author.json#spare",
+        "algorithm": "ed25519",
+        "signature": "3L5nVyFqQUr8nEpYuv9-j1exahMObJ2tSK5cwNxk15pOVYXw59ZqGzH02JwTDz-4tKGFrMCzTL4RUnAN4ZpSAA",
+        "signed": "2026-11-28T21:16:58Z"
+      },
+      "profile": {
+        "spec": "1.0",
+        "kind": "author",
+        "self": "https://tamsinvale.example/author.json",
+        "name": "Tamsin Vale",
+        "novels": [],
+        "keys": [
+          {
+            "id": "main",
+            "type": "ed25519",
+            "public_key": "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8",
+            "created": "2026-11-01T00:00:00Z"
+          },
+          {
+            "id": "spare",
+            "type": "ed25519",
+            "public_key": "u5uov5YmLHC9iJKm9ffZKkwef_M4DJeC0ZrmtTrvOS8",
+            "created": "2026-11-01T00:00:00Z",
+            "use": "recovery"
+          }
+        ]
+      },
+      "expect": "refuse"
+    },
+    {
+      "name": "a kind of signature from the future can't be checked, which is not the same as wrong",
+      "file": "{ \"spec\": \"1.0\", \"kind\": \"novel\", \"title\": \"A File To Sign\" }\n",
+      "signature": {
+        "spec": "1.0",
+        "kind": "signature",
+        "key": "https://tamsinvale.example/author.json#main",
+        "algorithm": "mldsa65",
+        "signature": "from-the-future",
+        "signed": "2026-11-28T21:16:58Z"
+      },
+      "profile": {
+        "spec": "1.0",
+        "kind": "author",
+        "self": "https://tamsinvale.example/author.json",
+        "name": "Tamsin Vale",
+        "novels": [],
+        "keys": [
+          {
+            "id": "main",
+            "type": "ed25519",
+            "public_key": "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8",
+            "created": "2026-11-01T00:00:00Z"
+          }
+        ]
+      },
+      "expect": "cannot-check"
+    }
+  ],
+  "new_keys": [
+    {
+      "name": "the author changed keys and signed the new profile with the old one",
+      "profile": "{\"spec\":\"1.0\",\"kind\":\"author\",\"self\":\"https://tamsinvale.example/author.json\",\"name\":\"Tamsin Vale\",\"novels\":[],\"keys\":[{\"id\":\"main\",\"type\":\"ed25519\",\"public_key\":\"icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8\",\"created\":\"2026-11-01T00:00:00Z\",\"revoked\":\"2026-12-01T00:00:00Z\"},{\"id\":\"second\",\"type\":\"ed25519\",\"public_key\":\"RR4QkQuQuIgpNJG2ydUJIeUJWrklDhzxfLp2eYkfSpY\",\"created\":\"2026-11-01T00:00:00Z\"},{\"id\":\"spare\",\"type\":\"ed25519\",\"public_key\":\"u5uov5YmLHC9iJKm9ffZKkwef_M4DJeC0ZrmtTrvOS8\",\"created\":\"2026-11-01T00:00:00Z\",\"use\":\"recovery\"}]}",
+      "signature": {
+        "spec": "1.0",
+        "kind": "signature",
+        "key": "https://tamsinvale.example/author.json#main",
+        "algorithm": "ed25519",
+        "signature": "1sT-_OF243eKVczw0LHwa6ESNj8HmcR4NJTPnElyHvIAa7nTAW1dd_f8ekmNR-hKEjrUli7qtxdFR_ApCuzIBQ",
+        "signed": "2026-11-28T21:16:58Z"
+      },
+      "pinned": [
+        "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8"
+      ],
+      "expect": {
+        "ok": true,
+        "keys": [
+          "RR4QkQuQuIgpNJG2ydUJIeUJWrklDhzxfLp2eYkfSpY"
+        ]
+      }
+    },
+    {
+      "name": "a new profile signed by its own new key proves nothing",
+      "profile": "{\"spec\":\"1.0\",\"kind\":\"author\",\"self\":\"https://tamsinvale.example/author.json\",\"name\":\"Tamsin Vale\",\"novels\":[],\"keys\":[{\"id\":\"main\",\"type\":\"ed25519\",\"public_key\":\"ZnkGsPGG1fPZIlhZTz9kIudZWDp7F9It_zxmMAdzT2g\",\"created\":\"2026-11-01T00:00:00Z\"}]}",
+      "signature": {
+        "spec": "1.0",
+        "kind": "signature",
+        "key": "https://tamsinvale.example/author.json#main",
+        "algorithm": "ed25519",
+        "signature": "wq-hoPfG0lQjIViv3jsfOH6zOS1S_fSDlVIAWPqTeZk7GwgMgh1HYEhg6SFgYbIG780GEfmQ0gRF65z3D1IhDQ",
+        "signed": "2026-11-28T21:16:58Z"
+      },
+      "pinned": [
+        "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8"
+      ],
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "name": "a newer sealed profile than the last one is fine",
+      "profile": "{\"spec\":\"1.0\",\"kind\":\"author\",\"self\":\"https://tamsinvale.example/author.json\",\"name\":\"Tamsin Vale\",\"novels\":[],\"keys\":[{\"id\":\"main\",\"type\":\"ed25519\",\"public_key\":\"icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8\",\"created\":\"2026-11-01T00:00:00Z\",\"revoked\":\"2026-12-01T00:00:00Z\"},{\"id\":\"second\",\"type\":\"ed25519\",\"public_key\":\"RR4QkQuQuIgpNJG2ydUJIeUJWrklDhzxfLp2eYkfSpY\",\"created\":\"2026-11-01T00:00:00Z\"},{\"id\":\"spare\",\"type\":\"ed25519\",\"public_key\":\"u5uov5YmLHC9iJKm9ffZKkwef_M4DJeC0ZrmtTrvOS8\",\"created\":\"2026-11-01T00:00:00Z\",\"use\":\"recovery\"}],\"updated\":\"2026-12-02T00:00:00Z\"}",
+      "signature": {
+        "spec": "1.0",
+        "kind": "signature",
+        "key": "https://tamsinvale.example/author.json#main",
+        "algorithm": "ed25519",
+        "signature": "fo3Ot9UYmPO4EEiEJbQAhUByVeu70n2nGbozDPk-IkypSHrahwRd5iL4k8o13T18MKTmubowCllGcMI8OwppAQ",
+        "signed": "2026-11-28T21:16:58Z"
+      },
+      "pinned": [
+        "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8"
+      ],
+      "newest": "2026-12-01T00:00:00Z",
+      "expect": {
+        "ok": true,
+        "keys": [
+          "RR4QkQuQuIgpNJG2ydUJIeUJWrklDhzxfLp2eYkfSpY"
+        ]
+      }
+    },
+    {
+      "name": "an old sealed profile, sent again by someone else, is refused",
+      "profile": "{\"spec\":\"1.0\",\"kind\":\"author\",\"self\":\"https://tamsinvale.example/author.json\",\"name\":\"Tamsin Vale\",\"novels\":[],\"keys\":[{\"id\":\"main\",\"type\":\"ed25519\",\"public_key\":\"icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8\",\"created\":\"2026-11-01T00:00:00Z\",\"revoked\":\"2026-12-01T00:00:00Z\"},{\"id\":\"second\",\"type\":\"ed25519\",\"public_key\":\"RR4QkQuQuIgpNJG2ydUJIeUJWrklDhzxfLp2eYkfSpY\",\"created\":\"2026-11-01T00:00:00Z\"},{\"id\":\"spare\",\"type\":\"ed25519\",\"public_key\":\"u5uov5YmLHC9iJKm9ffZKkwef_M4DJeC0ZrmtTrvOS8\",\"created\":\"2026-11-01T00:00:00Z\",\"use\":\"recovery\"}],\"updated\":\"2026-11-20T00:00:00Z\"}",
+      "signature": {
+        "spec": "1.0",
+        "kind": "signature",
+        "key": "https://tamsinvale.example/author.json#main",
+        "algorithm": "ed25519",
+        "signature": "X4YKdvoXlvLUsPpV8RfaZO1L8hprO4xbtxgT5cFedN7BZMWEVX8YsjRK8ZvvQtjuCSAqKMMXTkzi0zMfn1FhCA",
+        "signed": "2026-11-28T21:16:58Z"
+      },
+      "pinned": [
+        "icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8"
+      ],
+      "newest": "2026-12-01T00:00:00Z",
+      "expect": {
+        "ok": false
+      }
+    }
+  ]
+}

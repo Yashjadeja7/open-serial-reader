@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hash, checkHash, verifySignature, isOlderThanSeen } from '../app/js/permanence.js';
-import { canCheck, afterCheck, MIN_INTERVAL, MAX_BACKOFF } from '../app/js/checker.js';
+import { canCheck, afterCheck, nextCheck, MIN_INTERVAL, MAX_BACKOFF } from '../app/js/checker.js';
 import { writeZip, readZip, safePath, crc32 } from '../app/js/zip.js';
 import { collectPublicFiles, verifyCopy, relativePath } from '../app/js/copies.js';
 import { fakeFetch, example, exampleSites, specExamplesAvailable } from './helpers.js';
@@ -133,6 +133,20 @@ test('permanent copy: collects every public file and nothing private', { skip },
 const localState = () => ({ pins: {}, newest: {} });
 const profile = async () => ({ address: PROFILE, profile: read('tamsin-vale/author.json') });
 
+test('the longer a novel has been quiet, the longer until the next check; an announced chapter is looked for when it is due (12.3)', () => {
+  const now = Date.parse('2026-12-24T12:00:00Z');
+  const hour = 3600e3;
+  const ago = (h) => new Date(now - h * hour).toISOString();
+  const wait = (data) => (nextCheck(data, now) - now) / 60e3;
+  assert.equal(wait({ updated: ago(1) }), 15);
+  assert.equal(wait({ updated: ago(24) }), 60);
+  assert.equal(wait({ updated: ago(24 * 365) }), 24 * 60);
+  assert.equal(wait({ updated: ago(24 * 365), entries: [{ published: ago(48) }] }), 120);
+  assert.equal(wait({ updated: ago(24 * 365), upcoming: [{ published: new Date(now + 3 * hour).toISOString() }] }), 181);
+  assert.equal(wait({}), 15, 'nothing to go by');
+  assert.equal(wait({ updated: '2099-01-01T00:00:00Z' }), 15, 'a wrong clock');
+});
+
 test('permanent copy: a signed copy is accepted, pins the key, and keeps its home address', { skip }, async () => {
   const { files } = await collectPublicFiles('https://saltlantern.example/novel.json', { fetchFile: fakeFetch(exampleSites()) });
   const local = localState();
@@ -157,9 +171,9 @@ test('permanent copy: altered chapter is dropped; altered novel file is refused'
 
 test('permanent copy: other key than the pinned one, older than seen, or unsigned unknown copy: refused', { skip }, async () => {
   const { files } = await collectPublicFiles('https://saltlantern.example/novel.json', { fetchFile: fakeFetch(exampleSites()) });
-  const id = read('the-salt-lantern/novel.json').id;
-  assert.equal((await verifyCopy(files, { local: { pins: { [id]: ['otherKey'] }, newest: {} }, getProfile: profile })).error, 'copy-key-changed');
-  assert.equal((await verifyCopy(files, { local: { pins: {}, newest: { [id]: '2030-01-01T00:00:00Z' } }, getProfile: profile })).error, 'older-copy');
+  const home = 'https://saltlantern.example/novel.json';
+  assert.equal((await verifyCopy(files, { local: { pins: { [home]: ['otherKey'] }, newest: {} }, getProfile: profile })).error, 'copy-key-changed');
+  assert.equal((await verifyCopy(files, { local: { pins: {}, newest: { [home]: '2030-01-01T00:00:00Z' } }, getProfile: profile })).error, 'older-copy');
   const unsigned = new Map(files);
   unsigned.delete('novel.json.sig');
   const text = new TextDecoder().decode(files.get('novel.json'));
@@ -214,15 +228,17 @@ test('5.3.1a: offline the first time, the bundled author profile checks the sign
   assert.ok(![...r.accepted.keys()].some((p) => p.startsWith('author/')), 'the profile only helps the check; it is not kept as a novel file');
 });
 
-test('5.3.1a: a bundled profile with a different key cannot beat a pinned key', { skip }, async () => {
+test('5.3.1a: a bundled profile with a different key changes nothing: the remembered key decides', { skip }, async () => {
   const { files } = await collectPublicFiles('https://saltlantern.example/novel.json', { fetchFile: fakeFetch(exampleSites()) });
   const fake = JSON.parse(new TextDecoder().decode(files.get('author/author.json')));
   fake.keys = [{ id: 'main', type: 'ed25519', public_key: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', created: '2026-11-01T00:00:00Z' }];
   const swapped = new Map(files);
   swapped.set('author/author.json', enc.encode(JSON.stringify(fake)));
-  const id = read('the-salt-lantern/novel.json').id;
-  const r = await verifyCopy(swapped, { local: { pins: { [id]: ['icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8'] }, newest: {} }, getProfile: offline });
-  assert.equal(r.error, 'copy-key-changed');
+  const home = 'https://saltlantern.example/novel.json';
+  const local = { pins: { [home]: ['icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8'] }, newest: {} };
+  assert.equal((await verifyCopy(swapped, { local, getProfile: offline })).how, 'signature');
+  assert.deepEqual(local.pins[home], ['icNHRSKhmU7MgP3YxnVxJjsWdh3zPnJIc0_YKMdDDO8']);
+  assert.equal((await verifyCopy(swapped, { local: { pins: { [home]: ['another'] }, newest: {} }, getProfile: offline })).error, 'copy-signature-failed');
 });
 
 test('a signature in an unknown future format is "unchecked", not "changed" (4.6)', { skip }, async () => {

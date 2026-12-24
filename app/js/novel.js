@@ -1,6 +1,8 @@
 // Steps 2 and 3 of the app-maker guide: understand a novel file and build its chapter list.
 // Everything here is plain logic (no screen code), so it is covered by tests.
 
+import { unlockOptions } from './lib/offers.js';
+import { moveConfirmed } from './lib/moves.js';
 import { fetchFile as defaultFetch, parseJson } from './net.js';
 import { NOVEL_KINDS, versionProblem } from './open-link.js';
 
@@ -19,7 +21,8 @@ export function kindWords(kind) {
 }
 
 const RATINGS = { all: 'All ages', teen: '13+', mature: '16+', adult: '18+' };
-// Unknown rating = adult (hidden unless the reader opted in). Missing = unrated (shown).
+// Unknown rating = adult: hidden unless the reader opted in. Missing = unrated: lists leave it out
+// (catalogs.js), but a reader who opens it from a link gets it without being asked (core 6.2).
 export function ratingInfo(rating) {
   if (rating === undefined) return { label: null, adult: false };
   if (RATINGS[rating]) return { label: RATINGS[rating], adult: rating === 'adult' };
@@ -56,6 +59,12 @@ export function textDirection(novel) {
 
 // access: 'free' is free; 'locked' and any unknown value are locked (never free by mistake).
 export const isLocked = (entry) => entry.access !== 'free';
+// The page where a locked chapter is read on the author's own website, when there's nothing to buy here (monetization 2.3).
+export function readElsewhere(entry, novel) {
+  if (entry.contentAddress || typeof entry.page !== 'string' || !URL.canParse(entry.page) || unlockOptions(novel, entry).length) return null;
+  const u = new URL(entry.page);
+  return u.protocol === 'https:' && !u.username && !u.password ? u.href : null;
+}
 export const unknownAccess = (entry) => entry.access !== 'free' && entry.access !== 'locked';
 
 const CHAPTER_TYPES = new Set([undefined, 'chapter', 'extra']);
@@ -78,34 +87,56 @@ export const byOrder = (a, b) => {
   return Date.parse(a.published || 0) - Date.parse(b.published || 0);
 };
 
+// A private copy is an overlay (monetization 6.2): it adds the text, a paid recording and `owned`.
+// Everything else about a chapter comes from the public copy.
+function unlocked(entry, mine, { source, contentAddress, owned }) {
+  const out = { ...entry, owned };
+  if (entry.access !== 'free' && contentAddress) Object.assign(out, { contentAddress, fromPrivate: true });
+  const recording = mine.extras && mine.extras.narration && mine.extras.narration.url;
+  if (typeof recording === 'string') out.extras = { ...entry.extras, narration: { ...(entry.extras || {}).narration, url: resolve(recording, source) } };
+  return out;
+}
+
+// Links in one file, resolved. Plain ones ("chapters/12.md") are most of them in a long novel, and quick.
+function linksFrom(address) {
+  const folder = resolve('.', address);
+  return (l) => (folder && /^[\w-]+(\/[\w-]+)*\.\w+$/.test(l) ? folder + l : resolve(l, address));
+}
+
 // files: [{ address, data }] for the main file first, then archives.
 // privateCopy: { address, data } or null. Returns { chapters, removed, notices, all }.
 // Each entry gets: source (address its links are resolved against), contentAddress, fromPrivate, draft.
+// owned: bought for good (the private copy says so), as opposed to borrowed with a subscription.
 // removed: chapters the author deleted that this reader bought, kept in their private copy only
 // (monetization 6.9). They aren't part of the story any more (not counted, never "new", skipped by
 // next and previous) but stay listed and readable for this reader. inReadingOrder() puts them back in place.
-export function buildEntries(files, privateCopy) {
+// here: descriptions of bought texts saved on this device: { entry, address, title, number }.
+export function buildEntries(files, privateCopy, here = []) {
   const byId = new Map();
   for (const { address, data } of files) {
+    const link = linksFrom(address);
     for (const e of (data && Array.isArray(data.entries) ? data.entries : [])) {
       if (!e || typeof e.id !== 'string' || byId.has(e.id)) continue; // ids are unique; the main file (newest) wins
-      byId.set(e.id, { ...e, source: address });
+      byId.set(e.id, { ...e, source: address, contentAddress: e.content ? link(e.content) : null });
     }
   }
-  // A private copy is an overlay: only its entries count, matched by id (monetization 6.2–6.3).
   if (privateCopy && privateCopy.data && Array.isArray(privateCopy.data.entries)) {
+    const at = privateCopy.address;
     for (const e of privateCopy.data.entries) {
       if (!e || typeof e.id !== 'string') continue;
-      if (byId.has(e.id)) {
-        // Still in the public copy, so not removed, whatever the private copy says.
-        const { removed, ...rest } = e;
-        byId.set(e.id, { ...rest, source: privateCopy.address, fromPrivate: true });
-      } else if (e.draft === true) byId.set(e.id, { ...e, source: privateCopy.address, fromPrivate: true, draft: true });
-      else if (e.removed === true && CHAPTER_TYPES.has(e.type) && typeof e.content === 'string') byId.set(e.id, { ...e, source: privateCopy.address, fromPrivate: true, removed: true });
+      const own = { source: at, contentAddress: e.content ? resolve(e.content, at) : null, fromPrivate: true, owned: e.owned === true };
+      if (byId.has(e.id)) byId.set(e.id, unlocked(byId.get(e.id), e, own));
+      else if (e.draft === true) byId.set(e.id, { ...e, ...own });
+      else if (e.removed === true && CHAPTER_TYPES.has(e.type) && typeof e.content === 'string') byId.set(e.id, { ...e, ...own });
       // otherwise: a private copy may not invent chapters, so it is ignored
     }
   }
-  const all = [...byId.values()].map((e) => ({ ...e, contentAddress: e.content ? resolve(e.content, e.source) : null }));
+  // Bought, saved here, and not in the private copy any more, without a refund (monetization §8): still theirs.
+  for (const k of here) {
+    const e = byId.get(k.entry);
+    if (e ? !e.contentAddress : k.title) byId.set(k.entry, { ...(e || { id: k.entry, title: k.title, number: k.number, removed: true }), contentAddress: k.address, fromPrivate: true, owned: true });
+  }
+  const all = [...byId.values()];
   const chapters = all.filter((e) => CHAPTER_TYPES.has(e.type) && !e.removed).sort(byOrder);
   const removed = all.filter((e) => e.removed).sort(byOrder);
   const notices = all.filter((e) => e.type === 'notice').sort((a, b) => Date.parse(b.published || 0) - Date.parse(a.published || 0));
@@ -192,7 +223,7 @@ export function recapFor(chapters, entryId, lastVisit, now, { days = BREAK_DAYS,
 
 // What readers may do with the novel, in plain words (identity and rights 4.2). null = show `rights` instead.
 const LICENSES = {
-  'all-rights-reserved': 'All rights reserved. You may read it, but not copy or share it without the author\'s permission.',
+  'all-rights-reserved': 'Please ask the author before copying, translating or selling this story.',
   'CC-BY-4.0': 'You may share and change this, even for money, as long as you credit the author.',
   'CC-BY-SA-4.0': 'You may share and change this, even for money, if you credit the author and share your changes the same way.',
   'CC-BY-NC-4.0': 'You may share and change this with credit, but not sell it.',
@@ -202,6 +233,8 @@ const LICENSES = {
   'CC0-1.0': 'Free for anyone to use for anything, no permission needed.',
   'CC-PDDC': 'In the public domain: free for anyone to use for anything.',
 };
+// copies: the novel's `copies`. Sharing exact copies of the free chapters can be allowed on its own.
+export const copiesInWords = (copies) => (copies && copies.allowed === true ? 'The author lets readers pass on exact copies of the free chapters.' : null);
 export function licenseInWords(license) {
   if (!license || typeof license.id !== 'string') return null;
   if (license.id === 'custom') return /^https:\/\//.test(license.url || '') ? { text: 'The author has their own terms.', url: license.url } : null;
@@ -211,19 +244,35 @@ export function licenseInWords(license) {
 // rights_contact: an https page or a mailto: address (identity and rights 4.5).
 export const rightsContact = (v) => (typeof v === 'string' && /^(https:\/\/|mailto:)/.test(v) && !v.includes('\\') ? v : null);
 
+// "chapter 6": the one after the newest, to ask "want a message when it's out?". null for a finished story.
+export function nextToCome(data, chapters, words) {
+  if (data.status === 'completed') return null;
+  const last = Math.max(0, ...chapters.filter((c) => c.type !== 'extra' && !c.draft && Number.isInteger(c.number)).map((c) => c.number));
+  return last ? `${words.one} ${last + 1}` : `the next ${words.one}`;
+}
+
 export function entryLabel(entry, words) {
   if (entry.type === 'notice') return 'News';
   if (entry.label) return entry.label;
   return typeof entry.number === 'number' ? `${words.One} ${entry.number}` : words.One;
 }
 
-export const WORDS_PER_MINUTE = 230;
-export const minutesFor = (wordCount) => (typeof wordCount === 'number' && wordCount > 0 ? Math.max(1, Math.round(wordCount / WORDS_PER_MINUTE)) : null);
+// The small line above a chapter's title. null when the title says the same ("Chapter 3", "Chapter 3").
+export function labelAbove(entry, words) {
+  const label = entryLabel(entry, words);
+  const plain = (s) => String(s || '').trim().toLowerCase();
+  return plain(label) === plain(entry.title) ? null : label;
+}
+
+// Reading speed. In Chinese and Japanese every character counts as a word (text 1.1), and they go by faster.
+export const wordsPerMinute = (language) => (/^(zh|ja|yue)\b/i.test(language || '') ? 500 : 230);
+export const minutesFor = (wordCount, language) => (typeof wordCount === 'number' && wordCount > 0 ? Math.max(1, Math.round(wordCount / wordsPerMinute(language))) : null);
+export const longTime = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`);
 
 // The "Up next" card at the end of a chapter: read on, unlock first, or all caught up.
-export function upNext(next) {
+export function upNext(next, language) {
   if (!next) return { kind: 'caught-up' };
-  return { kind: next.contentAddress ? 'read' : 'locked', minutes: minutesFor(next.word_count), words: typeof next.word_count === 'number' ? next.word_count : null };
+  return { kind: next.contentAddress ? 'read' : 'locked', minutes: minutesFor(next.word_count, language), words: typeof next.word_count === 'number' ? next.word_count : null };
 }
 
 // The reader's place was in an entry that no longer exists: move to the next one by number (core 3.2.4).
@@ -246,10 +295,12 @@ export function neighbours(chapters, id, entry = null) {
 // ---------- loading ----------
 
 // Follow moved_to links for reading (core 13.2). At most 5 moves, and stop at a loop.
+// Returns { address, data, chain, file (the last file as fetched), problem }.
 export async function followMoves(address, data, { fetchFile = defaultFetch, max = 5 } = {}) {
   const chain = [address];
   let cur = data;
   let curAddress = address;
+  let file = null;
   while (cur.moved_to) {
     const next = resolve(cur.moved_to, curAddress);
     if (!next) return { address: curAddress, data: cur, chain, problem: 'bad-move' };
@@ -262,21 +313,30 @@ export async function followMoves(address, data, { fetchFile = defaultFetch, max
     if (res.address !== next) chain.push(res.address);
     cur = nextData;
     curAddress = res.address;
+    file = res;
   }
-  return { address: curAddress, data: cur, chain };
+  return { address: curAddress, data: cur, chain, file };
 }
 
-// Is a move confirmed in a way the old host alone couldn't fake (core 13.2.1)?
-// Here: an author profile on a different host than the old address lists the new address.
-// (The other way, a signature by a pinned key, is checked by permanence.js.)
-export async function moveConfirmedByProfile(oldAddress, newAddress, newData, { fetchFile = defaultFetch } = {}) {
-  const oldHost = new URL(oldAddress).host;
-  for (const a of newData.authors || []) {
-    const profileAddress = a && a.profile && resolve(a.profile, newAddress);
-    if (!profileAddress || new URL(profileAddress).host === oldHost) continue;
-    const res = await fetchFile(profileAddress);
+// What to remember about a novel while all is well, to judge a later move by: its permanent id and its
+// authors' own pages. null for a file that already points somewhere else.
+export function knownFrom(data, address) {
+  if (!data || data.moved_to) return null;
+  const profiles = (Array.isArray(data.authors) ? data.authors : []).map((a) => a && a.profile && resolve(a.profile, address)).filter(Boolean);
+  return { id: typeof data.id === 'string' ? data.id : null, profiles };
+}
+
+// Is a move confirmed in a way the old host alone couldn't fake (core 13.2.1)? Here: it stays on the same
+// site, or an author's page on another host lists the new address. profiles: the pages this app knew BEFORE the move, never ones the
+// old or the new file names now. (The other way, a seal this app remembers, is in service.js.)
+export async function moveConfirmedByProfile(from, to, profiles, { fetchFile = defaultFetch } = {}) {
+  if (moveConfirmed({ from, to }).confirmed) return true;
+  const site = (a) => new URL(a).origin;
+  for (const address of profiles || []) {
+    if (site(address) === site(from)) continue; // whoever took the old host has this page too, also in another @ folder
+    const res = await fetchFile(address);
     const profile = res.ok ? parseJson(res.text) : null;
-    if (profile && profile.kind === 'author' && Array.isArray(profile.novels) && profile.novels.includes(newAddress)) return true;
+    if (profile && profile.kind === 'author' && Array.isArray(profile.novels) && moveConfirmed({ from, to, profile: { self: res.address, novels: profile.novels } }).confirmed) return true;
   }
   return false;
 }

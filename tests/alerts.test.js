@@ -13,8 +13,9 @@ const NOVEL = 'https://saltlantern.example/novel.json';
 test('the watch list: every id the device has seen, where to fetch, and nothing announced twice', () => {
   const list = watchList({
     follows: [{ novel: NOVEL, title: 'Old title' }, { novel: 'https://b.example/novel.json' }],
-    seen: { [NOVEL]: { ids: ['c1', 'c2'] } },
-    meta: { [NOVEL]: { title: 'The Salt Lantern', words: 'Chapters', entries: [{ id: 'c2' }, { id: 'c3' }] } },
+    seenOf: (a) => (a === NOVEL ? { ids: ['c1', 'c2'] } : undefined),
+    entriesOf: (a) => (a === NOVEL ? [{ id: 'c2' }, { id: 'c3' }] : []),
+    meta: { [NOVEL]: { title: 'The Salt Lantern', words: 'Chapters' } },
     fetchAddress: (a) => `http://localhost:8080/sites/${new URL(a).host}${new URL(a).pathname}`,
     previous: { novels: [{ novel: NOVEL, known: ['c4'] }] },
     settings: { alerts: true },

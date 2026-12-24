@@ -12,8 +12,7 @@
 //
 // The provider's tokens go to the provider only (6.4): every request here is checked against its site.
 
-import { mergeLibraries } from './lib/library-merge.js';
-import { exportLibrary, othersExtensions } from './library.js';
+import { exportLibrary, othersExtensions, mergeCopies, matches } from './library.js';
 import { randomText, challengeFor } from './connect.js';
 
 export const SCOPE = 'openid profile openserial:library openserial:reviews';
@@ -96,6 +95,9 @@ export async function discover(input, { fetchImpl = fetch, toNetwork = (a) => a 
       jwks,
       revoke,
       issParam: oidc.authorization_response_iss_parameter_supported === true,
+      // Can we ask for the "make an account" page straight away? (prompt=create; a service that lists
+      // what it knows and leaves it out gets the plain sign-in page, which has its own way there.)
+      create: Array.isArray(oidc.prompt_values_supported) ? oidc.prompt_values_supported.includes('create') : false,
     },
   };
 }
@@ -103,14 +105,15 @@ export async function discover(input, { fetchImpl = fetch, toNetwork = (a) => a 
 // ---------- 2. leave for the provider's sign-in page ----------
 
 // client: { clientId, returnTo } (connect.js checkClientInfo). Returns { url, state }.
-export async function beginSignIn(provider, client, { wantPrivate = false, back = '', storage, crypto = globalThis.crypto, now = Date.now() } = {}) {
+// create: the reader has no account yet, so the service should show "make an account" first.
+export async function beginSignIn(provider, client, { create = false, wantPrivate = false, back = '', storage, crypto = globalThis.crypto, now = Date.now() } = {}) {
   const state = randomText(crypto, 24);
   const verifier = randomText(crypto, 32);
   const nonce = randomText(crypto, 24);
   const scope = wantPrivate ? `${SCOPE} ${PRIVATE_SCOPE}` : SCOPE;
   const url = new URL(provider.authorize);
-  for (const [k, v] of Object.entries({ response_type: 'code', client_id: client.clientId, redirect_uri: client.returnTo, scope, state, nonce, code_challenge: await challengeFor(verifier, crypto), code_challenge_method: 'S256' })) url.searchParams.set(k, v);
-  if (storage) storage.setItem(PENDING_KEY + state, JSON.stringify({ provider, clientId: client.clientId, returnTo: client.returnTo, verifier, nonce, scope, back, at: now }));
+  for (const [k, v] of Object.entries({ response_type: 'code', client_id: client.clientId, redirect_uri: client.returnTo, scope, state, nonce, code_challenge: await challengeFor(verifier, crypto), code_challenge_method: 'S256', ...(create && provider.create ? { prompt: 'create' } : {}) })) url.searchParams.set(k, v);
+  if (storage) storage.setItem(PENDING_KEY + state, JSON.stringify({ provider, clientId: client.clientId, returnTo: client.returnTo, verifier, nonce, scope, back, create, at: now }));
   return { url: url.href, state };
 }
 
@@ -300,7 +303,8 @@ function canonical(v) {
 // A short stand-in for a whole Library, to tell whether there is anything to upload without keeping a
 // second copy. It ignores which app wrote the copy, and when (two FNV-1a hashes and the length).
 export function fingerprint(lib) {
-  const text = canonical({ f: listOf(lib && lib.follows), au: listOf(lib && lib.authors), an: listOf(lib && lib.annotations), s: listOf(lib && lib.shelves) });
+  const catalogs = listOf(lib && lib.catalogs);
+  const text = canonical({ f: listOf(lib && lib.follows), au: listOf(lib && lib.authors), an: listOf(lib && lib.annotations), s: listOf(lib && lib.shelves), c: catalogs.length ? catalogs : undefined });
   let a = 0x811c9dc5;
   let b = 0x01000193 ^ text.length;
   for (let i = 0; i < text.length; i++) {
@@ -329,6 +333,16 @@ export function uploadCopy(lib, { privateOk, now }) {
 
 const looksLikeLibrary = (d) => Boolean(d && typeof d === 'object' && d.kind === 'library' && typeof d.spec === 'string' && d.spec.startsWith('1.') && Array.isArray(d.follows));
 
+// A follow this app can't read (no address it knows): not for this device, but not ours to delete either.
+const readable = (f) => Boolean(f && typeof f === 'object' && typeof f.novel === 'string');
+
+// Is every unlock link the account holds still in what we're about to send? An app that may see them is
+// believed: one it leaves out is deleted, and with it something the reader paid for (7.3.2).
+export function keepsEveryLink(stored, upload) {
+  const mine = listOf(upload.follows).filter(readable);
+  return listOf(stored && stored.follows).every((f) => !f || !f.private || (readable(f) ? mine.some((m) => m.private && [f.novel, ...listOf(f.previous)].some((a) => matches(m, a))) : listOf(upload.follows).includes(f)));
+}
+
 // local: this device's Library. mark: { etag, print, fresh } from the last sync. call(method, headers,
 // body) sends one request to the provider's library address and answers { status, etag, data } or
 // { error }. Returns { library, etag, print, uploaded, changedHere } or { error }.
@@ -336,13 +350,17 @@ export async function syncLibrary(local, mark, call, { privateOk = false, now = 
   let base = mark.fresh ? null : mark.etag || null;
   let print = mark.fresh ? null : mark.print || null;
   let lib = local;
+  // Something to upload? Then get the account's whole copy straight away: it's merged first, always (7.3.2).
+  if (print && fingerprint(uploadCopy(local, { privateOk, now })) !== print) print = null;
   let changedHere = false;
+  let stored = null; // the account's copy, once fetched
   for (let attempt = 0; attempt < 5; attempt++) {
     const got = await call('GET', base && print ? { 'If-None-Match': base } : {});
     if (got.error) return { error: got.error };
     if (got.status === 200) {
       if (!looksLikeLibrary(got.data)) return { error: 'bad-answer' };
-      const { exported, app, extensions, ...merged } = mergeLibraries(lib, got.data, { now });
+      stored = got.data;
+      const { exported, app, extensions, ...merged } = mergeCopies(lib, { ...got.data, follows: got.data.follows.filter(readable), catalogs: listOf(got.data.catalogs).filter((c) => c && typeof c.url === 'string') }, { now });
       const kept = othersExtensions(extensions); // other apps' extensions travel on; never this app's stats
       const next = { ...merged, ...(kept ? { extensions: kept } : {}), follows: merged.follows, authors: merged.authors || [] };
       if (fingerprint(next) !== fingerprint(lib)) changedHere = true;
@@ -353,8 +371,16 @@ export async function syncLibrary(local, mark, call, { privateOk = false, now = 
       return { error: got.status === 403 ? 'not-allowed' : 'refused' };
     }
     const upload = uploadCopy(lib, { privateOk, now });
+    if (stored) upload.follows = [...upload.follows, ...stored.follows.filter((f) => !readable(f))];
     const printNow = fingerprint(upload);
     if (printNow === print) return { library: lib, etag: base, print, uploaded: false, changedHere };
+    if (!stored) {
+      // "Nothing new there" isn't enough to replace it: get the whole copy and merge first (7.3.2).
+      base = null;
+      print = null;
+      continue;
+    }
+    if (privateOk && !keepsEveryLink(stored, upload)) return { error: 'would-lose' };
     const put = await call('PUT', { 'If-Match': base || '"empty"', 'Content-Type': 'application/json' }, upload);
     if (put.error) return { error: put.error };
     if (put.status === 204 || put.status === 200) return { library: lib, etag: put.etag || null, print: printNow, uploaded: true, changedHere };
@@ -410,6 +436,7 @@ export function accountProblem(code) {
     {
       'not-an-address': "That doesn't look like a web address.",
       'not-a-provider': "We couldn't find an account service there. Check the address, or ask whoever runs it.",
+      'service-away': "The account service isn't answering right now. Everything you read is still saved on this device. Please try again in a little while.",
       denied: 'You chose not to sign in. Nothing changed.',
       'wrong-provider': "The answer didn't come from the account service you chose, so you weren't signed in. Please try again.",
       'bad-signature': "The account service's answer couldn't be confirmed, so you weren't signed in.",
@@ -417,6 +444,7 @@ export function accountProblem(code) {
       network: "Couldn't reach your account service. Check your connection; we'll try again later.",
       'signed-out': 'Your sign-in has ended. Sign in again to keep syncing.',
       'too-large': 'Your Library is too big for this account service.',
+      'would-lose': 'Saving was stopped, because an unlock link in your account would have been lost. Nothing was changed there.',
       'not-allowed': "Your account service didn't allow that. Try signing in again.",
       'no-client': "Signing in doesn't work from this copy of the app. Whoever hosts it needs to set its address (APP_URL).",
       busy: 'Your Library kept changing on another device. We\'ll try again in a minute.',

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { shellFiles, shellVersion } from '../tools/stamp-sw.mjs';
+import { shellFiles, shellVersion, withCodeLists } from '../tools/stamp-sw.mjs';
 import { sharedLink } from '../app/js/pwa.js';
 
 const APP = new URL('../app/', import.meta.url);
@@ -27,10 +27,13 @@ test('every module the app imports is in the saved shell, so it starts offline',
     if (seen.has(rel)) return;
     seen.add(rel);
     assert.ok(files.has(rel), `${rel} is not saved for offline use`);
-    for (const m of read(rel).matchAll(/^import[^'"]*['"](\.[^'"]+)['"]/gm)) visit(new URL(m[1], new URL(rel, 'https://x/')).pathname.slice(1));
+    // Also the parts fetched when they're asked for: import('./views-ebook.js').
+    for (const m of read(rel).matchAll(/^(?:import|export)\s[\w\s{},*$]*['"](\.\.?\/[^'"]+)['"]|\bimport\(['"](\.[^'"]+)['"]\)/gm)) visit(new URL(m[1] || m[2], new URL(rel, 'https://x/')).pathname.slice(1));
   };
   visit('js/main.js');
-  assert.ok(seen.size > 20);
+  assert.ok(seen.size > 70, `${seen.size}`);
+  const reached = [...files].filter((f) => f.startsWith('js/') && !seen.has(f) && f !== 'js/boot.js');
+  assert.deepEqual(reached, [], 'and nothing is kept that no screen uses');
 });
 
 test('the manifest makes the app installable: names, start, scope, standalone, colours, icons, shortcuts', () => {
@@ -71,16 +74,16 @@ test('the front page: its words are in index.html, and every story on it comes f
   assert.deepEqual(pictures, ['icon.svg'], 'no story pictures placed by hand');
   const parts = [...page.matchAll(/data-part="([^"]+)"/g)].map((m) => m[1]);
   const code = read('js/views-welcome.js');
-  assert.deepEqual(parts, ['covers', 'line', 'page', 'story']);
+  assert.deepEqual(parts, ['covers', 'line', 'page', 'story', 'signup']);
   for (const p of parts) assert.match(code, new RegExp(`part\\('${p}'\\)`), `${p} is filled in`);
   assert.ok(html.indexOf('js/boot.js') < html.indexOf('styles.css'), 'which face to show is decided before anything is drawn');
 });
 
 test('boot.js: the front page for someone new at the plain address; the app for everyone else', () => {
-  const start = ({ hash = '', search = '', saved = {}, installed = false } = {}) => {
+  const start = ({ hash = '', search = '', saved = {}, installed = false, links = [] } = {}) => {
     const attrs = {};
-    const window = { matchMedia: () => ({ matches: installed }) };
-    vm.runInNewContext(read('js/boot.js'), { window, location: { hash, search }, navigator: {}, localStorage: { getItem: (k) => saved[k] ?? null }, document: { documentElement: { setAttribute: (k, v) => (attrs[k] = v) } } });
+    const window = { matchMedia: () => ({ matches: installed }), addEventListener: () => {} };
+    vm.runInNewContext(read('js/boot.js'), { window, location: { hash, search }, navigator: {}, localStorage: { getItem: (k) => saved[k] ?? null }, requestAnimationFrame: (f) => f(), setTimeout: (f) => f(), document: { documentElement: { setAttribute: (k, v) => (attrs[k] = v) }, createElement: () => ({}), head: { appendChild: (el) => links.push(el) } } });
     return attrs['data-start'];
   };
   assert.equal(start(), 'welcome');
@@ -90,6 +93,17 @@ test('boot.js: the front page for someone new at the plain address; the app for 
   assert.equal(start({ saved: { 'osr.library': '{}' } }), 'app');
   assert.equal(start({ installed: true }), 'app');
   assert.equal(start({ hash: '#/about', saved: { 'osr.visited': '1' } }), 'welcome');
+  // The code of that screen is asked for at once, and the author's site is connected to.
+  const links = [];
+  start({ hash: '#/read?a=https%3A%2F%2Fa.example%2Fnovel.json&e=c1', links });
+  const code = links.filter((l) => l.rel === 'modulepreload').map((l) => l.href);
+  for (const f of ['js/app.js', 'js/views-reader.js']) assert.ok(code.includes(f), f);
+  assert.equal(new Set(code).size, code.length, 'each once');
+  assert.equal(links.find((l) => l.rel === 'preconnect').href, 'https://a.example');
+});
+
+test('boot.js knows which code files each screen needs (else run: node tools/stamp-sw.mjs)', () => {
+  assert.equal(read('js/boot.js'), withCodeLists(read('js/boot.js')));
 });
 
 test('links shared into the app from other apps are found in the title, text or link', () => {

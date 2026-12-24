@@ -40,7 +40,7 @@ test('safety: no vector ever produces a script, an event handler or a style elem
   for (const c of [...VECTORS.text, ...VECTORS.notes]) {
     for (const n of walk(buildText(fakeDocument, c.input))) {
       if (!n.tagName) continue;
-      assert.ok(['P', 'H1', 'H2', 'H3', 'BLOCKQUOTE', 'HR', 'IMG', 'BR', 'EM', 'STRONG', 'U'].includes(n.tagName), `${c.name}: ${n.tagName}`);
+      assert.ok(['P', 'H1', 'H2', 'H3', 'BLOCKQUOTE', 'HR', 'IMG', 'BR', 'EM', 'STRONG', 'U', 'RUBY', 'RT'].includes(n.tagName), `${c.name}: ${n.tagName}`);
       for (const [k] of n.attrs) assert.ok(!/^on/i.test(k) && k !== 'style', `${c.name}: attribute ${k}`);
     }
   }

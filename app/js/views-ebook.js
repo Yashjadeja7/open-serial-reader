@@ -1,4 +1,4 @@
-// "Download as e-book" on a novel page: the chapters this reader can open, as an EPUB file for any
+// "Keep a copy, for my e-reader" on a novel page: the chapters this reader can open, as an EPUB file for any
 // e-reader. ebook.js decides what goes in; this file adds the button, the progress and the download.
 
 import { icon } from './icons.js';
@@ -41,11 +41,11 @@ export function ebookPanel(address, loaded, words) {
   const idle = () =>
     clear(
       box,
-      h('button', { type: 'button', onclick: make }, icon('ebook'), 'Download as e-book'),
+      h('button', { type: 'button', onclick: make }, icon('ebook'), 'For my e-reader'),
       h(
         'span',
         { class: 'muted small' },
-        `EPUB, ${count(include.length, words)}`,
+        `An e-book file (EPUB) with ${count(include.length, words)}`,
         lockedLeftOut ? `; ${lockedLeftOut} locked ${lockedLeftOut === 1 ? words.one : words.many} not included` : '',
       ),
     );

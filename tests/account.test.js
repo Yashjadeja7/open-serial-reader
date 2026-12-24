@@ -44,7 +44,9 @@ test('the address the reader types', () => {
 
 test('discovery: both files, and every address on the issuer’s own site (6.2)', async () => {
   const { provider } = await A.discover('id.example', network(discovery()));
-  assert.deepEqual(provider, { name: 'Open Readers', issuer: ISS, library: `${ISS}/api/library`, reviews: `${ISS}/api/reviews`, authorize: `${ISS}/authorize`, token: `${ISS}/token`, jwks: `${ISS}/jwks.json`, revoke: `${ISS}/revoke`, issParam: true });
+  assert.deepEqual(provider, { name: 'Open Readers', issuer: ISS, library: `${ISS}/api/library`, reviews: `${ISS}/api/reviews`, authorize: `${ISS}/authorize`, token: `${ISS}/token`, jwks: `${ISS}/jwks.json`, revoke: `${ISS}/revoke`, issParam: true, create: false });
+  const makes = await A.discover('id.example', network(discovery(INFO, { ...OIDC, prompt_values_supported: ['login', 'create'] })));
+  assert.equal(makes.provider.create, true, 'it can take someone straight to a new account');
   const bad = async (info, oidc) => (await A.discover('id.example', network(discovery(info, oidc)))).error;
   assert.equal(await bad({ ...INFO, library: 'https://evil.example/api/library' }), 'not-a-provider');
   assert.equal(await bad({ ...INFO, reviews: 'https://evil.example/r' }), 'not-a-provider');
@@ -234,6 +236,33 @@ test('sync without permission for unlock links: they never leave the device, and
   assert.equal(done.library.follows[0].private, 'https://a.example/r/LAPTOP-LINK/novel.json', 'and this device keeps its own');
 });
 
+test('sync never sends a copy that would drop an unlock link the account holds (readers 7.3.2)', async () => {
+  const link = 'https://a.example/r/PAID/novel.json';
+  const held = lib([{ novel: 'https://a.example/novel.json', followed: T(1), updated: T(1), private: link, private_updated: T(1) }]);
+  // Something new here, and the account says nothing changed: the whole copy is still fetched and merged first.
+  const server = libraryServer({ privateOk: true });
+  server.otherDevice(() => held);
+  const first = await A.syncLibrary(lib([]), { fresh: true }, server.call, { privateOk: true, now: T(2) });
+  const mine = { ...first.library, follows: [...first.library.follows, { novel: 'https://b.example/novel.json', followed: T(3), updated: T(3) }] };
+  server.calls.length = 0;
+  const done = await A.syncLibrary(mine, { etag: first.etag, print: first.print }, server.call, { privateOk: true, now: T(4) });
+  assert.equal(done.uploaded, true);
+  assert.deepEqual(server.calls.map((c) => [c.method, c.headers['If-None-Match']]), [['GET', undefined], ['PUT', undefined]]);
+  assert.equal(server.stored.follows.find((f) => f.novel === 'https://a.example/novel.json').private, link);
+
+  assert.ok(A.keepsEveryLink(held, held));
+  assert.ok(!A.keepsEveryLink(held, lib([])));
+  assert.ok(!A.keepsEveryLink(held, A.withoutPrivate(held)));
+  assert.ok(A.keepsEveryLink(held, lib([{ novel: 'https://new.example/novel.json', previous: ['https://a.example/novel.json'], updated: T(3), private: 'https://new.example/r/PAID/novel.json' }])));
+  // A follow this app can't read travels on as it is.
+  const strange = { private: 'https://x.example/r/K/novel.json', updated: T(1) };
+  assert.ok(!A.keepsEveryLink(lib([strange]), lib([])));
+  const other = libraryServer({ privateOk: true });
+  other.otherDevice(() => lib([strange]));
+  await A.syncLibrary(lib([{ novel: 'https://b.example/novel.json', followed: T(3), updated: T(3) }]), { fresh: true }, other.call, { privateOk: true, now: T(4) });
+  assert.ok(other.stored.follows.some((f) => f.private === strange.private));
+});
+
 test('the fingerprint ignores who wrote the copy and when, and nothing else', () => {
   const a = { ...lib([{ novel: 'https://a.example/n.json', updated: T(1) }]), exported: T(1), app: { name: 'One' } };
   const b = { ...lib([{ updated: T(1), novel: 'https://a.example/n.json' }]), exported: T(9), app: { name: 'Two' } };
@@ -261,7 +290,7 @@ test('reviews: requests only to the provider, with the fields it expects', async
 });
 
 test('problems in plain words', () => {
-  for (const code of ['not-an-address', 'not-a-provider', 'denied', 'wrong-provider', 'bad-signature', 'expired', 'network', 'signed-out', 'too-large', 'not-allowed', 'no-client', 'busy', 'other']) {
+  for (const code of ['not-an-address', 'not-a-provider', 'denied', 'wrong-provider', 'bad-signature', 'expired', 'network', 'signed-out', 'too-large', 'would-lose', 'not-allowed', 'no-client', 'busy', 'other']) {
     assert.doesNotMatch(A.accountProblem(code), /\b(JSON|token|OIDC|OpenID|scope|ETag|412|URL|issuer|nonce)\b/i, code);
   }
 });

@@ -164,15 +164,25 @@ test('moves: followed for reading, at most 5, loops stop', async () => {
 });
 
 test('a move is confirmed only by an author profile on another host listing the new address', async () => {
-  const newData = { authors: [{ name: 'A', profile: 'https://author.example/author.json' }] };
+  const known = ['https://author.example/author.json'];
   const yes = fakeFetch({ 'https://author.example/author.json': JSON.stringify({ spec: '1.0', kind: 'author', novels: ['https://new.example/n.json'] }) });
-  assert.equal(await N.moveConfirmedByProfile('https://old.example/n.json', 'https://new.example/n.json', newData, { fetchFile: yes }), true);
+  assert.equal(await N.moveConfirmedByProfile('https://old.example/n.json', 'https://new.example/n.json', known, { fetchFile: yes }), true);
+  assert.equal(await N.moveConfirmedByProfile('https://old.example/n.json', 'https://new.example/n.json', [], { fetchFile: yes }), false, 'no page known from before: ask the reader');
   const no = fakeFetch({ 'https://author.example/author.json': JSON.stringify({ spec: '1.0', kind: 'author', novels: [] }) });
-  assert.equal(await N.moveConfirmedByProfile('https://old.example/n.json', 'https://new.example/n.json', newData, { fetchFile: no }), false);
+  assert.equal(await N.moveConfirmedByProfile('https://old.example/n.json', 'https://new.example/n.json', known, { fetchFile: no }), false);
   // A profile on the OLD host proves nothing: whoever hacked it controls both.
-  const sameHost = { authors: [{ profile: 'https://old.example/author.json' }] };
   const hacked = fakeFetch({ 'https://old.example/author.json': JSON.stringify({ spec: '1.0', kind: 'author', novels: ['https://new.example/n.json'] }) });
-  assert.equal(await N.moveConfirmedByProfile('https://old.example/n.json', 'https://new.example/n.json', sameHost, { fetchFile: hacked }), false);
+  assert.equal(await N.moveConfirmedByProfile('https://old.example/n.json', 'https://new.example/n.json', ['https://old.example/author.json'], { fetchFile: hacked }), false);
+  // Not even when it sends us on to another site.
+  const sent = fakeFetch({ 'https://old.example/author.json': { redirectTo: 'https://author.example/author.json' }, 'https://author.example/author.json': JSON.stringify({ spec: '1.0', kind: 'author', novels: ['https://new.example/n.json'] }) });
+  assert.equal(await N.moveConfirmedByProfile('https://old.example/n.json', 'https://new.example/n.json', ['https://old.example/author.json'], { fetchFile: sent }), false);
+});
+
+test('what is remembered to judge a move by: nothing from a file that already points elsewhere (13.2.1)', () => {
+  const d = { id: 'urn:uuid:1', authors: [{ profile: '../author.json' }, { name: 'B' }] };
+  assert.deepEqual(N.knownFrom(d, 'https://a.example/fox/novel.json'), { id: 'urn:uuid:1', profiles: ['https://a.example/author.json'] });
+  assert.equal(N.knownFrom({ ...d, moved_to: 'https://b.example/n.json' }, 'https://a.example/fox/novel.json'), null);
+  assert.equal(N.knownFrom(null, 'https://a.example/fox/novel.json'), null);
 });
 
 test('verified author needs both files to point at each other (core 8.2)', { skip }, () => {
@@ -219,4 +229,11 @@ test('prices: smallest units, coins, durations', () => {
 
 test('test sites cover every example file (sanity check of the helper)', { skip }, () => {
   assert.ok(Object.keys(exampleSites()).length > 10);
+});
+
+test('an untitled chapter isn’t named twice', () => {
+  const words = N.kindWords('novel');
+  assert.equal(N.labelAbove({ type: 'chapter', number: 3, title: 'Chapter 3' }, words), null);
+  assert.equal(N.labelAbove({ type: 'chapter', number: 3, title: 'Low Tide' }, words), 'Chapter 3');
+  assert.equal(N.labelAbove({ type: 'chapter', number: 3 }, words), 'Chapter 3');
 });

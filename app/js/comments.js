@@ -7,6 +7,8 @@
 //
 // No comments in the novel file means no comment section at all (2.2): never one of our own.
 
+import { sameHost } from './same-host.js';
+
 export const MAX_TEXT = 10000;
 export const PAGE_LIMIT = 100;
 const MINE_KEY = 'osr.comments';
@@ -23,10 +25,7 @@ function webAddress(value, base) {
   }
   return null;
 }
-const originOf = (a) => {
-  const u = webAddress(a);
-  return u ? u.origin : null;
-};
+const sameSite = (a, b) => Boolean(webAddress(a) && webAddress(b)) && sameHost(a, b);
 
 // { api, page } for an entry (its own `comments` first) or the whole novel; null when there are none.
 export function commentsFor(novel, entry, novelAddress) {
@@ -40,7 +39,7 @@ export function commentsFor(novel, entry, novelAddress) {
 
 // The app signs in through the novel's connect page (monetization §7), so it can only post where
 // that sign-in counts: a comments address on the same site.
-export const canPostAt = (api, connect) => Boolean(api && connect && originOf(api) && originOf(api) === originOf(connect.page));
+export const canPostAt = (api, connect) => Boolean(api && connect && sameSite(api, connect.page));
 
 export function pageAddress(api, { entry, after, limit = PAGE_LIMIT } = {}) {
   const u = new URL(api);
@@ -156,7 +155,7 @@ export function checkText(raw) {
 
 // Every request goes to the comments address's own site, with that site's token only (readers 6.5).
 async function call(address, api, { method = 'GET', body, token, fetchImpl = fetch, toNetwork = (a) => a }) {
-  if (originOf(address) !== originOf(api)) return { error: 'refused' };
+  if (!sameSite(address, api)) return { error: 'refused' };
   const headers = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';

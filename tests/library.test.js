@@ -175,7 +175,8 @@ test('import MERGES: keeps the newer place, the personal link, and follows from 
   assert.equal(f.progress.entry, 'what-ilse-kept', 'newer place wins');
   assert.equal(f.private, 'https://saltlantern.example/r/k7Qx2mPz9wLsT4vB8nYc/novel.json', 'personal link kept');
   assert.equal(f.read_through, 1, 'finished chapters kept');
-  assert.equal(result.added, 1, 'the Glass Orchard record arrives (as unfollowed)');
+  assert.equal(result.added, 0, 'nothing new is followed');
+  assert.ok(L.findFollow(result.library, B), 'the Glass Orchard record arrives (as unfollowed)');
   assert.equal(L.isFollowing(result.library, B), false);
   assert.equal(result.library.authors.length, 1);
 });

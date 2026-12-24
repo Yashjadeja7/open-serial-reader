@@ -6,17 +6,16 @@
 // The rules live in marks.js, text-map.js and novel.js; this file only draws and wires them.
 
 import { icon } from './icons.js';
-import { h, clear, toast } from './dom.js';
-import { state, now, link, go, updateLibrary } from './app.js';
+import { h, clear, toast, didNotLoad } from './dom.js';
+import { state, now, link, go, updateLibrary, placeOf, metaEntries } from './app.js';
 import * as M from './marks.js';
 import { buildTextMap, offsetOf, pointsFor, blockAt } from './text-map.js';
-import { visibleTerms, findTermsInText, kindWords, entryLabel } from './novel.js';
+import { visibleTerms, findTermsInText, kindWords, labelAbove } from './novel.js';
 import { isRead, findFollow } from './library.js';
 import { getFile } from './service.js';
 import { parseJson } from './net.js';
 import { shareLink, quoteAllowed, LOCKED_QUOTE_LIMIT } from './lib/share.js';
 import { openSheet, closeSheet } from './sheet.js';
-import { openQuoteCard } from './views-quote.js';
 import { rememberedCover } from './covers.js';
 
 const COLOR_NAMES = { yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink', purple: 'Purple' };
@@ -36,15 +35,16 @@ const quoteBox = (text) => h('blockquote', { class: 'sheet-quote' }, text.length
 // characters, kept by quote-card.js).
 function quotePicture(ctx, entry, words, paragraph) {
   const d = ctx.novel;
-  openQuoteCard({
+  const card = {
     words,
     entry,
-    source: [entryLabel(entry, kindWords(d.kind)), entry.title].filter(Boolean).join(': '),
+    source: [labelAbove(entry, kindWords(d.kind)), entry.title].filter(Boolean).join(': '),
     novel: d.title || 'A novel',
     by: (d.authors || []).map((a) => a && a.name).filter(Boolean).join(', '),
     link: shareLink({ ...d, self: ctx.fetchedAddress }, paragraph ? { entry: entry.id, paragraph } : { entry: entry.id }),
     rtl: ctx.rtl,
-  });
+  };
+  import('./views-quote.js').then((m) => m.openQuoteCard(card), didNotLoad);
 }
 
 // Called by the reading screen once the chapter text is on the page.
@@ -357,7 +357,7 @@ export function enhanceChapter(ctx) {
     const g = res.ok ? parseJson(res.text) : null;
     if (!g || !Array.isArray(g.terms)) return;
     const f = findFollow(state.lib, address);
-    const place = (f && f.progress) || state.local.places[address];
+    const place = placeOf(address);
     const reachedIds = [entry.id, place && place.entry, ...ctx.chapters.filter((c) => f && isRead(f, c)).map((c) => c.id)].filter(Boolean);
     terms = findTermsInText(map.text, visibleTerms(g.terms, ctx.chapters, reachedIds));
     paint();
@@ -385,10 +385,10 @@ export function enhanceChapter(ctx) {
 
 function entryName(address, id) {
   const m = state.local.meta[address] || {};
-  const e = (m.entries || []).find((x) => x.id === id);
+  const e = metaEntries(address).find((x) => x.id === id);
   if (!e) return 'A chapter';
   const words = kindWords(m.kind);
-  return `${entryLabel(e, words)}${e.title ? ': ' + e.title : ''}`;
+  return [labelAbove(e, words), e.title].filter(Boolean).join(': ');
 }
 
 export function renderMarks(root, params) {

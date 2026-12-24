@@ -10,6 +10,8 @@ import { openingOf, startOf } from './views-lines.js';
 import { coverImage, tint } from './covers.js';
 import { formatDate } from './money.js';
 import { icon } from './icons.js';
+import { accountService } from './views-account.js';
+import { thisDevice } from './device.js';
 
 const part = (name) => document.querySelector(`.welcome [data-part="${name}"]`);
 const without = (name) => part(name)?.closest('section').classList.add('no-picture');
@@ -18,6 +20,8 @@ let drawn = false;
 export async function drawWelcome() {
   if (drawn) return;
   drawn = true;
+  // "Do I need to sign up?", as it is for this copy of the app.
+  clear(part('signup'), `No. Your stories and your place in them are saved on ${thisDevice()}. ${accountService() ? 'With a free account they’re also safe if you lose it, and open on your other devices.' : 'A backup file moves them to another phone or computer.'}`);
   const index = await loadStories();
   const found = listSearch(index, 'popular', { now: now(), showAdult: false, limit: 60 });
   const today = shuffled(oneOfEach((found && found.items) || []));

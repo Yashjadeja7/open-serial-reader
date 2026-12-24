@@ -1,18 +1,18 @@
-// You: the streak and the week, then every setting one tap away, each on a small screen of its own.
+// You: where your reading is saved, the streak and the week, then every setting one tap away, each on a
+// small screen of its own.
 
-import { h, clear, toast } from './dom.js';
+import { h, clear } from './dom.js';
 import { icon } from './icons.js';
-import { state, now, link, message, updateLibrary, updateSettings, getNovel } from './app.js';
+import { state, link, updateSettings } from './app.js';
 import { notificationsAvailable, badgeAvailable, permission, backgroundChecks, turnOn, turnOff, saveWatchList, showBadge } from './alerts.js';
-import * as L from './library.js';
-import { parseJson } from './net.js';
-import { STATS_EXTENSION } from './stats.js';
-import { readingOverview, historySection, exportStats, importStats } from './views-stats.js';
+import { readingOverview, historySection } from './views-stats.js';
 import { accountSection, signedIn } from './views-account.js';
+import { savedCard } from './views-saved.js';
+import { backupSection } from './views-backup.js';
+import { helpPage } from './views-help.js';
 import { storageSection } from './views-storage.js';
 import { readingSettingsCard } from './views-display.js';
 import { marksCount } from './views-marks.js';
-import { checkFollowed } from './views-library.js';
 import { voices, speechAvailable, onVoicesChanged } from './speech.js';
 import { canInstall, install, isInstalled, installsFromShareMenu, onInstallChange } from './pwa.js';
 import { canKeepScreenOn } from './screen.js';
@@ -21,19 +21,19 @@ const THEME_NAMES = { system: 'Auto', light: 'Light', sepia: 'Sepia', dark: 'Dar
 
 export function renderYou(root) {
   const s = state.settings;
-  const account = signedIn();
   const row = (name, label, href, value) => h('a', { href }, icon(name), label, value ? h('span', { class: 'value' }, value) : null, icon('right', value ? '' : 'end'));
   const set = (name, label, section, value) => row(name, label, link('settings', { s: section }), value);
   const marks = marksCount();
   clear(
     root,
     h('div', { class: 'page-head' }, h('h1', {}, 'You')),
+    savedCard(),
     readingOverview(() => renderYou(root)),
     h(
       'div',
       { class: 'menus' },
-      h('nav', { class: 'menu', 'aria-label': 'Your things' }, h('h2', { class: 'menu-title' }, 'Yours'), row('users', 'Clubs', '#/clubs'), row('highlighter', 'Highlights and notes', link('marks'), marks ? String(marks) : ''), set('cloud', 'Sync your Library', 'account', account ? 'On' : 'Off'), set('save', 'Back up', 'backup'), set('download', 'Offline chapters', 'storage')),
-      h('nav', { class: 'menu', 'aria-label': 'Settings' }, h('h2', { class: 'menu-title' }, 'Settings'), set('type', 'Text and theme', 'look', THEME_NAMES[s.theme]), set('book', 'Reading', 'reading'), set('headphones', 'Listening', 'listen'), set('bell', 'New chapter alerts', 'alerts', s.alerts && permission() === 'granted' ? 'On' : 'Off'), set('phone', 'App', 'app'), row('info', 'About Serial Reader', '#/about')),
+      h('nav', { class: 'menu', 'aria-label': 'Your things' }, h('h2', { class: 'menu-title' }, 'Yours'), row('users', 'Clubs', '#/clubs'), row('highlighter', 'Highlights and notes', link('marks'), marks ? String(marks) : ''), signedIn() ? null : set('user', 'Account', 'account'), set('save', 'Back up', 'backup'), set('download', 'Offline chapters', 'storage')),
+      h('nav', { class: 'menu', 'aria-label': 'Settings' }, h('h2', { class: 'menu-title' }, 'Settings'), set('type', 'Text and theme', 'look', THEME_NAMES[s.theme]), set('book', 'Reading', 'reading'), set('headphones', 'Listening', 'listen'), set('bell', 'New chapter alerts', 'alerts', s.alerts && permission() === 'granted' ? 'On' : 'Off'), set('phone', 'App', 'app'), set('info', 'Help', 'help')),
     ),
   );
 }
@@ -45,17 +45,18 @@ const PAGES = {
   reading: ['Reading', readingPage],
   listen: ['Listening', listenPage],
   alerts: ['New chapter alerts', () => [alertsSection()]],
-  account: ['Sync your Library', () => [accountSection()]],
+  account: ['Your account', () => [accountSection()]],
   storage: ['Offline chapters', () => [storageSection()]],
-  backup: ['Back up', (redraw) => [backupSection(redraw)]],
+  backup: ['Back up', (redraw, said) => [backupSection(redraw, said)]],
   app: ['App', appPage],
+  help: ['Help', helpPage],
 };
 
-export function renderSettings(root, params) {
+export function renderSettings(root, params, said) {
   const page = PAGES[params.s];
   if (!page) return renderYou(root);
   const [title, build] = page;
-  clear(root, h('div', { class: 'narrow settings-page' }, h('div', { class: 'page-head' }, h('a', { class: 'back-link', href: '#/you', 'aria-label': 'Back to You' }, icon('back')), h('h1', {}, title)), build(() => renderSettings(root, params))));
+  clear(root, h('div', { class: 'narrow settings-page' }, h('div', { class: 'page-head' }, h('a', { class: 'back-link', href: '#/you', 'aria-label': 'Back to You' }, icon('back')), h('h1', {}, title)), build((said) => renderSettings(root, params, said), said)));
 }
 
 const check = (label, key) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: state.settings[key], onchange: (ev) => updateSettings({ [key]: ev.target.checked }) }), label);
@@ -163,53 +164,4 @@ function registerFollowLinks(status) {
   } catch {
     clear(status, h('span', { class: 'problem' }, "This browser doesn't allow that."));
   }
-}
-
-// ---------- saving the Library as a file (readers §5) ----------
-
-function backupSection(redraw) {
-  const status = h('p', { class: 'muted', 'aria-live': 'polite' });
-  return h(
-    'section',
-    { class: 'card backup' },
-    h('h2', {}, 'Back up your Library'),
-    h('p', {}, 'One file with your stories, places, highlights and shelves. Open it in any reader app that uses Open Serial.'),
-    h('p', { class: 'warning' }, 'Keep it private, like a password: it includes the links to chapters you unlocked.'),
-    h('div', { class: 'button-row' }, h('button', { type: 'button', class: 'primary', onclick: exportLibraryFile }, icon('download'), 'Save my Library'), h('label', { class: 'button' }, 'Add a saved Library', h('input', { type: 'file', accept: '.json,application/json', class: 'visually-hidden', onchange: (ev) => importLibraryFile(ev.target.files[0], status, redraw) }))),
-    status,
-  );
-}
-
-export function exportLibraryFile() {
-  // Reading stats ride along as an extension keyed by this app's own address (spec README, V5).
-  const base = L.exportLibrary(state.lib, { now: now() });
-  const data = { ...base, extensions: { ...(base.extensions || {}), [STATS_EXTENSION]: exportStats() } };
-  const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
-  const a = h('a', { href: URL.createObjectURL(blob), download: 'library.json' });
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(a.href);
-    a.remove();
-  }, 1000);
-}
-
-export async function importLibraryFile(file, status, redraw) {
-  if (!file) return;
-  const incoming = parseJson(await file.text());
-  const result = L.importLibrary(state.lib, incoming, { now: now() });
-  if (result.error) {
-    clear(status, h('span', { class: 'problem' }, message(result.error)));
-    return;
-  }
-  importStats(incoming.extensions && incoming.extensions[STATS_EXTENSION]);
-  // Import merges, never replaces (5.3).
-  const before = new Map(state.lib.follows.map((f) => [f.novel, f.private]));
-  updateLibrary(() => result.library);
-  state.novels.clear();
-  toast(`Library merged. ${result.added} new novel${result.added === 1 ? '' : 's'} added; you now have ${result.total}.`);
-  // Reload novels that are new, or whose personal link just arrived, so Unlocked is right straight away.
-  for (const f of L.followedNovels(state.lib)) if (!before.has(f.novel) || before.get(f.novel) !== f.private) await getNovel(f.novel, { fresh: true });
-  await checkFollowed(false);
-  redraw();
 }

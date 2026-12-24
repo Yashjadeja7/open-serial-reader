@@ -11,7 +11,7 @@ import { fetchFile as defaultFetch, parseJson, isAllowedAddress } from './net.js
 import { parse } from './lib/serial-markdown.js';
 import { sameOrigin } from './lib/serial-markdown.js';
 import { safePath } from './zip.js';
-import { checkHash, verifySignature, isOlderThanSeen } from './permanence.js';
+import { checkHash, verifySignature, rememberedKeyFor, isOlderThanSeen, newestSeen } from './permanence.js';
 import { versionProblem, NOVEL_KINDS } from './open-link.js';
 
 const dec = new TextDecoder('utf-8', { ignoreBOM: true });
@@ -103,10 +103,23 @@ export async function collectPublicFiles(novelAddress, { fetchFile = defaultFetc
   return { files, data, missing };
 }
 
+// A preview sent by a writing desk: the author's own files as they are, drafts included. Nothing is
+// checked, pinned or remembered: a preview is labelled as one wherever it shows.
+export async function readPreview(files) {
+  const bytes = files.get('novel.json');
+  if (!bytes) return { error: 'copy-no-novel' };
+  const data = parseJson(dec.decode(bytes));
+  if (!data || !NOVEL_KINDS.has(data.kind) || data.private === true || !isAllowedAddress(data.self)) return { error: 'unreadable' };
+  if (versionProblem(data)) return { error: versionProblem(data) };
+  const accepted = new Map([...files].filter(([rel]) => !rel.startsWith('author/')));
+  return { address: data.self, data, how: 'preview', accepted, dropped: [] };
+}
+
 // Check a copy. files: Map(path -> bytes) with "novel.json" at the top.
-// local: { pins, newest } from the app. getProfile(address) -> { address, profile } or { error }.
+// local: { pins, newest } from the app. pinned: the keys it remembers for the novel's own address (5.2.1).
+// getProfile(address) -> { address, profile } or { error }.
 // trusted(address): text of a novel file this device already trusts, or null (or a promise of either).
-export async function verifyCopy(files, { local, getProfile, trusted = () => null }) {
+export async function verifyCopy(files, { local, getProfile, trusted = () => null, keysFor = (home) => local.pins[home] || [] }) {
   const novelBytes = files.get('novel.json');
   if (!novelBytes) return { error: 'copy-no-novel' };
   const text = dec.decode(novelBytes);
@@ -115,13 +128,13 @@ export async function verifyCopy(files, { local, getProfile, trusted = () => nul
   if (versionProblem(data)) return { error: versionProblem(data) };
   const home = data.self; // a verified copy keeps its original address (permanence 5.2.3)
   if (!isAllowedAddress(home)) return { error: 'unreadable' };
+  const pinned = keysFor(home);
   const known = (await trusted(home)) || null; // the device's saved copy may need a moment to read
 
-  // how: 'signature' (genuine), 'matches-trusted' (same as a version this device trusts), or
-  // 'unchecked' (can't be checked: may only be opened with a clear warning, never as genuine, 5.2.1a).
+  // how: 'signature' (its seal fits), 'matches-trusted' (same as a version this device trusts), or
+  // 'unchecked' (can't be checked: may only be opened with a clear warning, 5.2.1a).
   let how;
   let uncheckedReason;
-  const pinKey = data.id || home;
   const hinted = typeof data.signature === 'string' ? relativePath(resolve(data.signature, home), home) : null;
   const sigRel = hinted && files.has(hinted) ? hinted : 'novel.json.sig';
   const sigBytes = files.get(sigRel);
@@ -131,7 +144,8 @@ export async function verifyCopy(files, { local, getProfile, trusted = () => nul
     const allowedProfiles = (data.authors || []).map((a) => a && a.profile && resolve(a.profile, home)).filter(Boolean);
     // The author's profile: from the web (or this device's saved copy); offline the first time, from the
     // bundle's author/ folder (5.3.1a). Pinned keys still apply, so a bundled profile can't swap the key.
-    let p = profileAddress ? await getProfile(profileAddress) : { error: 'no-key' };
+    const remembered = await rememberedKeyFor(novelBytes, sig, pinned); // then nothing else is needed (4.2)
+    let p = remembered ? {} : profileAddress ? await getProfile(profileAddress) : { error: 'no-key' };
     if ((!p || p.error) && files.has('author/author.json')) {
       const bundled = parseJson(dec.decode(files.get('author/author.json')));
       if (bundled && bundled.kind === 'author' && bundled.self === profileAddress) p = { address: bundled.self, profile: bundled, fromBundle: true };
@@ -140,9 +154,9 @@ export async function verifyCopy(files, { local, getProfile, trusted = () => nul
       how = 'unchecked';
       uncheckedReason = 'no-profile';
     } else {
-      const result = await verifySignature(novelBytes, sig, { profile: p.profile, profileAddress: p.address, allowedProfiles, pinned: local.pins[pinKey] });
+      const result = await verifySignature(novelBytes, sig, { profile: p.profile, profileAddress: p.address, allowedProfiles, pinned });
       if (result.ok) {
-        if (!local.pins[pinKey]) local.pins[pinKey] = [result.publicKey];
+        if (!pinned.length) local.pins[home] = [result.publicKey];
         how = 'signature';
       } else if (result.keyChanged) return { error: 'copy-key-changed' };
       else if (result.unknown) {
@@ -158,11 +172,10 @@ export async function verifyCopy(files, { local, getProfile, trusted = () => nul
   }
   // An unchecked copy must never replace a version this device already has.
   if (how === 'unchecked' && known && known !== text) return { error: 'copy-unchecked-have-one' };
-  const idKey = data.id || home;
-  if (isOlderThanSeen(data, local.newest[idKey])) return { error: 'older-copy' };
-  // Only checked copies move "the newest version seen" forward, so an unchecked copy with a future
+  if (isOlderThanSeen(data, local.newest[home])) return { error: 'older-copy' };
+  // Only sealed copies move "the newest version seen" forward, so an unchecked copy with a future
   // date can't block real updates later.
-  if (data.updated && how !== 'unchecked') local.newest[idKey] = data.updated;
+  if (how === 'signature' && newestSeen(data)) local.newest[home] = data.updated;
 
   // The signed novel file vouches for the archives (hash), which vouch for their chapters.
   const accepted = new Map([['novel.json', novelBytes]]);

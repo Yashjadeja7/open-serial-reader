@@ -4,6 +4,7 @@
 //   - replies come only from the novel's own host (3.5.3), shown under the review they answer
 //   - spoiler reviews stay hidden until tapped (3.2.6); averages say how many reviews they're based on (3.3)
 
+import { sameHost } from './same-host.js';
 import { fetchFile as defaultFetch, parseJson } from './net.js';
 import { versionProblem } from './open-link.js';
 
@@ -48,10 +49,10 @@ export async function loadReviews(provider, novelAddress, novelId, { fetchFile =
 export async function loadReplies(novel, novelAddress, { fetchFile = defaultFetch } = {}) {
   const replies = new Map();
   const address = typeof novel.review_replies === 'string' ? resolve(novel.review_replies, novelAddress) : null;
-  if (!address || !sameOrigin(address, novelAddress)) return replies;
+  if (!address || !sameHost(address, novelAddress)) return replies;
   const res = await fetchFile(address);
   const data = res.ok ? parseJson(res.text) : null;
-  if (!data || data.kind !== 'review-replies' || !Array.isArray(data.items) || !sameOrigin(res.address, novelAddress)) return replies;
+  if (!data || data.kind !== 'review-replies' || !Array.isArray(data.items) || !sameHost(res.address, novelAddress)) return replies;
   for (const r of data.items) if (r && typeof r.review === 'string' && typeof r.text === 'string' && r.text.trim()) replies.set(r.review, r);
   return replies;
 }

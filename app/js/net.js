@@ -56,6 +56,21 @@ export function isAllowedAddress(address) {
   }
 }
 
+// A link from an advert or a newsletter may carry the author's tag: ?from=<tag>, or #from=<tag> (community
+// 6.5). It comes off before an address is opened, saved or shared on (readers 10.1.5). Everything else in
+// the address stays exactly as it was. (Nothing is counted or sent.)
+const TAG = /^from=/; // whatever it says: one about a single person goes too
+export function withoutTag(address) {
+  const at = address.indexOf('#');
+  const drop = (part, mark) => {
+    const left = part.split('&').filter((p) => !TAG.test(p)).join('&');
+    return left ? mark + left : '';
+  };
+  const [page, hash] = at < 0 ? [address, ''] : [address.slice(0, at), drop(address.slice(at + 1), '#')];
+  const q = page.indexOf('?');
+  return (q < 0 ? page : page.slice(0, q) + drop(page.slice(q + 1), '?')) + hash;
+}
+
 function retryAfterSeconds(value, now) {
   if (!value) return undefined;
   if (/^\d+$/.test(value.trim())) return Number(value);
@@ -67,11 +82,12 @@ function retryAfterSeconds(value, now) {
 // `address` in the result is where the file really came from (after redirects), as a real address.
 // cache: 'no-cache' makes the browser ask the host "has this changed?" (If-None-Match /
 // If-Modified-Since) using its own cache, so unchanged files cost almost nothing (core 12.3.1).
-export async function fetchFile(address, { fetchImpl = fetch, now = Date.now() } = {}) {
+// reload: past every cache on the way, for a file that doesn't fit its seal or fingerprint (permanence 4.9).
+export async function fetchFile(address, { fetchImpl = fetch, now = Date.now(), reload = false } = {}) {
   if (!isAllowedAddress(address)) return { ok: false, status: 0, address, error: 'not-allowed' };
   let res;
   try {
-    res = await fetchImpl(toNetwork(address), { cache: 'no-cache', redirect: 'follow', credentials: 'omit' });
+    res = await fetchImpl(toNetwork(address), { cache: reload ? 'reload' : 'no-cache', redirect: 'follow', credentials: 'omit' });
   } catch {
     return { ok: false, status: 0, address, error: 'network' };
   }
@@ -95,4 +111,12 @@ export function parseJson(text) {
   } catch {
     return null;
   }
+}
+
+// Runs fn for every item, a few at a time: quick for the reader, and still polite to a site that has several.
+export async function eachOf(items, fn, atOnce = 6) {
+  const queue = [...items];
+  await Promise.all(Array.from({ length: Math.min(atOnce, queue.length) }, async () => {
+    while (queue.length) await fn(queue.shift());
+  }));
 }

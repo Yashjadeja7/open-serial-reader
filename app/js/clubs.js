@@ -114,6 +114,8 @@ async function freshen(catalog) {
 const WAITING = {
   new: 'Sent. The person who runs the club looks at new stories first.',
   'same-title': 'There’s already a story with this title and author, so the person who runs the club will look at both.',
+  'new-seal': 'This story’s seal has changed since it was added, so the person who runs the club will check that it’s still the same author.',
+  'other-seal': 'This story had another seal before, so the person who runs the club will check that it’s still the same author.',
   'same-text': 'This starts exactly like another story in the club, so the person who runs it will look at both.',
 };
 // Resolves to { ok, words }.
@@ -122,6 +124,7 @@ export async function addToClub(catalog, novel) {
   const name = (savedCatalogs()[catalog] || {}).name || 'the club';
   const r = await ask(c.submit, { method: 'POST', body: { novel }, key: c.key });
   if (r.error) return { ok: false, words: r.message };
+  if (r.state === 'removed') return { ok: false, words: 'The person who runs the club has taken this story off the list.' };
   if (r.state === 'waiting') return { ok: true, words: WAITING[r.why] || WAITING.new };
   await freshen(catalog);
   return { ok: true, words: r.already ? `It’s already in ${name}.` : `Added to ${name}.` };
@@ -129,8 +132,8 @@ export async function addToClub(catalog, novel) {
 
 const own = (catalog, path, options) => { const c = clubOf(catalog); return ask(new URL(path, c.address).href, { ...options, key: c.key }); };
 export const clubWaiting = (catalog) => own(catalog, 'manage');
-export async function decideInClub(catalog, novel, yes) {
-  const r = await own(catalog, 'decide', { method: 'POST', body: { novel, keep: yes } });
+export async function decideInClub(catalog, novel, yes, { everywhere = false } = {}) {
+  const r = await own(catalog, 'decide', { method: 'POST', body: { novel, keep: yes, ...(everywhere ? { everywhere } : {}) } });
   if (!r.error) await freshen(catalog);
   return r;
 }
@@ -146,7 +149,35 @@ export async function closeClub(catalog) {
   if (!r.error) leaveClub(catalog);
   return r;
 }
-export const reportToClub = (catalog, novel) => { const c = clubOf(catalog); return ask(new URL('report', c.address).href, { method: 'POST', body: { novel } }); };
+
+// ---------- something is wrong with a story ----------
+
+// Tells the club service (every club there that lists the story, Discover, and whoever runs it), and any
+// clubs of the reader's that live on another service. Resolves to { clubs, discover, operator, contact,
+// again, failed } with who got it; failed: somebody could not be told just now.
+export async function sendReport(novel, { reason, note, original, contact } = {}, { listedIn = [] } = {}) {
+  const body = { novel, reason, ...(note ? { note } : {}), ...(original ? { original } : {}), ...(contact ? { contact } : {}) };
+  const out = { clubs: 0, discover: false, operator: false, contact: null, again: false, failed: false };
+  const service = clubService();
+  const post = (address) => ask(address, { method: 'POST', body });
+  if (service) {
+    const r = await post(new URL('report', service).href);
+    if (r.error) out.failed = r.message;
+    else Object.assign(out, { clubs: r.clubs || 0, discover: Boolean(r.discover), operator: Boolean(r.operator), again: Boolean(r.again), contact: r.contact || null });
+  }
+  for (const catalog of listedIn) {
+    const c = clubOf(catalog);
+    if (!c || !c.submit || (service && c.address.startsWith(service))) continue;
+    const { contact: _, ...rest } = body; // another service's clubs are run by strangers: no address for them
+    const r = await ask(c.report || new URL('report', c.address).href, { method: 'POST', body: rest });
+    if (r.error) out.failed = out.failed || r.message;
+    else out.clubs++;
+  }
+  return out;
+}
+
+// The lists this copy of the app came with. They're for everyone, not clubs somebody joined.
+export const isBuiltIn = (catalog) => ((state.config && state.config.catalogs) || []).some((a) => String(a).split('#')[0] === catalog);
 
 // Clubs a story can be added to from here: ones that take stories from anyone, or the reader's own.
 export const openClubs = () => Object.entries(mine()).filter(([catalog, c]) => isMember(catalog) && c.submit && (c.adding !== 'owner' || c.key)).map(([catalog]) => catalog);

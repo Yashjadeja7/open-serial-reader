@@ -1,9 +1,12 @@
-// Writes the list of the app's own files and a version into app/sw.js, so that installed copies of the
-// app notice an update the next time they're opened. Run it after changing anything in app/:
+// Run this after changing anything in app/:
 //
 //   node tools/stamp-sw.mjs
 //
-// (The test suite checks that app/sw.js is up to date and says so if it isn't.)
+// It writes two things. (The test suite checks that they are up to date and says so if they aren't.)
+//   1. Into app/sw.js: the list of the app's own files and a version, so that installed copies of the app
+//      notice an update the next time they're opened.
+//   2. Into app/js/boot.js: which code files each screen needs, so that a browser on its
+//      first visit loads them side by side instead of finding out about them one after the other.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -42,7 +45,28 @@ export function stamped(source, files, version) {
     .replace(/const FILES = \[[\s\S]*?\];/, `const FILES = [\n${files.map((f) => `  '${f}',`).join('\n')}\n];`);
 }
 
+// ---------- 2. what to load at the same time ----------
+
+const importsOf = (file, dir) => [...fs.readFileSync(path.join(dir, 'js', file), 'utf8').matchAll(/^(?:import|export)\b[^'"]*?from\s*'(\.[^']+)'|^import\s*'(\.[^']+)'/gm)].map((m) => path.posix.join(path.posix.dirname(file), m[1] || m[2]));
+export function codeFor(file, dir = APP, seen = new Set()) {
+  if (seen.has(file)) return seen;
+  seen.add(file);
+  for (const f of importsOf(file, dir)) codeFor(f, dir, seen);
+  return seen;
+}
+// The screens somebody can land on first, and the file each one is in.
+const FIRST_SCREENS = { welcome: 'views-welcome.js', home: 'views-home.js', library: 'views-library.js', novel: 'views-novel.js', open: 'views-library.js', read: 'views-reader.js' };
+const names = (files) => files.map((f) => f.replace(/\.js$/, '')).join(' ');
+export function withCodeLists(boot, dir = APP) {
+  const app = codeFor('main.js', dir);
+  const lists = [['app', [...app].slice(1)], ...Object.entries(FIRST_SCREENS).map(([route, file]) => [route, [...codeFor(file, dir)].filter((f) => !app.has(f))])];
+  return boot.replace(/(var CODE = \{\n)[\s\S]*?( {2}\};)/, `$1${lists.map(([name, files]) => `    ${name}: '${names(files)}',`).join('\n')}\n$2`);
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const BOOT = path.join(APP, 'js/boot.js');
+  const boot = fs.readFileSync(BOOT, 'utf8');
+  if (withCodeLists(boot) !== boot) fs.writeFileSync(BOOT, withCodeLists(boot));
   const files = shellFiles();
   const version = shellVersion(files);
   const before = fs.readFileSync(SW, 'utf8');

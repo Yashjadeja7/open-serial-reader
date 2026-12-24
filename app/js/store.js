@@ -1,6 +1,7 @@
-// Saving things on this device (browser storage). Everything works without an account (readers 1.8).
+// Saving things on this device (browser storage). Everything works without an account (readers 1.3).
 //   library   the reader's Library, in library.json format
-//   local     app notes: seen entries, places in unfollowed novels, check schedule, pinned keys
+//   local     app notes: check schedule, covers and titles, places in previews, seals of novels only opened
+//   lists     each novel's chapters, and which ones the reader has seen (lists.js): in IndexedDB
 //   settings  look and feel
 //   stats     reading time, words and chapters per day, and the daily goal (stats.js)
 //   files     copies of downloaded files, for offline reading: in IndexedDB (file-store.js), which
@@ -57,7 +58,7 @@ export const DEFAULT_SETTINGS = {
 export const loadLibrary = () => read(KEY.library, emptyLibrary());
 export const saveLibrary = (lib) => write(KEY.library, lib);
 
-const emptyLocal = () => ({ seen: {}, places: {}, checks: {}, pins: {}, newest: {}, authorNovels: {}, moves: {}, meta: {} });
+const emptyLocal = () => ({ places: {}, checks: {}, pins: {}, newest: {}, authorNovels: {}, moves: {}, meta: {} });
 export const loadLocal = () => ({ ...emptyLocal(), ...read(KEY.local, {}) });
 export const saveLocal = (local) => write(KEY.local, local);
 
@@ -89,6 +90,8 @@ export const cacheFile = (address, text, extra = {}) => fileStore().save(address
 // The copy, or null: { text, at, ...extra }.
 export const cachedFile = (address) => fileStore().load(address);
 export const forgetFile = (address) => fileStore().forget(address);
-export const savedFiles = () => fileStore().list();
-export const removeFiles = (match) => fileStore().removeWhere(match);
+// novel: only what belongs to that one.
+export const savedFiles = (novel) => fileStore().list(novel);
+export const removeFiles = (match, novel) => fileStore().removeWhere(match, novel);
 export const filesKeptIn = () => fileStore().kind();
+export const listStore = () => fileStore().lists;

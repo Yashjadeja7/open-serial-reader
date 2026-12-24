@@ -5,9 +5,14 @@
 //   FEATURED_LIST    a reading list shown as "Stories to try"                    -> featured
 //   CATALOGS         catalog links, separated by commas or spaces                -> catalogs
 //   DIRECTORIES      directory addresses, separated by commas or spaces          -> directories
-//   PROVIDERS        reader-account services whose reviews are shown             -> providers
+//   CLUBS_URL        the club service: codes, new clubs, reports                 -> clubs
+//   ACCOUNTS_URL     the account service behind "Make a free account"            -> accounts
+//                    (one address; without it everything stays on the reader's device)
+//   PROVIDERS        more reader-account services whose reviews are shown        -> providers
 //   AUTHOR_APP_URL   the writing desk ("Write your own story"; its previews open) -> authorApp
 //   AUTHOR_APPS      other writing desks whose previews open without asking      -> authorApps
+//   APP_CONTACT      where readers can write to you: an email address or a page  -> contact
+//                    (shown on the Help page)
 //
 //   APP_URL          where this copy of the app lives, like https://reader.example/ (more than one:
 //                    separate them; the first is the main one). Writes app/openserial-client.json, so
@@ -29,15 +34,17 @@ const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'ap
 const OUT = path.join(APP, 'config.json');
 const CLIENT_OUT = path.join(APP, CLIENT_FILE);
 
-// [config key, environment variable, one address or a list]
+// [config key, environment variable, one address, a list or a contact]
 export const SETTINGS = [
   ['featured', 'FEATURED_LIST', 'one'],
   ['catalogs', 'CATALOGS', 'list'],
   ['clubs', 'CLUBS_URL', 'one'],
   ['directories', 'DIRECTORIES', 'list'],
+  ['accounts', 'ACCOUNTS_URL', 'one'],
   ['providers', 'PROVIDERS', 'list'],
   ['authorApp', 'AUTHOR_APP_URL', 'one'],
   ['authorApps', 'AUTHOR_APPS', 'list'],
+  ['contact', 'APP_CONTACT', 'contact'],
 ];
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
@@ -53,6 +60,9 @@ function address(value, name) {
   return u.href;
 }
 
+// An email address (with or without mailto:) or a web page.
+const contact = (value, name) => (/^(mailto:)?[^\s@:]+@[^\s@?&]+$/.test(value) ? `mailto:${value.replace(/^mailto:/, '')}` : address(value, name));
+
 // Environment variables -> the config.json object (every key present).
 export function configFromEnv(env = {}) {
   const config = {};
@@ -61,8 +71,11 @@ export function configFromEnv(env = {}) {
     if (!raw) config[key] = DEFAULT_CONFIG[key];
     else if (raw.toLowerCase() === 'none') config[key] = kind === 'list' ? [] : null;
     else if (kind === 'one') config[key] = address(raw, name);
+    else if (kind === 'contact') config[key] = contact(raw, name);
     else config[key] = raw.split(/[\s,]+/).filter(Boolean).map((v) => address(v, name));
   }
+  // Only PROVIDERS set: the first one is where readers sign in.
+  if (!String(env.ACCOUNTS_URL ?? '').trim() && config.providers.length) config.accounts = config.providers[0];
   return config;
 }
 
@@ -110,6 +123,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         console.log(`Wrote ${path.relative(process.cwd(), CLIENT_OUT) || CLIENT_OUT}:\n${clientText}`);
       } else {
         fs.rmSync(CLIENT_OUT, { force: true });
+        if (configFromEnv(process.env).accounts) console.warn(`ACCOUNTS_URL is set, but nobody can sign in until APP_URL says where this copy of the app lives.`);
         console.log(`No APP_URL: readers buy on authors' sites and paste their unlock link (set APP_URL to bring them straight back).`);
       }
     }

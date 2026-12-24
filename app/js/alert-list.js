@@ -4,7 +4,7 @@
 // The watch list the service worker reads: for each followed novel, where to fetch it and every entry
 // id this device has seen (so only truly new ones are announced). Ids the worker already announced
 // (previous) are kept, so nothing is announced twice.
-export function watchList({ follows, seen = {}, meta = {}, fetchAddress = (a) => a, previous = null, settings = {} }) {
+export function watchList({ follows, seenOf = () => undefined, entriesOf = () => [], meta = {}, fetchAddress = (a) => a, previous = null, settings = {} }) {
   const before = new Map(((previous && previous.novels) || []).map((w) => [w.novel, w]));
   return {
     v: 1,
@@ -14,7 +14,7 @@ export function watchList({ follows, seen = {}, meta = {}, fetchAddress = (a) =>
     badge: 0, // the app has just counted for itself
     novels: follows.map((f) => {
       const m = meta[f.novel] || {};
-      const ids = new Set([...((seen[f.novel] && seen[f.novel].ids) || []), ...(m.entries || []).map((e) => e.id), ...((before.get(f.novel) || {}).known || [])]);
+      const ids = new Set([...((seenOf(f.novel) || {}).ids || []), ...entriesOf(f.novel).map((e) => e.id), ...((before.get(f.novel) || {}).known || [])]);
       const many = (m.words || 'Chapters').toLowerCase();
       return { novel: f.novel, from: fetchAddress(f.novel), title: m.title || f.title || '', one: many.replace(/s$/, ''), many, known: [...ids].sort() };
     }),

@@ -104,7 +104,13 @@ async function signIn(browser, { create = false, wantPrivate, allowPrivate = tru
     assert.equal(page.status, 303);
     page = await browser.go(page.location);
   }
-  assert.match(page.html, /Serial Reader wants to use your Test Accounts account/, 'the provider names this app, from its client info');
+  // A new account first shows its recovery code; "I've kept it" goes on to the app that asked.
+  if (/Keep this recovery code/.test(page.html)) {
+    page = await browser.go('/account/recovery/kept', { csrf: field(page.html, 'csrf') });
+    assert.equal(page.status, 303);
+    page = await browser.go(page.location);
+  }
+  assert.match(page.html, /Serial Reader wants to use your Test account/, 'the provider names this app, from its client info');
   const back = await browser.go('/authorize/decision', { csrf: field(page.html, 'csrf'), request: field(page.html, 'request'), decision, ...(allowPrivate ? { private: '1' } : {}) });
   const answer = new URL(back.location);
   assert.equal(answer.origin + answer.pathname, APP, 'back to this app, at its own address');
@@ -191,7 +197,7 @@ test('3. both change things; the second to save gets "changed meanwhile", merges
   };
   const b = await A.syncLibrary(laptopNow, lMark, racing, { privateOk: false, now: T(12) });
   assert.equal(b.uploaded, true);
-  assert.deepEqual(laptopCalls, ['GET 304', 'PUT 412', 'GET 200', 'PUT 204'], 'refused as out of date, so it fetched, merged and saved again');
+  assert.deepEqual(laptopCalls, ['GET 200', 'PUT 412', 'GET 200', 'PUT 204'], 'the whole copy before every save; refused as out of date, so it fetched, merged and saved again');
   const final = await A.syncLibrary(a.library, { etag: a.etag, print: a.print }, libraryCall(phone), { privateOk: true, now: T(13) });
   const salt = final.library.follows.find((f) => f.novel === SALT);
   assert.equal(salt.progress.entry, 'drowned-bell', "the laptop's place reached the phone");

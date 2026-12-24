@@ -10,6 +10,8 @@
 //
 // Plain functions with the browser bits passed in (crypto, storage, fetch), so tests run them in Node.
 
+import { homeOf, sameHost } from './same-host.js';
+
 export const ACTIONS = new Set(['unlock', 'gift', 'restore', 'signin']);
 export const CLIENT_FILE = 'openserial-client.json';
 export const APP_NAME = 'Serial Reader';
@@ -32,7 +34,7 @@ function webAddress(address) {
 const sameOrigin = (a, b) => {
   const x = webAddress(a);
   const y = webAddress(b);
-  return Boolean(x && y && x.origin === y.origin);
+  return Boolean(x && y && sameHost(x.href, y.href));
 };
 
 // ---------- this app's own address and client info ----------
@@ -80,6 +82,20 @@ export function connectAddresses(novel, novelAddress) {
   }
   if (!sameOrigin(page, novelAddress) || !sameOrigin(token, novelAddress)) return null;
   return { page, token };
+}
+
+// Where a reader sees, changes and cancels what they pay for: connect.manage, on the novel's own site
+// like the connect page (7.12); without one, the connect page itself (13.6). null when there is neither.
+export function managePage(novel, novelAddress) {
+  const connect = connectAddresses(novel, novelAddress);
+  const m = novel && novel.connect && novel.connect.manage;
+  try {
+    const page = typeof m === 'string' && new URL(m, novelAddress).href;
+    if (page && sameOrigin(page, novelAddress)) return page;
+  } catch {
+    /* not an address */
+  }
+  return connect ? connect.page : null;
 }
 
 // The novel's own address as its site knows it (`self`, if on the same site), for the connect page.
@@ -265,6 +281,7 @@ export function readAnswer(pending, data, now = Date.now()) {
 }
 
 // ---------- sign-in tokens: one per author site, only ever sent back to that site (readers 6.5) ----------
+// "Site" as in same-host.js: on a host that authors share, each @ folder has its own.
 
 export function loadTokens(storage) {
   const all = storage ? readJson(storage.getItem(TOKEN_KEY)) : null;
@@ -272,10 +289,10 @@ export function loadTokens(storage) {
 }
 
 export function saveToken(storage, site, { accessToken, expiresAt }) {
-  const origin = webAddress(site) && new URL(site).origin;
-  if (!origin || !storage) return;
+  const home = webAddress(site) && homeOf(site);
+  if (!home || !storage) return;
   const all = loadTokens(storage);
-  all[origin] = { token: accessToken, expires: expiresAt || null };
+  all[home] = { token: accessToken, expires: expiresAt || null };
   storage.setItem(TOKEN_KEY, JSON.stringify(all));
 }
 
@@ -283,7 +300,7 @@ export function saveToken(storage, site, { accessToken, expiresAt }) {
 export function tokenFor(storage, address, now = Date.now()) {
   const u = webAddress(address);
   if (!u) return null;
-  const t = loadTokens(storage)[u.origin];
+  const t = loadTokens(storage)[homeOf(u.href)];
   if (!t || typeof t.token !== 'string') return null;
   if (t.expires && t.expires <= now) return null;
   return t.token;
@@ -293,7 +310,7 @@ export function forgetToken(storage, address) {
   const u = webAddress(address);
   if (!u || !storage) return;
   const all = loadTokens(storage);
-  delete all[u.origin];
+  delete all[homeOf(u.href)];
   storage.setItem(TOKEN_KEY, JSON.stringify(all));
 }
 
