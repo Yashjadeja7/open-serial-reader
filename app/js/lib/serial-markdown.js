@@ -17,6 +17,7 @@ const isBlank = (line) => /^[ \t]*$/.test(line);
 
 function isSceneBreak(line) {
   const t = line.trim();
+  if (t[0] !== '*' && t[0] !== '-') return false;
   return /^(\*[ \t]*){3,}$/.test(t) || /^(-[ \t]*){3,}$/.test(t);
 }
 
@@ -42,6 +43,7 @@ const LINK = /^\[((?:\\.|[^\]\\])+)\]\((https:\/\/[^()\s]+)\)/;
 // Only the first 1,000 style markers in one paragraph count; later ones are plain text.
 // Real chapters never come close; this keeps hostile input fast in every app.
 const MAX_MARKERS = 1000;
+const NEXT = /[[\\\n*+]/g;
 
 function tokenize(s, opts, ctx) {
   const toks = [];
@@ -91,8 +93,12 @@ function tokenize(s, opts, ctx) {
       i = j;
       continue;
     }
-    buf += c;
-    i++;
+    // Everything up to the next character that could mean something, in one go: stories are mostly plain words.
+    NEXT.lastIndex = i + 1;
+    const next = NEXT.exec(s);
+    const to = next ? next.index : s.length;
+    buf += s.slice(i, to);
+    i = to;
   }
   pushText();
   return toks;
@@ -239,11 +245,24 @@ function parse(text, ctx) {
 
 // ---------- helpers ----------
 
+// Words are whatever stands between spaces, counted in one pass. The spaces are the same ones /\s/ knows.
+const isSpace = (c) => c === 32 || (c >= 9 && c <= 13) || (c >= 160 && (c === 160 || c === 0x3000 || c === 0xfeff || (c >= 0x2000 && c <= 0x200a) || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x1680));
+function countWords(s) {
+  let words = 0;
+  let inside = false;
+  for (let i = 0; i < s.length; i++) {
+    const space = isSpace(s.charCodeAt(i));
+    if (!space && !inside) words++;
+    inside = !space;
+  }
+  return words;
+}
+
 function stats(text) {
   const blocks = parse(text);
   const scenes = blocks.filter((b) => b.type === 'scene-break').length + 1;
   const paragraphs = blocks.filter((b) => b.type !== 'scene-break').length;
-  const words = plainText(blocks).split(/\s+/).filter(Boolean).length;
+  const words = countWords(plainText(blocks));
   return { scenes, paragraphs, words };
 }
 

@@ -689,7 +689,10 @@ function readerShell({ address, d, entry, words, prev, next, loaded, root, previ
     p.classList.add('open');
     backdrop.hidden = false;
     document.body.classList.remove('bars-hidden');
-    (p.querySelector('[aria-current="true"]') || p.querySelector('a, button')).focus({ preventScroll: false });
+    const here = p.querySelector('[aria-current="true"]');
+    if (here) p.scrollTop += here.getBoundingClientRect().top - p.getBoundingClientRect().top - p.clientHeight / 2;
+    // The panel can take the focus once it has begun to slide in (it's hidden until then).
+    requestAnimationFrame(() => requestAnimationFrame(() => (here || p.querySelector('a, button')).focus({ preventScroll: true })));
   }
   function closePanels() {
     const inside = [toc, marksPanel].some((p) => p.contains(document.activeElement));
