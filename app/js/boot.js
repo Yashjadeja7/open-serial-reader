@@ -20,7 +20,7 @@
     library: 'views-library alerts alert-list library-tools view-parts covers art connect views-connect money account views-marks marks text-map views-home catalogs lib/directory stories views-lines text-view first-line club-shelves clubs views-stats views-saved views-account device',
     novel: 'views-novel views-marks marks text-map covers art views-reviews reviews account connect views-account device views-connect money text-view views-saved alerts alert-list view-parts views-storage offline views-find find views-comments comments',
     open: 'views-library alerts alert-list library-tools view-parts covers art connect views-connect money account views-marks marks text-map views-home catalogs lib/directory stories views-lines text-view first-line club-shelves clubs views-stats views-saved views-account device',
-    read: 'views-reader views-marks marks text-map covers art views-reviews reviews account connect views-account device views-connect money text-view picture-loader speech find views-listen views-stats views-translate translate view-parts views-display pager gestures views-saved alerts alert-list offline reader-keys views-comments comments screen',
+    read: 'views-reader views-marks marks text-map covers art views-reviews reviews account connect views-account device views-connect money text-view picture-loader speech find views-listen views-stats views-translate translate view-parts views-display pager gestures comic-pager views-saved alerts alert-list offline reader-keys views-comments comments screen',
   };
   var screen = app ? (/^#\/(\w+)/.exec(location.hash) || ['', 'home'])[1] : 'welcome';
   function fetchCode() {

@@ -25,20 +25,20 @@ export function spaceToFree(infos, { isFollowed, isFinished }) {
 export const savableChapters = (chapters) => chapters.filter((c) => c.contentAddress);
 
 // A chapter with a picture list, and any chapter of a comic, is saved once its pictures are here too.
-const hasPictures = (c, strip) => Boolean(strip || c.pictureList);
-function unsaved(chapters, infos, strip) {
+const hasPictures = (c, comic) => Boolean(comic || c.pictureList);
+function unsaved(chapters, infos, comic) {
   const here = new Map(infos.map((i) => [i.address, i]));
-  return savableChapters(chapters).filter((c) => !here.has(c.contentAddress) || (hasPictures(c, strip) && !picturesKept(c, here)));
+  return savableChapters(chapters).filter((c) => !here.has(c.contentAddress) || (hasPictures(c, comic) && !picturesKept(c, here)));
 }
 
 // How many of those already have a copy on this device. infos: saved copies' descriptions.
-// strip: the novel is a comic.
-export const savedCount = (chapters, infos, { strip = false } = {}) => savableChapters(chapters).length - unsaved(chapters, infos, strip).length;
+// comic: the novel is a comic.
+export const savedCount = (chapters, infos, { comic = false } = {}) => savableChapters(chapters).length - unsaved(chapters, infos, comic).length;
 
 // What the pictures of the chapters that aren't saved yet take: { bytes, unknown }. unknown: some of them
 // don't say, so it's more than that.
-export function picturesToSave(chapters, infos, { strip = false } = {}) {
-  const todo = unsaved(chapters, infos, strip).filter((c) => hasPictures(c, strip));
+export function picturesToSave(chapters, infos, { comic = false } = {}) {
+  const todo = unsaved(chapters, infos, comic).filter((c) => hasPictures(c, comic));
   const sizes = todo.map((c) => c.pictureList && c.pictureList.size);
   return { bytes: sizes.reduce((n, s) => n + (s || 0), 0), unknown: sizes.some((s) => !s) };
 }
@@ -46,8 +46,8 @@ export function picturesToSave(chapters, infos, { strip = false } = {}) {
 // Download every savable chapter that isn't saved yet, a few at a time (polite to the author's host).
 // onProgress(done, total, bytes of pictures so far). Stops early when signal.aborted, or when the device
 // is full. Returns { saved, failed, total, full? }.
-export async function saveNovelOffline(address, chapters, infos, { onProgress = () => {}, signal, strip = false, load = loadChapterText, keep = keepPictures } = {}) {
-  const todo = unsaved(chapters, infos, strip);
+export async function saveNovelOffline(address, chapters, infos, { onProgress = () => {}, signal, comic = false, load = loadChapterText, keep = keepPictures } = {}) {
+  const todo = unsaved(chapters, infos, comic);
   let saved = 0;
   let failed = 0;
   let bytes = 0;
@@ -58,7 +58,7 @@ export async function saveNovelOffline(address, chapters, infos, { onProgress = 
     if (full || (signal && signal.aborted)) return;
     const got = await load(c, { novel: address });
     let problem = Boolean(got.error || got.fromCache);
-    if (!problem && hasPictures(c, strip)) {
+    if (!problem && hasPictures(c, comic)) {
       const { error } = await keep(c, { novel: address, text: got.text, signal, onBytes: (n) => ((bytes += n), say()) });
       if (error === 'stopped') return;
       if (error === 'full') full = true;

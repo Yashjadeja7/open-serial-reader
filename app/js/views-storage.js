@@ -9,7 +9,7 @@ import * as L from './library.js';
 import { savedFiles, removeFiles, filesKeptIn } from './store.js';
 import { usageSummary, formatBytes } from './file-store.js';
 import { spaceToFree, savableChapters, savedCount, picturesToSave, saveNovelOffline } from './offline.js';
-import { isStrip } from './novel.js';
+import { isComic } from './novel.js';
 
 const title = (novel) => (novel && ((state.local.meta[novel] || {}).title || L.findFollow(state.lib, novel)?.title)) || 'A novel';
 
@@ -47,13 +47,13 @@ export function offlinePanel(address, loaded, words) {
   const chapters = [...loaded.entries.chapters, ...(loaded.entries.removed || [])]; // bought, removed ones too (6.9)
   const total = savableChapters(chapters).length;
   if (!total) return null;
-  const strip = isStrip(loaded.data);
+  const comic = isComic(loaded.data);
   let controller = null;
 
   async function draw() {
     const infos = await savedFiles(address);
-    const have = savedCount(chapters, infos, { strip });
-    const size = picturesToSave(chapters, infos, { strip });
+    const have = savedCount(chapters, infos, { comic });
+    const size = picturesToSave(chapters, infos, { comic });
     // A comic is big, so what it takes is said before anything is downloaded.
     const takes = size.bytes ? `, ${size.unknown ? 'more than' : 'about'} ${formatBytes(size.bytes)}` : size.unknown ? '. The author doesn’t say how big the pictures are' : '';
     if (controller) return;
@@ -76,7 +76,7 @@ export function offlinePanel(address, loaded, words) {
     askToKeep();
     controller = new AbortController();
     const infos = await savedFiles(address);
-    const { bytes } = picturesToSave(chapters, infos, { strip });
+    const { bytes } = picturesToSave(chapters, infos, { comic });
     const free = bytes ? await spaceLeft() : null;
     if (free !== null && bytes > free) {
       controller = null;
@@ -86,7 +86,7 @@ export function offlinePanel(address, loaded, words) {
     const status = h('span', { class: 'muted small', 'aria-live': 'polite' }, 'Starting…');
     clear(box, h('span', { class: 'offline-progress' }, bar, status), h('button', { type: 'button', class: 'link-button small', onclick: () => controller.abort() }, 'Stop'));
     const result = await saveNovelOffline(address, chapters, infos, {
-      strip,
+      comic,
       signal: controller.signal,
       onProgress: (done, all, got) => {
         const pct = all ? Math.round((done / all) * 100) : 100;

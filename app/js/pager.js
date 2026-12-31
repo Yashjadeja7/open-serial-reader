@@ -2,6 +2,8 @@
 // multi-column), inside a box that hides everything but one column; turning a page slides that box
 // sideways by one column. Right-to-left novels turn the other way.
 //
+// (Comics with pages have a pager of their own: comic-pager.js.)
+//
 // Taps: left part of the screen = back, right part = forward, middle = show or hide the bars.
 // Swipes (gestures.js) and the mouse wheel turn pages too. Keys are handled by the reading view
 // (reader-keys.js).
@@ -180,6 +182,7 @@ export function createPager(flow, { dir = 'ltr', onChange = () => {}, onEdge = (
       return pages;
     },
     fraction: () => (pages <= 1 ? 1 : page / (pages - 1)),
+    toFraction: (f) => goTo(Math.round(f * (pages - 1)), false),
     // keep(): the block to stay on when the screen size changes.
     keepOnResize(keep) {
       keepBlock = keep;

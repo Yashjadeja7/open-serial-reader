@@ -33,13 +33,14 @@ const row = (label, control, cls = '') => h('div', { class: `display-row ${cls}`
 
 // The controls. Redraws itself whenever a setting changes (here, in another tab, or by a shortcut).
 // comic: only what matters for pictures. Letters, spacing and turning pages mean nothing there.
-const FOR_PICTURES = ['theme', 'width'];
-export function readingControls({ comic = false } = {}) {
+// pages: a comic with pages, which can be shown in three ways.
+const FOR_PICTURES = ['theme', 'width', 'comicPages'];
+export function readingControls({ comic = false, pages = false } = {}) {
   const box = h('div', { class: 'display-controls' });
   const draw = () => {
     const focused = document.activeElement && box.contains(document.activeElement) ? focusKey(document.activeElement) : null;
     const r = normalizeReading(state.settings);
-    const changed = changedFromDefaults(state.settings).filter((k) => !comic || FOR_PICTURES.includes(k));
+    const changed = changedFromDefaults(state.settings).filter((k) => (pages || k !== 'comicPages') && (!comic || FOR_PICTURES.includes(k)));
     clear(
       box,
       row(
@@ -50,7 +51,8 @@ export function readingControls({ comic = false } = {}) {
       comic ? null : row('Font', choices('Font', 'font', FONTS, (o) => h('span', { class: 'font-sample', style: `font-family: ${o.stack}` }, o.label)), 'fonts'),
       comic ? null : row('Text size', stepper('Text size', 'textSize', percent, { glyph: 'A−', label: 'Smaller text' }, { glyph: 'A+', label: 'Larger text' })),
       comic ? null : row('Line spacing', stepper('Line spacing', 'lineHeight', (v) => v.toFixed(2).replace(/0$/, ''), { glyph: '−', label: 'Less space between lines' }, { glyph: '+', label: 'More space between lines' })),
-      row('Width', choices(comic ? 'Width of the pictures' : 'Width of the text', 'width', WIDTHS), 'only-wide'),
+      pages ? row('Pages', choices('Pages', 'comicPages', [{ value: 'auto', label: 'Two if they fit' }, { value: 'one', label: 'One at a time' }, { value: 'scroll', label: 'Scroll' }])) : null,
+      pages && comic && r.comicPages !== 'scroll' ? null : row('Width', choices(comic ? 'Width of the pictures' : 'Width of the text', 'width', WIDTHS), 'only-wide'),
       comic ? null : row('Paragraphs', choices('Paragraphs', 'paragraphs', [{ value: 'spaced', label: 'Space between' }, { value: 'indented', label: 'Indent' }])),
       comic ? null : row('Reading', choices('Reading', 'layout', [{ value: 'scroll', label: 'Scroll' }, { value: 'pages', label: 'Turn pages' }])),
       comic ? null : h('label', { class: 'check display-check' }, h('input', { type: 'checkbox', checked: r.justify, onchange: (ev) => updateSettings({ justify: ev.target.checked }) }), 'Even line ends (justified, with hyphens)'),

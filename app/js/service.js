@@ -397,12 +397,12 @@ async function tidyPrivate(novel, { entries, reader }) {
 // Saves everything the reader bought (§8: at once, or as soon as there is a connection): the texts, and for
 // comics the pictures, which are the story there. One at a time, in the background. Stops when the
 // connection does, or when the device is full. Pictures wait while the browser's data saver is on.
-export async function keepOwned(novel, entries, { strip = false, saveData = Boolean(globalThis.navigator && navigator.connection && navigator.connection.saveData) } = {}) {
+export async function keepOwned(novel, entries, { comic = false, saveData = Boolean(globalThis.navigator && navigator.connection && navigator.connection.saveData) } = {}) {
   const here = new Map((await savedFiles(novel)).map((i) => [i.address, i]));
   for (const e of entries.all) {
     if (!e.owned || !e.contentAddress) continue;
     const copy = here.get(e.contentAddress);
-    const pictures = !saveData && (e.pictureList || strip);
+    const pictures = !saveData && (e.pictureList || comic);
     if (copy && copy.owned && copy.mark === textMark(e) && (!pictures || picturesKept(e, here))) continue;
     const got = await loadChapterText(e, { novel });
     if (got.error === 'fetch-failed' || got.fromCache) return;

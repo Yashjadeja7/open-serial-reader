@@ -15,7 +15,7 @@ const TRANSLATABLE = new Set(['P', 'H1', 'H2', 'H3', 'BLOCKQUOTE']);
 // textEl: the chapter's text; topBlock(): the paragraph on screen; relayout(): page-turn mode redraws.
 export function translateTool({ address, d, textEl, topBlock, relayout, words, restored = () => {} }) {
   if (!canTranslate()) return null;
-  const blocks = () => [...textEl.querySelectorAll(':scope > [data-paragraph]')].filter((el) => TRANSLATABLE.has(el.tagName) && !el.querySelector('[data-alt], img') && !el.hasAttribute('data-ui'));
+  const blocks = () => [...textEl.querySelectorAll('[data-paragraph]')].filter((el) => TRANSLATABLE.has(el.tagName) && !el.querySelector('[data-alt], img') && !el.hasAttribute('data-ui'));
   const originals = new Map();
   const banner = h('div', { class: 'translate-banner', role: 'note', hidden: true });
   let controller = null;

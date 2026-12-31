@@ -42,6 +42,7 @@ export const READING_DEFAULTS = {
   paragraphs: 'spaced', // spaced | indented
   justify: false,
   layout: 'scroll', // scroll | pages
+  comicPages: 'auto', // auto | one | scroll: a comic with pages (two side by side where they fit)
 };
 
 const oneOf = (value, list, fallback) => (list.some((x) => x.value === value) ? value : fallback);
@@ -64,6 +65,7 @@ export function normalizeReading(s = {}) {
     paragraphs: s.paragraphs === 'indented' ? 'indented' : 'spaced',
     justify: s.justify === true,
     layout: s.layout === 'pages' ? 'pages' : 'scroll',
+    comicPages: ['one', 'scroll'].includes(s.comicPages) ? s.comicPages : 'auto',
   };
 }
 

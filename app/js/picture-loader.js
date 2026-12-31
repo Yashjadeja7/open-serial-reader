@@ -38,7 +38,8 @@ const showIn = (img, src) =>
 
 // root: the element that scrolls, or null for the page. mark: the chapter's (service.js textMark).
 // onShown(img): the picture is there and has its real shape.
-export function createPictureLoader({ root = null, mark, onShown = () => {} } = {}) {
+// rtl: pages turn from right to left, so what comes next is on the left.
+export function createPictureLoader({ root = null, mark, rtl = false, onShown = () => {} } = {}) {
   const pictureOf = new Map(); // element -> what the list says about it
   const ours = new Set(); // addresses to give back
   const waiting = new Set();
@@ -60,7 +61,8 @@ export function createPictureLoader({ root = null, mark, onShown = () => {} } = 
     let least = Infinity;
     for (const img of waiting) {
       const r = img.getBoundingClientRect();
-      const far = r.bottom < 0 ? 1e6 - r.bottom : Math.max(0, r.top) + Math.max(0, r.left);
+      const on = root ? (rtl ? window.innerWidth - r.right : r.left) : 0; // how far on, in pages
+      const far = r.bottom < 0 ? 1e6 - r.bottom : on < -1 ? 1e5 - on : Math.max(0, r.top) + Math.max(0, on);
       if (far < least) [best, least] = [img, far];
     }
     return best;
@@ -104,7 +106,7 @@ export function createPictureLoader({ root = null, mark, onShown = () => {} } = 
       h('button', { type: 'button', onclick: () => again(note) }, 'Try again'),
       words ? h('p', { class: 'small' }, words) : null,
     );
-    note.style.aspectRatio = img.style.aspectRatio;
+    note.style.cssText = img.style.cssText; // as big as the picture
     pictureOf.set(note, picture);
     pictureOf.delete(img);
     if (reason === 'failed') failed.add(note);
@@ -115,7 +117,7 @@ export function createPictureLoader({ root = null, mark, onShown = () => {} } = 
     if (!note.isConnected) return;
     const picture = pictureOf.get(note);
     const img = place(picture, note.getAttribute('data-paragraph'));
-    img.style.aspectRatio = note.style.aspectRatio;
+    img.style.cssText = note.style.cssText;
     pictureOf.delete(note);
     failed.delete(note);
     note.replaceWith(img);

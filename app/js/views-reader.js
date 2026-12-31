@@ -4,13 +4,13 @@
 import { h, clear, domainOf, toast } from './dom.js';
 import { state, now, link, go, message, updateLibrary, updateSettings, saveLocalState, getNovel, metaEntries, placeOf, isUnchecked, UNCHECKED_WARNING } from './app.js';
 import * as L from './library.js';
-import { kindWords, ratingInfo, textDirection, entryLabel, labelAbove, inReadingOrder, neighbours, nextAfterDeleted, isLocked, isStrip, unknownAccess, readElsewhere, notePosition, recapFor, upNext, nextToCome, minutesFor, wordsPerMinute } from './novel.js';
+import { kindWords, ratingInfo, textDirection, entryLabel, labelAbove, inReadingOrder, neighbours, nextAfterDeleted, isLocked, comicLayout, unknownAccess, readElsewhere, notePosition, recapFor, upNext, nextToCome, minutesFor, wordsPerMinute } from './novel.js';
 import { enhanceChapter } from './views-marks.js';
 import { reviewsSection } from './views-reviews.js';
 import * as M from './marks.js';
 import { loadChapterText, loadPictureList, textMark } from './service.js';
 import { createPictureLoader, place as pictureElement, keepSpace } from './picture-loader.js';
-import { picturesOf } from './lib/pictures.js';
+import { picturesOf, pageDirection } from './lib/pictures.js';
 import { toNetwork } from './net.js';
 import { buildText, buildNote, speakableText } from './text-view.js';
 import { stats as textStats } from './lib/serial-markdown.js';
@@ -26,6 +26,7 @@ import { loadingView, problemView, adultGate, share, REMOVED_WORDS } from './vie
 import { openSheet, closeSheet, sheetOptions, sheetOpen } from './sheet.js';
 import { readingControls } from './views-display.js';
 import { createPager } from './pager.js';
+import { createComicPager } from './comic-pager.js';
 import { followedNote, savedNote } from './views-saved.js';
 import { nextWords, scheduleWords, whenWords, mayTranslate } from './author-says.js';
 import { saveNext } from './offline.js';
@@ -163,19 +164,23 @@ export async function renderReader(root, params, given = null) {
   if (left()) return;
   const listAltered = Boolean(listed && listed.altered);
   if (listed && listed.old && !got.fromCache) listed = null;
-  const pictures = isStrip(d) || listed ? picturesOf(got.text, entry.contentAddress, listed && listed.list, listed && listed.address) : [];
+  const pictures = comicLayout(d) || listed ? picturesOf(got.text, entry.contentAddress, listed && listed.list, listed && listed.address) : [];
   if (loaded.preview) for (const p of pictures) delete p.hash; // the author, looking at pictures that aren't out yet
-  // A comic: its pictures touch, and it is always scrolled. With pictures turned off, it's a text.
-  const strip = isStrip(d) && state.settings.pictures && pictures.length > 0;
+  // A comic: a strip's pictures touch, and it is always scrolled. One with pages is turned (comic-pager.js),
+  // unless the reader would rather scroll. With pictures turned off, it's a text.
+  const comic = state.settings.pictures && pictures.length > 0 ? comicLayout(d) : null;
+  const paged = comic === 'pages' && state.settings.comicPages !== 'scroll';
+  const strip = Boolean(comic) && !paged;
+  const turn = comic === 'pages' ? pageDirection(d, dir) : dir; // which way pages and chapters turn
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const textOpts = { chapterAddress: entry.contentAddress, imageSrc: toNetwork, pictures: state.settings.pictures, holdAnimated: reduce };
   const known = new Map(pictures.map((p) => [p.paragraph, p]));
-  const later = (p) => strip || Boolean(p.hash);
+  const later = (p) => Boolean(comic || p.hash);
   const blocks = buildText(document, got.text, { ...textOpts, known, later });
-  const text = h('div', { class: `chapter-text${strip ? ' strip' : ''}` }, blocks);
+  const text = h('div', { class: `chapter-text${strip ? ' strip' : ''}${strip && comic === 'pages' ? ' strip-pages' : ''}` }, blocks);
   for (const img of text.querySelectorAll('img[width]')) keepSpace(img);
-  if (strip) shell.asComic({ lettersToo: blocks.filter((b) => b.tagName !== 'HR').length > 2 * pictures.length });
+  if (comic) shell.asComic({ pages: comic === 'pages', lettersToo: blocks.filter((b) => b.tagName !== 'HR').length > 2 * pictures.length });
   let loader = null; // brings a comic's pictures, once the reader's place is on screen
   text.addEventListener('click', (ev) => {
     const b = ev.target.closest('button[data-src]');
@@ -221,7 +226,7 @@ export async function renderReader(root, params, given = null) {
   });
   function speakItems() {
     const head = [...page.querySelectorAll('.reader-head .eyebrow, .reader-head h1')];
-    const els = [...page.querySelectorAll('.chapter-text > [data-paragraph]')];
+    const els = [...page.querySelectorAll('.chapter-text [data-paragraph]')];
     if (!state.settings.readNotesAloud) return head.concat(els);
     return head.concat([...page.querySelectorAll('.notes-before .note-text > *')], els, [...page.querySelectorAll('.notes-after .note-text > *')]);
   }
@@ -338,15 +343,32 @@ export async function renderReader(root, params, given = null) {
   let pager = null;
   let timer = null; // saving the place a moment after the reader stops moving
   let current = { paragraph: 1, within: 0 }; // kept up to date, so a change of text size keeps the place
-  if (state.settings.layout === 'pages' && !strip) {
+  if (paged || (state.settings.layout === 'pages' && !strip)) {
     document.documentElement.classList.add('paged');
     document.body.classList.add('paged');
     const phone = () => matchMedia('(max-width: 48rem)').matches;
     if (phone()) document.body.classList.add('bars-hidden');
-    pager = createPager(page, {
-      dir,
-      onChange: (n, of) => {
-        shell.setPageNumber(n + 1, of);
+    const shapes = new Map(pictures.map((p) => [String(p.paragraph), p]));
+    const comicOptions = {
+      text,
+      end,
+      direction: turn,
+      textDirection: dir,
+      // A sheet of its own for what comes first, only when there is something to read on it.
+      front: Boolean(recapBox || listAltered || narration || notesBefore.length || voiceNotes.some((v) => notePosition(v.position) === 'before') || isUnchecked(address)),
+      twoPages: () => state.settings.comicPages !== 'one',
+      // A picture's real shape counts, once it's there; until then, the one the list says.
+      shapeOf: (el) => {
+        const p = shapes.get(el.dataset.paragraph);
+        return p ? { width: el.naturalWidth || p.width, height: el.naturalHeight || p.height, page: p.page } : null;
+      },
+    };
+    if (paged) document.body.classList.add('comic-paged');
+    pager = (paged ? createComicPager : createPager)(page, {
+      ...(paged ? comicOptions : { dir }),
+      onChange: (n, of, label) => {
+        if (paged) shell.setPageNumber(label);
+        else shell.setPageNumber(of > 1 ? `${n + 1} of ${of}` : '');
         if (!pager) return; // still being set up
         if (phone() && !shell.keepBars()) document.body.classList.add('bars-hidden');
         updateBars();
@@ -437,7 +459,7 @@ export async function renderReader(root, params, given = null) {
   // Scroll mode: a sideways swipe goes to the next or previous chapter (pages: pager.js turns pages).
   const goNext = () => next && go('read', { a: address, e: next.id });
   const goPrev = () => prev && go('read', { a: address, e: prev.id });
-  const stopSwipes = pager ? () => {} : watchSwipes(page, { rtl: dir === 'rtl', onSwipe: (way) => (way === 'next' ? goNext() : goPrev()) });
+  const stopSwipes = pager ? () => {} : watchSwipes(page, { rtl: turn === 'rtl', onSwipe: (way) => (way === 'next' ? goNext() : goPrev()) });
 
   // Down (or up) a screen, keeping two lines from the last screen.
   function scrollScreen(way) {
@@ -452,14 +474,14 @@ export async function renderReader(root, params, given = null) {
     bookmark: () => marks.addBookmark(),
     listen: speechAvailable() ? toggleListening : null,
     autoscroll: toggleAuto,
-    faster: () => auto.state !== 'stopped' && changeSpeed(fasterSpeed),
-    slower: () => auto.state !== 'stopped' && changeSpeed(slowerSpeed),
+    faster: () => (auto.state !== 'stopped' ? changeSpeed(fasterSpeed) : paged && pager.zoomBy(1.5)),
+    slower: () => (auto.state !== 'stopped' ? changeSpeed(slowerSpeed) : paged && pager.zoomBy(1 / 1.5)),
     fullscreen: canFullScreen() ? toggleFullScreen : null,
     contents: () => shell.openContents(),
     shortcuts: () => showShortcuts(words),
   };
   const onKey = (ev) => {
-    const run = ACTIONS[keyAction(ev, { rtl: dir === 'rtl' })];
+    const run = ACTIONS[keyAction(ev, { rtl: turn === 'rtl' })];
     if (!run) return;
     ev.preventDefault();
     run();
@@ -480,6 +502,12 @@ export async function renderReader(root, params, given = null) {
   let anchorTarget = null;
   const settle = (img) => {
     const before = img.getBoundingClientRect();
+    if (paged) {
+      img.setAttribute('data-loaded', '');
+      const [w, hi] = [Number(img.getAttribute('width')), Number(img.getAttribute('height'))];
+      if (!w || !hi || Math.abs(w * img.naturalHeight - hi * img.naturalWidth) > img.naturalWidth) pager.layout(); // not the shape the list says
+      return;
+    }
     if (img.naturalWidth) img.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
     img.setAttribute('data-loaded', '');
     const grew = img.getBoundingClientRect().height - before.height;
@@ -488,7 +516,7 @@ export async function renderReader(root, params, given = null) {
     if (anchorTarget && !userMoved) restoreAnchor(anchorTarget);
     else if (!pager && before.bottom <= topOffset() && !CSS.supports('overflow-anchor', 'auto')) window.scrollBy({ top: grew, behavior: 'instant' }); // other browsers do this themselves
   };
-  loader = pictures.some(later) && state.settings.pictures ? createPictureLoader({ root: pager ? page : null, mark: textMark(entry), onShown: settle }) : null;
+  loader = pictures.some(later) && state.settings.pictures ? createPictureLoader({ root: pager ? page : null, rtl: turn === 'rtl', mark: textMark(entry), onShown: settle }) : null;
   for (const img of text.querySelectorAll('img:not([data-later])')) {
     if (img.complete) settle(img);
     else img.addEventListener('load', () => settle(img), { once: true });
@@ -538,7 +566,7 @@ export async function renderReader(root, params, given = null) {
     return true;
   }
   function updateBars() {
-    shell.setProgress(fraction(), strip ? null : totalWords);
+    shell.setProgress(fraction(), comic ? null : totalWords);
   }
 
   let lastY = window.scrollY;
@@ -576,7 +604,8 @@ export async function renderReader(root, params, given = null) {
   const LOOK = new Set(['font', 'textSize', 'lineHeight', 'width', 'paragraphs', 'justify']);
   const onSettings = (ev) => {
     if (ev.detail.includes('keepScreenOn')) keepScreen();
-    if (ev.detail.includes('layout')) {
+    if (ev.detail.includes('comicPages') && paged && state.settings.comicPages !== 'scroll') return pager.layout(); // one or two
+    if (ev.detail.includes('layout') || (ev.detail.includes('comicPages') && comic === 'pages')) {
       savePosition();
       renderReader(root, { a: address, e: entry.id, ok: params.ok });
       return;
@@ -626,7 +655,7 @@ export async function renderReader(root, params, given = null) {
       anchorTarget = anchor;
       restoreAnchor(anchor);
     } else if (place && place.entry === entry.id && place.position > 0) {
-      if (pager) pager.goTo(Math.round(place.position * (pager.pages - 1)), false);
+      if (pager) pager.toFraction(place.position);
       else {
         const rect = text.getBoundingClientRect();
         window.scrollTo(0, window.scrollY + rect.top + place.position * (rect.height - window.innerHeight * 0.5));
@@ -763,7 +792,8 @@ function readerShell({ address, d, entry, words, prev, next, loaded, root, previ
   );
 
   let comic = false; // only pictures: nothing about letters
-  const display = h('button', { type: 'button', class: 'aa-button', 'aria-label': 'Text and display', title: 'Text and display', onclick: () => openSheet(comic ? 'Display' : 'Text and display', sheetOptions({ class: 'display-sheet' }), readingControls({ comic })) }, 'Aa');
+  let comicWithPages = false;
+  const display = h('button', { type: 'button', class: 'aa-button', 'aria-label': 'Text and display', title: 'Text and display', onclick: () => openSheet(comic ? 'Display' : 'Text and display', sheetOptions({ class: 'display-sheet' }), readingControls({ comic, pages: comicWithPages })) }, 'Aa');
   const bottom = h('nav', { class: 'reader-bottom', 'aria-label': 'Reading controls' });
   const navLink = (target, label, arrow, cls) =>
     target
@@ -782,16 +812,17 @@ function readerShell({ address, d, entry, words, prev, next, loaded, root, previ
 
   return {
     page: layout.querySelector('.flow'),
-    // lettersToo: there is more text than pictures, so how letters look still matters.
-    asComic({ lettersToo }) {
+    // pages: it can be turned or scrolled. lettersToo: there is more text than pictures, so how letters look still matters.
+    asComic({ pages, lettersToo }) {
+      comicWithPages = pages;
       if (lettersToo) return;
       comic = true;
       display.setAttribute('aria-label', 'Display');
       display.title = 'Display';
       clear(display, icon('sun'));
     },
-    setPageNumber(n, of) {
-      pageFoot.textContent = of > 1 ? `${n} of ${of}` : '';
+    setPageNumber(words) {
+      pageFoot.textContent = words;
     },
     openContents,
     fillBottom({ speechBar, addBookmark, addNote, autoButton, shareSpot, shareEntry }) {
@@ -870,6 +901,7 @@ function readerShell({ address, d, entry, words, prev, next, loaded, root, previ
       document.removeEventListener('fullscreenchange', onFullScreen);
       document.body.classList.remove('reading', 'bars-hidden', 'paged');
       document.documentElement.classList.remove('paged');
+      document.body.classList.remove('comic-paged');
     },
   };
 }

@@ -148,6 +148,7 @@ The writing desk's *Preview in Serial Reader* opens this app in a new window and
 | `library.js`, `store.js`, `file-store.js` | What's kept on the device: the Library and settings, and offline copies in the browser's database |
 | `account.js`, `connect.js` | Signing in: to an account service, and to an author's own site |
 | `text-view.js`, `picture-loader.js` | Chapter text on the page. It builds elements and never inserts HTML. A comic's pictures are brought by the second, the ones on screen first |
+| `pager.js`, `comic-pager.js` | Turning pages: a text's, and a comic's with two side by side, zoom, and pages that turn from right to left |
 | `checker.js` | When to ask an author's site again |
 | `sw.js`, `alerts-sw.js` | Starting without internet, and alerts. Authors' chapters never go through it |
 

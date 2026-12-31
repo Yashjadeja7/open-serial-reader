@@ -70,8 +70,10 @@ export const unknownAccess = (entry) => entry.access !== 'free' && entry.access 
 
 const CHAPTER_TYPES = new Set([undefined, 'chapter', 'extra']);
 
-// A comic to scroll through (a draft: spec drafts D10). Any other or no `layout`: a text.
-export const isStrip = (novel) => Boolean(novel && novel.layout === 'strip');
+// How a comic is shown (a draft: spec drafts D10): 'strip' to scroll through, 'pages' to turn, or null.
+// Any other or no `layout`: a text.
+export const comicLayout = (novel) => (novel && (novel.layout === 'strip' || novel.layout === 'pages') ? novel.layout : null);
+export const isComic = (novel) => comicLayout(novel) !== null;
 
 // Where a chapter's picture list is (sizes, fingerprints and words of its pictures): { address, hash, size },
 // or null. It counts only on the chapter's own host.

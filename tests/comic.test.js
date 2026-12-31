@@ -3,9 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { picturesOf, wordsOf } from '../app/js/lib/pictures.js';
+import { picturesOf, wordsOf, pageDirection, sheetsOf } from '../app/js/lib/pictures.js';
+import { singles, fit, zoomAt, keepInside } from '../app/js/comic-pager.js';
 import { plainText, parse } from '../app/js/lib/serial-markdown.js';
-import { buildEntries, isStrip } from '../app/js/novel.js';
+import { buildEntries, isComic, comicLayout } from '../app/js/novel.js';
 import { loadChapterText, loadPictureList, keepPictures, keptPictureOf, fetchPicture, keepOwned } from '../app/js/service.js';
 import { savedCount, picturesToSave, saveNovelOffline, spaceToFree } from '../app/js/offline.js';
 import { createFileStore, memoryBackend } from '../app/js/file-store.js';
@@ -63,9 +64,34 @@ async function comic({ count = 1, folder = '', fromPrivate = false, owned = fals
   return { host, at, data, all: buildEntries(files, mine), chapters: buildEntries(files, mine).chapters };
 }
 
-test('only layout "strip" is a comic; anything else is a text', () => {
-  assert.equal(isStrip({ layout: 'strip' }), true);
-  for (const layout of [undefined, 'pages', 'something-new', 5]) assert.equal(isStrip({ layout }), false, String(layout));
+test('layout "strip" and "pages" are comics; anything else is a text', () => {
+  for (const layout of ['strip', 'pages']) assert.deepEqual([isComic({ layout }), comicLayout({ layout })], [true, layout]);
+  for (const layout of [undefined, 'something-new', 5]) assert.deepEqual([isComic({ layout }), comicLayout({ layout })], [false, null], String(layout));
+});
+
+const PAGES = JSON.parse(fs.readFileSync(new URL('./vectors/comic-pages.json', import.meta.url), 'utf8'));
+for (const c of PAGES.cases) test(`pages side by side: ${c.name}`, () => assert.deepEqual(sheetsOf(c.items, c.direction), c.expect));
+test('which way pages turn, and one page at a time', () => {
+  for (const c of PAGES.directions) assert.equal(pageDirection(c.novel), c.expect, JSON.stringify(c.novel));
+  const p = { width: 800, height: 1200 };
+  assert.deepEqual(singles([p, p, { ...p, page: 'left' }, null, null, p]), [[0], [1], [2], [3, 4], [5]]);
+});
+
+test('two pages are as high as each other, and fill the box without leaving it', () => {
+  const box = { width: 1200, height: 900 };
+  assert.deepEqual(fit([{ width: 800, height: 1200 }, { width: 400, height: 600 }], box), [{ width: 600, height: 900 }, { width: 600, height: 900 }]);
+  const [wide] = fit([{ width: 1600, height: 800 }], box);
+  assert.deepEqual(wide, { width: 1200, height: 600 });
+});
+
+test('zoom keeps the point under the finger, stays between 1 and 5 times, and never leaves the picture', () => {
+  const box = { width: 400, height: 800 };
+  const none = { scale: 1, x: 0, y: 0 };
+  const z = zoomAt(none, 2.5, 100, 600, box);
+  assert.deepEqual([(100 - z.x) / z.scale, (600 - z.y) / z.scale], [100, 600]);
+  assert.equal(zoomAt(z, 99, 0, 0, box).scale, 5);
+  assert.deepEqual(zoomAt(z, 0.2, 300, 10, box), none);
+  assert.deepEqual(keepInside({ scale: 2, x: 50, y: -5000 }, box), { scale: 2, x: 0, y: -800 });
 });
 
 test('a picture list counts on the chapter’s own host, and never on a locked chapter of the public file', () => {
@@ -112,7 +138,7 @@ test('one swapped picture is noticed, also when only a cache on the way was old'
 
 test('saving a comic keeps its pictures as the files they are, and says first how big they are', async () => {
   const { at, host, chapters } = await comic({ count: 2 });
-  const strip = { strip: true };
+  const strip = { comic: true };
   assert.deepEqual(picturesToSave(chapters, [], strip), { bytes: 1100, unknown: false });
   let got = 0;
   assert.deepEqual(await saveNovelOffline(at, chapters, await savedFiles(at), { ...strip, onProgress: (d, a, bytes) => (got = bytes) }), { saved: 2, failed: 0, total: 2 });
@@ -135,11 +161,11 @@ test('a chapter whose pictures aren’t all here isn’t saved yet, and saving g
   const missing = `${host}/p/1b.webp`;
   const file = web[missing];
   delete web[missing];
-  assert.equal((await saveNovelOffline(at, [c], await savedFiles(at), { strip: true })).failed, 1);
+  assert.equal((await saveNovelOffline(at, [c], await savedFiles(at), { comic: true })).failed, 1);
   assert.equal(savedCount([c], await savedFiles(at)), 0);
   web[missing] = file;
   asked = [];
-  assert.equal((await saveNovelOffline(at, [c], await savedFiles(at), { strip: true })).saved, 1);
+  assert.equal((await saveNovelOffline(at, [c], await savedFiles(at), { comic: true })).saved, 1);
   assert.deepEqual(asked, [missing, `${host}/p/end.webp`], 'the first one was here already');
   await loadChapterText(c, { novel: at });
   assert.equal(savedCount([c], await savedFiles(at)), 1, 'opening it changes nothing');
@@ -149,7 +175,7 @@ test('a chapter whose pictures aren’t all here isn’t saved yet, and saving g
 
 test('a new version of the pictures has to be saved again', async () => {
   const { at, chapters: [c] } = await comic();
-  await saveNovelOffline(at, [c], [], { strip: true });
+  await saveNovelOffline(at, [c], [], { comic: true });
   const next = { ...c, pictureList: { ...c.pictureList, hash: 'sha256-another' } };
   assert.equal(savedCount([next], await savedFiles(at)), 0);
 });
@@ -157,15 +183,15 @@ test('a new version of the pictures has to be saved again', async () => {
 test('a comic without a picture list can be saved too; its size isn’t known', async () => {
   const { at, chapters } = await comic();
   const bare = [{ ...chapters[0], pictureList: null }];
-  assert.deepEqual(picturesToSave(bare, [], { strip: true }), { bytes: 0, unknown: true });
-  assert.equal((await saveNovelOffline(at, bare, [], { strip: true })).saved, 1);
-  assert.equal(savedCount(bare, await savedFiles(at), { strip: true }), 1);
+  assert.deepEqual(picturesToSave(bare, [], { comic: true }), { bytes: 0, unknown: true });
+  assert.equal((await saveNovelOffline(at, bare, [], { comic: true })).saved, 1);
+  assert.equal(savedCount(bare, await savedFiles(at), { comic: true }), 1);
   assert.deepEqual(picturesToSave(bare, [], {}), { bytes: 0, unknown: false }, 'a text says nothing about pictures');
 });
 
 test('a full device: saving stops, says so, and nothing that was here is thrown out', async () => {
   const chapters = [1, 2, 3, 4, 5, 6].map((i) => ({ id: `c${i}`, contentAddress: `https://f.example/${i}.md` }));
-  const r = await saveNovelOffline('N', chapters, [], { strip: true, load: async () => ({ text: 'x' }), keep: async (c) => (c.id === 'c1' ? { error: 'full' } : {}) });
+  const r = await saveNovelOffline('N', chapters, [], { comic: true, load: async () => ({ text: 'x' }), keep: async (c) => (c.id === 'c1' ? { error: 'full' } : {}) });
   assert.equal(r.full, true);
   assert.ok(r.saved + r.failed < 6);
   const backend = memoryBackend();
@@ -189,7 +215,7 @@ test('a picture cut out of a bigger file doesn’t keep the rest of it, and list
 
 test('"Free up space" takes a finished chapter’s pictures along, but not one another chapter still shows', async () => {
   const { at, host, chapters } = await comic({ count: 2 });
-  await saveNovelOffline(at, chapters, [], { strip: true });
+  await saveNovelOffline(at, chapters, [], { comic: true });
   const out = spaceToFree(await savedFiles(at), { isFollowed: () => true, isFinished: (_, e) => e === 'c1' }).map((i) => i.address.slice(host.length + 1)).sort();
   assert.deepEqual(out.filter((a) => a !== 'p/end.webp'), ['c/1.json', 'c/1.md', 'p/1a.webp', 'p/1b.webp']);
   assert.ok(!out.includes('p/end.webp'));
@@ -198,9 +224,9 @@ test('"Free up space" takes a finished chapter’s pictures along, but not one a
 test('bought: the pictures come from the private address, are saved by themselves, and stay', async () => {
   const { at, chapters, all } = await comic({ folder: 'r/secret/', fromPrivate: true, owned: true });
   assert.equal(chapters[0].pictureList.address, `${new URL('.', at).href}c/1.json`);
-  await keepOwned(at, all, { strip: true, saveData: true });
+  await keepOwned(at, all, { comic: true, saveData: true });
   assert.equal(savedCount(chapters, await savedFiles(at)), 0, 'the browser’s data saver is on: only the text');
-  await keepOwned(at, all, { strip: true, saveData: false });
+  await keepOwned(at, all, { comic: true, saveData: false });
   const infos = await savedFiles(at);
   assert.equal(savedCount(chapters, infos), 1);
   assert.ok(infos.filter((i) => i.part).every((i) => i.owned));
