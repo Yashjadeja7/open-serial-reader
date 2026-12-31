@@ -83,11 +83,12 @@ function retryAfterSeconds(value, now) {
 // cache: 'no-cache' makes the browser ask the host "has this changed?" (If-None-Match /
 // If-Modified-Since) using its own cache, so unchanged files cost almost nothing (core 12.3.1).
 // reload: past every cache on the way, for a file that doesn't fit its seal or fingerprint (permanence 4.9).
-export async function fetchFile(address, { fetchImpl = fetch, now = Date.now(), reload = false } = {}) {
+// picture: only its bytes are wanted, and the browser's own copy is good enough (its fingerprint is checked).
+export async function fetchFile(address, { fetchImpl = fetch, now = Date.now(), reload = false, picture = false } = {}) {
   if (!isAllowedAddress(address)) return { ok: false, status: 0, address, error: 'not-allowed' };
   let res;
   try {
-    res = await fetchImpl(toNetwork(address), { cache: reload ? 'reload' : 'no-cache', redirect: 'follow', credentials: 'omit' });
+    res = await fetchImpl(toNetwork(address), { cache: reload ? 'reload' : picture ? 'default' : 'no-cache', redirect: 'follow', credentials: 'omit' });
   } catch {
     return { ok: false, status: 0, address, error: 'network' };
   }
@@ -100,7 +101,13 @@ export async function fetchFile(address, { fetchImpl = fetch, now = Date.now(), 
     retryAfter: retryAfterSeconds(res.headers.get('retry-after'), now),
   };
   if (!res.ok) return { ok: false, ...base };
-  const bytes = new Uint8Array(await res.arrayBuffer());
+  let bytes;
+  try {
+    bytes = new Uint8Array(await res.arrayBuffer());
+  } catch {
+    return { ok: false, ...base, status: 0, error: 'network' }; // cut off on the way
+  }
+  if (picture) return { ok: true, ...base, bytes };
   return { ok: true, ...base, bytes, text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes) };
 }
 

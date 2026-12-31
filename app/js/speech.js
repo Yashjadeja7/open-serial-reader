@@ -128,7 +128,7 @@ export function aloud(el, text, start, end) {
 }
 
 // Only text paragraphs get sentence marks (a picture is read as its description).
-export const hasSentences = (el) => el.tagName !== 'IMG' && el.tagName !== 'HR' && !(el.querySelector && el.querySelector('[data-alt]'));
+export const hasSentences = (el) => el.tagName !== 'IMG' && el.tagName !== 'HR' && !(el.getAttribute && el.getAttribute('data-alt') !== null) && !(el.querySelector && el.querySelector('[data-alt]'));
 
 // Marks the sentence being read with the CSS Custom Highlight API, where the browser has it.
 // Nothing is added to the chapter's own elements. Without it, the paragraph alone is marked.

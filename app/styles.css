@@ -711,7 +711,7 @@ body.bars-hidden .reader-bottom { transform: translateY(100%); }
   .reader-bottom .bottom-group { flex: 1; justify-content: space-evenly; gap: 0; }
 }
 
-.reader-layout { display: grid; grid-template-columns: minmax(0, var(--measure)); justify-content: center; padding: calc(var(--bar-h) + 1.25rem) max(1.1rem, env(safe-area-inset-left)) calc(5.5rem + env(safe-area-inset-bottom)); }
+.reader-layout { --side: max(1.1rem, env(safe-area-inset-left)); display: grid; grid-template-columns: minmax(0, var(--measure)); justify-content: center; padding: calc(var(--bar-h) + 1.25rem) var(--side) calc(5.5rem + env(safe-area-inset-bottom)); }
 .reader { max-width: var(--measure); width: 100%; margin: 0 auto; }
 .reader-head { margin: 0.5rem 0 1.75rem; }
 .reader-head .eyebrow { font: 700 1rem/1.2 var(--ui); color: var(--muted); margin: 0.5rem 0 0.5rem; }
@@ -920,6 +920,16 @@ body.paged .reader-bottom { z-index: 40; }
 
 /* Tall pictures never fill more than about two-thirds of the screen. */
 .chapter-text img { max-height: min(70vh, 36rem); }
+/* A comic is one long drawing cut into slices: they touch, fill the column to its edges (on a phone: the
+   screen), and are as tall as they are. Text between them is text. */
+.chapter-text.strip > :is(img, .picture-note) { width: calc(100% + 2 * var(--side)); max-width: none; max-height: none; margin: 0 calc(-1 * var(--side)); border-radius: 0; box-shadow: none; }
+.chapter-text.strip > :is(img, .picture-note) + :not(img, .picture-note) { margin-top: 1.5em; }
+.chapter-text.strip > :not(img, .picture-note):has(+ :is(img, .picture-note)) { margin-bottom: 1.5em; }
+.chapter-text.strip > :is(.speaking, .highlight):is(img, .picture-note) { outline: 3px solid var(--accent); outline-offset: -3px; }
+/* In place of a picture that can't be shown (picture-loader.js), as big as the picture would be. */
+.picture-note { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; padding: 1.25rem; margin: 1.75em 0; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--muted); font: 1rem/1.5 var(--ui); text-align: center; }
+.chapter-text .picture-note p { margin: 0; max-width: 28rem; text-indent: 0; text-align: center; white-space: pre-line; }
+[data-ui='picture-off'].transcript { color: inherit; font-style: normal; }
 /* ---------- reviews ---------- */
 .review-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
 .review.card { margin: 0; }

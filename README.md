@@ -31,6 +31,7 @@ Every row, cover and line on them is read from the catalogs, the authors' files 
 - Five themes, fonts, sizes and spacing. Scroll or turn pages, by hand, by keyboard or by itself.
 - *Listen* reads aloud with the device's voices, with a sleep timer.
 - Highlights, notes, bookmarks, a quote as a picture, and the whole novel as an e-book.
+- Comics that scroll: slices touch, nothing jumps while they load, and each picture is checked against the author's fingerprint. *Listen* reads what is said in them. Before a whole comic is saved, you see how big it is. (The format is a [draft](https://github.com/Yashjadeja7/open-serial/blob/main/spec/drafts.md#d10-comics).)
 - Where the browser can translate, a chapter in your language, made on the device and labelled as a machine translation.
 
 **With the author**
@@ -146,7 +147,7 @@ The writing desk's *Preview in Serial Reader* opens this app in a new window and
 | `permanence.js`, `copies.js`, `lib/` | Seals and saved copies. `lib/` is the standard's own reference code, unchanged except for its module lines |
 | `library.js`, `store.js`, `file-store.js` | What's kept on the device: the Library and settings, and offline copies in the browser's database |
 | `account.js`, `connect.js` | Signing in: to an account service, and to an author's own site |
-| `text-view.js` | Chapter text on the page. It builds elements and never inserts HTML |
+| `text-view.js`, `picture-loader.js` | Chapter text on the page. It builds elements and never inserts HTML. A comic's pictures are brought by the second, the ones on screen first |
 | `checker.js` | When to ask an author's site again |
 | `sw.js`, `alerts-sw.js` | Starting without internet, and alerts. Authors' chapters never go through it |
 
@@ -174,11 +175,11 @@ The traps we fell into, so you don't have to. More in [what we learned](https://
 npm test
 ```
 
-510 tests, no packages. They include the standard's shared test files, and signing in and syncing against the real reference account service.
+550 tests, no packages. They include the standard's shared test files, and signing in and syncing against the real reference account service.
 
 After changing anything in `app/`, run `node tools/stamp-sw.mjs`. It gives the app a new version, so installed copies offer "Reload". A test reminds you if you forget.
 
-To click through it by hand, `npm start` and open *The Salt Lantern*: chapter 1 has a picture, chapter 2 comments, chapter 4 is locked in eight ways, and *Library → Add a story from a link or file* has links that unlock it. To see what happens when an author's site is down, open http://localhost:8080/dev-sites/down/saltlantern.example and load the novel again (`/dev-sites/up/…` brings it back). `edge.example` is full of broken and hostile files.
+To click through it by hand, `npm start` and open *The Salt Lantern*: chapter 1 has a picture, chapter 2 comments, chapter 4 is locked in eight ways, and *Library → Add a story from a link or file* has links that unlock it. *The Star That Slipped* is a small comic (`https://tamsinvale.example/star-that-slipped/novel.json`). To see what happens when an author's site is down, open http://localhost:8080/dev-sites/down/saltlantern.example and load the novel again (`/dev-sites/up/…` brings it back). `edge.example` is full of broken and hostile files.
 
 The pretend sites are listed in `dev-sites.json`. The classics in `test-sites/` are public domain, and were made with `node tools/make-classics.mjs <folder>`.
 

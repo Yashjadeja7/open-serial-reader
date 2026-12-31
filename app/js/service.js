@@ -14,6 +14,8 @@ import { buildEntries, byOrder, followMoves, knownFrom, moveConfirmedByProfile, 
 import { moveConfirmed } from './lib/moves.js';
 import { checkHash, verifySignature, rememberedKeyFor, newKeysAccepted, isOlderThanSeen, newestSeen, PRACTICE_KEY } from './permanence.js';
 import { cacheFile, cachedFile, savedFiles, forgetFile } from './store.js';
+import { keptBytes } from './pictures.js';
+import { picturesOf } from './lib/pictures.js';
 
 const encoder = new TextEncoder();
 const resolve = (link, base) => {
@@ -381,7 +383,7 @@ export async function loadPrivateCopy(privateAddress, publicAddress, followAddre
 }
 
 // Bought chapters whose text is on this device: they stay readable whatever happens to the host.
-const ownedHere = async (novel, privateAddress) => (privateAddress ? (await savedFiles(novel)).filter((i) => i.owned && i.entry) : []);
+const ownedHere = async (novel, privateAddress) => (privateAddress ? (await savedFiles(novel)).filter((i) => i.owned && i.entry && !i.part) : []);
 
 // Refunded: the saved text goes. Borrowed (a subscription, a pass) and no longer there: that too. Bought and
 // missing without a word: it stays.
@@ -392,16 +394,19 @@ async function tidyPrivate(novel, { entries, reader }) {
   if (gone.length) await forgetFile(gone.map((i) => i.address));
 }
 
-// Saves the text of everything the reader bought (§8: at once, or as soon as there is a connection).
-// One at a time, in the background. Stops when the connection does.
-export async function keepOwned(novel, entries) {
+// Saves everything the reader bought (§8: at once, or as soon as there is a connection): the texts, and for
+// comics the pictures, which are the story there. One at a time, in the background. Stops when the
+// connection does, or when the device is full. Pictures wait while the browser's data saver is on.
+export async function keepOwned(novel, entries, { strip = false, saveData = Boolean(globalThis.navigator && navigator.connection && navigator.connection.saveData) } = {}) {
   const here = new Map((await savedFiles(novel)).map((i) => [i.address, i]));
   for (const e of entries.all) {
     if (!e.owned || !e.contentAddress) continue;
     const copy = here.get(e.contentAddress);
-    if (copy && copy.owned && copy.mark === textMark(e)) continue;
+    const pictures = !saveData && (e.pictureList || strip);
+    if (copy && copy.owned && copy.mark === textMark(e) && (!pictures || picturesKept(e, here))) continue;
     const got = await loadChapterText(e, { novel });
     if (got.error === 'fetch-failed' || got.fromCache) return;
+    if (!got.error && pictures && ['offline', 'full'].includes((await keepPictures(e, { novel, text: got.text })).error)) return;
   }
 }
 
@@ -413,6 +418,8 @@ export const textMark = (e) => {
   return e.content_hash || e.updated || revision ? [e.content_hash, revision, e.updated].map((x) => x || '').join('|') : undefined;
 };
 
+const belongsTo = (entry, novel) => ({ novel, entry: entry.id, ...(entry.owned ? { owned: true } : entry.fromPrivate ? { borrowed: true } : {}) });
+
 // Load one chapter's text. A copy on this device that is still the right one is shown without asking.
 // Public chapters with a content_hash must match it (permanence 3.1); private copies may differ per
 // reader, so their text isn't hash-checked (3.2).
@@ -422,8 +429,8 @@ export async function loadChapterText(entry, { novel } = {}) {
   if (!entry.contentAddress) return { error: 'locked' };
   const hash = entry.fromPrivate ? null : entry.content_hash;
   const mark = textMark(entry);
-  const keep = (text) => cacheFile(entry.contentAddress, text, { novel, entry: entry.id, mark, ...(entry.owned ? { owned: true, title: entry.title, number: entry.number } : entry.fromPrivate ? { borrowed: true } : {}) });
   const had = await cachedFile(entry.contentAddress);
+  const keep = (text) => cacheFile(entry.contentAddress, text, { mark, ...belongsTo(entry, novel), ...(entry.owned ? { title: entry.title, number: entry.number, pictureList: entry.pictureList || undefined } : {}), ...(had && had.pictures && had.text === text ? { pictures: had.pictures } : {}) });
   if (had && !had.preview && ((mark && had.mark === mark) || (hash && (await checkHash(encoder.encode(had.text), hash)) === true))) {
     if (had.mark !== mark || Boolean(had.owned) !== Boolean(entry.owned)) keep(had.text);
     return { text: had.text, saved: true, fromCache: false };
@@ -444,4 +451,85 @@ export async function loadChapterText(entry, { novel } = {}) {
 
 export async function loadNotice(entry, opts) {
   return loadChapterText(entry, opts);
+}
+
+// ---------- the pictures of a comic (a draft: spec drafts D10) ----------
+
+// A chapter's picture list: how big its pictures are, their fingerprints, and what is said in them.
+// Returns { list, address }, or null: the chapter then opens without it.
+//   altered  what is online isn't the list the author published (list is null)
+//   old      no connection, and the list changed since: this is the one from before
+export async function loadPictureList(entry, { novel } = {}) {
+  const at = entry.pictureList && entry.contentAddress ? entry.pictureList.address : null;
+  if (!at) return null;
+  const hash = entry.fromPrivate ? null : entry.pictureList.hash;
+  const mark = hash || textMark(entry);
+  const read = (text, address, more = {}) => {
+    const list = parseJson(text);
+    return list && list.kind === 'pictures' ? { list, address, ...more } : null;
+  };
+  const had = await cachedFile(at);
+  const fits = Boolean(had && !had.preview && ((mark && had.mark === mark) || (hash && (await checkHash(encoder.encode(had.text), hash)) === true)));
+  if (fits) return read(had.text, had.from || at);
+  let res = await getFile(at, { hold: true });
+  if (!res.ok) return null;
+  if (res.fromCache) return read(res.text, res.address, res.preview ? {} : { old: true });
+  if (hash && (await checkHash(res.bytes, hash)) === false) {
+    res = await fetchFile(at, { reload: true }); // maybe it is being uploaded right now (permanence 4.9)
+    if (!res.ok) return null;
+    if ((await checkHash(res.bytes, hash)) === false) return { list: null, altered: true };
+  }
+  const got = read(res.text, res.address);
+  if (got) cacheFile(at, res.text, { mark, part: 'list', ...belongsTo(entry, novel), ...from(res, at) });
+  return got;
+}
+
+// The copy of a picture on this device, if it is still the right one: its bytes, or null.
+// mark: the chapter's (textMark), for a picture without a fingerprint.
+export async function keptPictureOf({ address, hash }, mark) {
+  const copy = await cachedFile(address);
+  const bytes = keptBytes(copy);
+  if (!bytes) return null;
+  return (hash ? (await checkHash(bytes, hash)) === true : copy.preview || (mark && copy.mark === mark)) ? bytes : null;
+}
+
+// One picture's bytes from the author's site. One with a fingerprint must match it.
+// Returns { bytes }, or { error: 'altered' | 'offline' (no answer) | 'fetch-failed' }.
+export async function fetchPicture({ address, hash }) {
+  let res = await fetchFile(address, { picture: true });
+  if (res.ok && (await checkHash(res.bytes, hash)) === false) {
+    res = await fetchFile(address, { picture: true, reload: true }); // once more, past every cache (permanence 4.9)
+    if (res.ok && (await checkHash(res.bytes, hash)) === false) return { error: 'altered' };
+  }
+  return res.ok ? { bytes: res.bytes } : { error: res.status === 0 ? 'offline' : 'fetch-failed' };
+}
+
+// Are all pictures of a saved chapter here too? here: Map(address -> description of the copy).
+export function picturesKept(entry, here) {
+  const kept = (here.get(entry.contentAddress) || {}).pictures;
+  return Boolean(kept && kept.list === listMark(entry) && kept.files.every((a) => here.has(a)));
+}
+const listMark = (entry) => (entry.pictureList && entry.pictureList.hash) || null;
+
+// Keeps every picture of a chapter on this device, as the file it is, one after the other.
+// text: the chapter's text, already kept. onBytes(n): called after each picture that was downloaded.
+// Returns {} or { error: 'altered' | 'offline' | 'fetch-failed' | 'full' | 'stopped' }.
+export async function keepPictures(entry, { novel, text, signal, onBytes = () => {} }) {
+  const listed = await loadPictureList(entry, { novel });
+  if (entry.pictureList && (!listed || !listed.list || listed.old)) return { error: listed && listed.altered ? 'altered' : 'fetch-failed' };
+  const mark = textMark(entry);
+  const pictures = new Map(picturesOf(text, entry.contentAddress, listed && listed.list, listed && listed.address).map((p) => [p.address, p]));
+  for (const p of pictures.values()) {
+    if (signal && signal.aborted) return { error: 'stopped' };
+    if (await keptPictureOf(p, mark)) continue;
+    const got = await fetchPicture(p);
+    if (got.error) return got;
+    if (!(await cacheFile(p.address, got.bytes, { mark, part: 'picture', picture: true, ...belongsTo(entry, novel) }))) return { error: 'full' };
+    onBytes(got.bytes.length);
+  }
+  const copy = await cachedFile(entry.contentAddress);
+  if (!copy || copy.text !== text) return { error: 'fetch-failed' };
+  const { address, at, size, text: same, ...extra } = copy;
+  await cacheFile(address, same, { ...extra, pictures: { list: listMark(entry), files: [...pictures.keys()] } });
+  return {};
 }

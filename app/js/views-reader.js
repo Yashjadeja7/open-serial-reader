@@ -4,11 +4,13 @@
 import { h, clear, domainOf, toast } from './dom.js';
 import { state, now, link, go, message, updateLibrary, updateSettings, saveLocalState, getNovel, metaEntries, placeOf, isUnchecked, UNCHECKED_WARNING } from './app.js';
 import * as L from './library.js';
-import { kindWords, ratingInfo, textDirection, entryLabel, labelAbove, inReadingOrder, neighbours, nextAfterDeleted, isLocked, unknownAccess, readElsewhere, notePosition, recapFor, upNext, nextToCome, minutesFor, wordsPerMinute } from './novel.js';
+import { kindWords, ratingInfo, textDirection, entryLabel, labelAbove, inReadingOrder, neighbours, nextAfterDeleted, isLocked, isStrip, unknownAccess, readElsewhere, notePosition, recapFor, upNext, nextToCome, minutesFor, wordsPerMinute } from './novel.js';
 import { enhanceChapter } from './views-marks.js';
 import { reviewsSection } from './views-reviews.js';
 import * as M from './marks.js';
-import { loadChapterText, textMark } from './service.js';
+import { loadChapterText, loadPictureList, textMark } from './service.js';
+import { createPictureLoader, place as pictureElement, keepSpace } from './picture-loader.js';
+import { picturesOf } from './lib/pictures.js';
 import { toNetwork } from './net.js';
 import { buildText, buildNote, speakableText } from './text-view.js';
 import { stats as textStats } from './lib/serial-markdown.js';
@@ -68,7 +70,7 @@ export async function renderReader(root, params, given = null) {
     if (keepPlace) keepPlace();
     renderReader(root, keepPlace ? { a: address, e, ok: params.ok } : { ...params, e, first: undefined }, news);
   };
-  const what = (e) => [textMark(e), e.contentAddress, e.access, e.title].join('|');
+  const what = (e) => [textMark(e), e.contentAddress, e.access, e.title, e.pictureList && e.pictureList.hash].join('|');
   const onFresh = (loaded) => ((news = loaded), redrawIfNeeded());
 
   let loaded = given || (await getNovel(address, { ...want, onFresh }));
@@ -117,7 +119,7 @@ export async function renderReader(root, params, given = null) {
     h(
       'p',
       { class: 'meta' },
-      entry.word_count ? `${minutes(entry.word_count)} min · ` : '',
+      entry.word_count && !isStrip(d) ? `${minutes(entry.word_count)} min · ` : '',
       formatDate(entry.published),
       entry.draft ? [' ', h('span', { class: 'tag draft' }, 'Draft: not published yet')] : null,
       entry.removed ? h('span', { class: 'tag removed' }, 'Removed by the author') : null,
@@ -141,6 +143,7 @@ export async function renderReader(root, params, given = null) {
   }
 
   if (!given) page.append(header, h('div', { class: 'skeleton' }, ...Array.from({ length: 8 }, (_, i) => h('div', { class: `sk sk-line${i % 3 === 2 ? ' short' : ''}` }))));
+  const listSoon = loadPictureList(entry, { novel: address });
   const got = await loadChapterText(entry, { novel: address });
   if (left()) return;
   // The saved list may be older than the chapter online: ask once what's true now.
@@ -154,13 +157,35 @@ export async function renderReader(root, params, given = null) {
     return;
   }
 
+  // What the picture list knows (sizes, words, fingerprints). Without an answer soon, the chapter opens
+  // without it. A list from before the last change doesn't fit a text from after it.
+  let listed = await Promise.race([listSoon, new Promise((ok) => setTimeout(ok, 5000, null))]);
+  if (left()) return;
+  const listAltered = Boolean(listed && listed.altered);
+  if (listed && listed.old && !got.fromCache) listed = null;
+  const pictures = isStrip(d) || listed ? picturesOf(got.text, entry.contentAddress, listed && listed.list, listed && listed.address) : [];
+  if (loaded.preview) for (const p of pictures) delete p.hash; // the author, looking at pictures that aren't out yet
+  // A comic: its pictures touch, and it is always scrolled. With pictures turned off, it's a text.
+  const strip = isStrip(d) && state.settings.pictures && pictures.length > 0;
+
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const textOpts = { chapterAddress: entry.contentAddress, imageSrc: toNetwork, pictures: state.settings.pictures, holdAnimated: reduce };
-  const blocks = buildText(document, got.text, textOpts);
-  const text = h('div', { class: 'chapter-text' }, blocks);
+  const known = new Map(pictures.map((p) => [p.paragraph, p]));
+  const later = (p) => strip || Boolean(p.hash);
+  const blocks = buildText(document, got.text, { ...textOpts, known, later });
+  const text = h('div', { class: `chapter-text${strip ? ' strip' : ''}` }, blocks);
+  for (const img of text.querySelectorAll('img[width]')) keepSpace(img);
+  if (strip) shell.asComic({ lettersToo: blocks.filter((b) => b.tagName !== 'HR').length > 2 * pictures.length });
+  let loader = null; // brings a comic's pictures, once the reader's place is on screen
   text.addEventListener('click', (ev) => {
     const b = ev.target.closest('button[data-src]');
-    if (b) b.parentElement.replaceChildren(h('img', { src: b.dataset.src, alt: b.dataset.alt }));
+    if (!b) return;
+    const block = b.closest('[data-paragraph]');
+    const p = block && known.get(Number(block.dataset.paragraph));
+    if (!p || !later(p) || !loader) return b.parentElement.replaceChildren(h('img', { src: b.dataset.src, alt: b.dataset.alt }));
+    const img = pictureElement(p, block.dataset.paragraph);
+    block.replaceWith(img);
+    loader.add(img, p);
   });
 
   const notes = (Array.isArray(entry.extras?.notes) ? entry.extras.notes : []).filter((n) => n && typeof n.text === 'string');
@@ -292,6 +317,7 @@ export async function renderReader(root, params, given = null) {
       translation ? translation.button : null,
     ),
     translation ? translation.banner : null,
+    listAltered ? h('p', { class: 'warning small', role: 'note' }, "These pictures couldn't be checked: the file that says how they should look isn't the one the author published. They may be changing it right now.") : null,
     h('div', { class: 'notes-before' }, notesBefore, voiceBox('before')),
     text,
     end,
@@ -312,7 +338,7 @@ export async function renderReader(root, params, given = null) {
   let pager = null;
   let timer = null; // saving the place a moment after the reader stops moving
   let current = { paragraph: 1, within: 0 }; // kept up to date, so a change of text size keeps the place
-  if (state.settings.layout === 'pages') {
+  if (state.settings.layout === 'pages' && !strip) {
     document.documentElement.classList.add('paged');
     document.body.classList.add('paged');
     const phone = () => matchMedia('(max-width: 48rem)').matches;
@@ -367,7 +393,10 @@ export async function renderReader(root, params, given = null) {
       clear(pauseButton, icon(s === 'paused' ? 'play' : 'pause', 'solid'));
       pauseButton.setAttribute('aria-label', s === 'paused' ? 'Go on' : 'Pause');
       speedText.textContent = speedWords();
-      if (s === 'running') document.body.classList.add('bars-hidden');
+      if (s === 'running') {
+        document.body.classList.add('bars-hidden');
+        userMoved = true;
+      }
       if (s === 'stopped') document.body.classList.remove('bars-hidden');
     },
   });
@@ -445,18 +474,24 @@ export async function renderReader(root, params, given = null) {
   };
   keepScreen();
 
-  // Pictures: keep a 4:3 space while loading, then take their real shape (no jumping text).
+  // Pictures keep their space while loading: the one the list says, or else 4:3. Then they take their real
+  // shape, and nothing jumps: the reader stays on the same paragraph.
   let userMoved = false;
   let anchorTarget = null;
-  for (const img of text.querySelectorAll('img')) {
-    const settle = () => {
-      if (img.naturalWidth) img.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
-      img.setAttribute('data-loaded', '');
-      if (pager) pager.layout();
-      if (anchorTarget && !userMoved) restoreAnchor(anchorTarget); // stay on the same paragraph
-    };
-    if (img.complete) settle();
-    else img.addEventListener('load', settle, { once: true });
+  const settle = (img) => {
+    const before = img.getBoundingClientRect();
+    if (img.naturalWidth) img.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
+    img.setAttribute('data-loaded', '');
+    const grew = img.getBoundingClientRect().height - before.height;
+    if (Math.abs(grew) < 0.5) return;
+    if (pager) pager.layout();
+    if (anchorTarget && !userMoved) restoreAnchor(anchorTarget);
+    else if (!pager && before.bottom <= topOffset() && !CSS.supports('overflow-anchor', 'auto')) window.scrollBy({ top: grew, behavior: 'instant' }); // other browsers do this themselves
+  };
+  loader = pictures.some(later) && state.settings.pictures ? createPictureLoader({ root: pager ? page : null, mark: textMark(entry), onShown: settle }) : null;
+  for (const img of text.querySelectorAll('img:not([data-later])')) {
+    if (img.complete) settle(img);
+    else img.addEventListener('load', () => settle(img), { once: true });
   }
 
   // ---------- reading position (readers 3.4), progress bar, minutes left ----------
@@ -503,7 +538,7 @@ export async function renderReader(root, params, given = null) {
     return true;
   }
   function updateBars() {
-    shell.setProgress(fraction(), totalWords);
+    shell.setProgress(fraction(), strip ? null : totalWords);
   }
 
   let lastY = window.scrollY;
@@ -525,6 +560,7 @@ export async function renderReader(root, params, given = null) {
     });
   };
   const markMoved = () => (userMoved = true);
+  const MOVES = ['wheel', 'touchmove', 'keydown', 'mousedown'];
   // A tap on the text (not a selection, highlight or name) shows or hides the bars. (Pages: pager.js.)
   const onTap = (ev) => {
     if (pager || ev.target.closest('button, a, [data-ui]')) return;
@@ -601,8 +637,10 @@ export async function renderReader(root, params, given = null) {
     current = topSpot();
     updateBars();
     savePosition();
+    // From here on the pictures come, the ones on screen first.
+    if (loader) for (const img of text.querySelectorAll('img[data-later]')) loader.add(img, known.get(Number(img.dataset.paragraph)));
     if (!pager) window.addEventListener('scroll', onScroll, { passive: true });
-    for (const ev of ['wheel', 'touchmove', 'keydown']) window.addEventListener(ev, markMoved, { passive: true });
+    for (const ev of MOVES) window.addEventListener(ev, markMoved, { passive: true });
     observer.observe(end);
     nextTimer = setTimeout(() => saveNext(address, next), 1500);
     if (takeListenOn(address, entry.id) && speechAvailable()) startListening({ fromTop: true });
@@ -627,8 +665,9 @@ export async function renderReader(root, params, given = null) {
     window.removeEventListener('wheel', hold);
     window.removeEventListener('scroll', onScroll);
     window.removeEventListener('osr-settings', onSettings);
-    for (const ev of ['wheel', 'touchmove', 'keydown']) window.removeEventListener(ev, markMoved);
+    for (const ev of MOVES) window.removeEventListener(ev, markMoved);
     observer.disconnect();
+    if (loader) loader.stop();
     counting.stop();
     if (translation) translation.stop();
     speaker.stop();
@@ -723,7 +762,8 @@ function readerShell({ address, d, entry, words, prev, next, loaded, root, previ
     h('button', { type: 'button', class: 'icon-button panel-toggle', 'aria-label': words.Many, title: `${words.Many} (T)`, onclick: () => openContents() }, icon('list')),
   );
 
-  const display = h('button', { type: 'button', class: 'aa-button', 'aria-label': 'Text and display', title: 'Text and display', onclick: () => openSheet('Text and display', sheetOptions({ class: 'display-sheet' }), readingControls()) }, 'Aa');
+  let comic = false; // only pictures: nothing about letters
+  const display = h('button', { type: 'button', class: 'aa-button', 'aria-label': 'Text and display', title: 'Text and display', onclick: () => openSheet(comic ? 'Display' : 'Text and display', sheetOptions({ class: 'display-sheet' }), readingControls({ comic })) }, 'Aa');
   const bottom = h('nav', { class: 'reader-bottom', 'aria-label': 'Reading controls' });
   const navLink = (target, label, arrow, cls) =>
     target
@@ -742,6 +782,14 @@ function readerShell({ address, d, entry, words, prev, next, loaded, root, previ
 
   return {
     page: layout.querySelector('.flow'),
+    // lettersToo: there is more text than pictures, so how letters look still matters.
+    asComic({ lettersToo }) {
+      if (lettersToo) return;
+      comic = true;
+      display.setAttribute('aria-label', 'Display');
+      display.title = 'Display';
+      clear(display, icon('sun'));
+    },
     setPageNumber(n, of) {
       pageFoot.textContent = of > 1 ? `${n} of ${of}` : '';
     },
@@ -809,6 +857,10 @@ function readerShell({ address, d, entry, words, prev, next, loaded, root, previ
     setProgress(f, totalWords) {
       fill.style.width = `${Math.round(f * 1000) / 10}%`;
       progress.setAttribute('aria-valuenow', String(Math.round(f * 100)));
+      if (totalWords === null) {
+        minutesEl.textContent = f >= 0.995 ? ' · Finished' : ` · ${Math.round(f * 100)}%`; // a comic: nobody knows how long a picture takes
+        return;
+      }
       const left = Math.round((totalWords * (1 - f)) / wordsPerMinute(d.language));
       minutesEl.textContent = f >= 0.995 ? ' · Finished' : left < 1 ? ' · Less than a minute left' : ` · ${left} min left`;
     },

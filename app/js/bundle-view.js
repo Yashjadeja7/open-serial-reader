@@ -8,7 +8,7 @@ import { collectPublicFiles, verifyCopy, readPreview } from './copies.js';
 import { readZip, writeZip } from './zip.js';
 import { getProfile } from './service.js';
 import { cacheFile, cachedFile } from './store.js';
-import { pictureData } from './pictures.js';
+import { pictureType, MAX_PICTURE_BYTES } from './pictures.js';
 
 const dec = new TextDecoder('utf-8', { ignoreBOM: true });
 
@@ -49,10 +49,7 @@ function keep(result, { preview = false } = {}) {
   for (const [rel, bytes] of result.accepted) {
     const address = new URL(rel, dir).href;
     if (/\.(json|md|sig)$/.test(rel)) cacheFile(address, dec.decode(bytes), rel === 'novel.json' && result.how === 'signature' ? { ...extra, seal: 'first' } : extra);
-    else {
-      const picture = pictureData(rel, bytes);
-      if (picture) cacheFile(address, picture, { ...extra, picture: true });
-    }
+    else if (pictureType(rel) && bytes.length <= MAX_PICTURE_BYTES) cacheFile(address, bytes, { ...extra, picture: true });
   }
   state.local.unchecked = state.local.unchecked || {};
   if (result.how === 'unchecked' && !preview) state.local.unchecked[result.address] = true;

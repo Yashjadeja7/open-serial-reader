@@ -8,7 +8,8 @@ import { state, metaEntries } from './app.js';
 import * as L from './library.js';
 import { savedFiles, removeFiles, filesKeptIn } from './store.js';
 import { usageSummary, formatBytes } from './file-store.js';
-import { spaceToFree, savableChapters, savedCount, saveNovelOffline } from './offline.js';
+import { spaceToFree, savableChapters, savedCount, picturesToSave, saveNovelOffline } from './offline.js';
+import { isStrip } from './novel.js';
 
 const title = (novel) => (novel && ((state.local.meta[novel] || {}).title || L.findFollow(state.lib, novel)?.title)) || 'A novel';
 
@@ -20,6 +21,16 @@ async function askToKeep() {
     /* not supported: fine */
   }
   return false;
+}
+
+// How much more this browser lets the app keep, or null if it doesn't say.
+async function spaceLeft() {
+  try {
+    const { quota, usage } = await navigator.storage.estimate();
+    return quota ? Math.max(0, quota - usage) : null;
+  } catch {
+    return null;
+  }
 }
 
 function isFinished(novel, entryId) {
@@ -36,11 +47,15 @@ export function offlinePanel(address, loaded, words) {
   const chapters = [...loaded.entries.chapters, ...(loaded.entries.removed || [])]; // bought, removed ones too (6.9)
   const total = savableChapters(chapters).length;
   if (!total) return null;
+  const strip = isStrip(loaded.data);
   let controller = null;
 
   async function draw() {
     const infos = await savedFiles(address);
-    const have = savedCount(chapters, infos);
+    const have = savedCount(chapters, infos, { strip });
+    const size = picturesToSave(chapters, infos, { strip });
+    // A comic is big, so what it takes is said before anything is downloaded.
+    const takes = size.bytes ? `, ${size.unknown ? 'more than' : 'about'} ${formatBytes(size.bytes)}` : size.unknown ? '. The author doesn’t say how big the pictures are' : '';
     if (controller) return;
     if (have >= total) {
       clear(
@@ -52,7 +67,7 @@ export function offlinePanel(address, loaded, words) {
       clear(
         box,
         h('button', { type: 'button', onclick: save }, icon('phone'), `On ${thisDevice()}`),
-        h('span', { class: 'muted small' }, have ? `To read without internet. ${have} of ${total} ${words.many} saved` : `To read without internet. ${total} ${total === 1 ? words.one : words.many}`),
+        h('span', { class: 'muted small' }, have ? `To read without internet. ${have} of ${total} ${words.many} saved${size.bytes ? `; the rest is${takes.slice(1)}` : ''}` : `To read without internet. ${total} ${total === 1 ? words.one : words.many}${takes}`),
       );
     }
   }
@@ -60,27 +75,38 @@ export function offlinePanel(address, loaded, words) {
   async function save() {
     askToKeep();
     controller = new AbortController();
+    const infos = await savedFiles(address);
+    const { bytes } = picturesToSave(chapters, infos, { strip });
+    const free = bytes ? await spaceLeft() : null;
+    if (free !== null && bytes > free) {
+      controller = null;
+      return toast(`That needs ${formatBytes(bytes)}, and your browser has room for ${formatBytes(free)}. Settings can free up space.`);
+    }
     const bar = h('span', { class: 'progress', role: 'progressbar', 'aria-label': 'Saving for offline', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0' }, h('span'));
     const status = h('span', { class: 'muted small', 'aria-live': 'polite' }, 'Starting…');
     clear(box, h('span', { class: 'offline-progress' }, bar, status), h('button', { type: 'button', class: 'link-button small', onclick: () => controller.abort() }, 'Stop'));
-    const result = await saveNovelOffline(address, chapters, await savedFiles(address), {
+    const result = await saveNovelOffline(address, chapters, infos, {
+      strip,
       signal: controller.signal,
-      onProgress: (done, all) => {
+      onProgress: (done, all, got) => {
         const pct = all ? Math.round((done / all) * 100) : 100;
         bar.firstChild.style.width = `${pct}%`;
         bar.setAttribute('aria-valuenow', String(pct));
-        status.textContent = `Saving ${done} of ${all}…`;
+        status.textContent = `Saving ${done} of ${all}…${got ? ` ${formatBytes(got)}` : ''}`;
       },
     });
     controller = null;
-    if (result.failed) toast(`Saved ${result.saved}. ${result.failed} couldn't be downloaded right now; try again later.`);
+    if (result.full) toast(`${thisDevice()[0].toUpperCase()}${thisDevice().slice(1)} is full. Saved ${result.saved} of ${result.total}.`);
+    else if (result.failed) toast(`Saved ${result.saved}. ${result.failed} couldn't be downloaded right now; try again later.`);
     else if (result.saved) toast(`Saved. You can read ${title(address)} without internet.`);
     draw();
   }
 
   async function remove() {
-    const addresses = new Set(savableChapters(chapters).map((c) => c.contentAddress));
-    const freed = await removeFiles((i) => addresses.has(i.address) && !i.owned, address);
+    const here = savableChapters(chapters);
+    const addresses = new Set(here.map((c) => c.contentAddress));
+    const ids = new Set(here.map((c) => c.id));
+    const freed = await removeFiles((i) => (addresses.has(i.address) || (i.part && ids.has(i.entry))) && !i.owned, address);
     toast(`Removed. ${formatBytes(freed.bytes)} freed.`);
     draw();
   }

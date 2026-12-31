@@ -117,7 +117,7 @@ function look(src) {
         g.drawImage(img, 0, 0, 28, 42);
         const colour = mainColour(g.getImageData(0, 0, 28, 42).data);
         if (!colour) return done(null);
-        if (src.startsWith('data:')) return done(colour); // this device's copy: too long to be a key
+        if (/^(data|blob):/.test(src)) return done(colour); // this device's copy: not an address to remember
         const all = tones();
         all[src] = colour.map((x) => Math.round(x * 1000) / 1000);
         const keys = Object.keys(all);

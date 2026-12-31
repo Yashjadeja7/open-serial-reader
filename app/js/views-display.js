@@ -32,11 +32,14 @@ function stepper(label, key, shown, smaller, bigger) {
 const row = (label, control, cls = '') => h('div', { class: `display-row ${cls}` }, h('span', { class: 'display-label' }, label), control);
 
 // The controls. Redraws itself whenever a setting changes (here, in another tab, or by a shortcut).
-export function readingControls() {
+// comic: only what matters for pictures. Letters, spacing and turning pages mean nothing there.
+const FOR_PICTURES = ['theme', 'width'];
+export function readingControls({ comic = false } = {}) {
   const box = h('div', { class: 'display-controls' });
   const draw = () => {
     const focused = document.activeElement && box.contains(document.activeElement) ? focusKey(document.activeElement) : null;
     const r = normalizeReading(state.settings);
+    const changed = changedFromDefaults(state.settings).filter((k) => !comic || FOR_PICTURES.includes(k));
     clear(
       box,
       row(
@@ -44,14 +47,14 @@ export function readingControls() {
         choices('Colours', 'theme', THEMES, (o) => [h('span', { class: `theme-swatch theme-${o.value}`, 'aria-hidden': 'true' }, 'Aa'), h('span', { class: 'choice-text' }, THEME_SHORT[o.value])]),
         'themes',
       ),
-      row('Font', choices('Font', 'font', FONTS, (o) => h('span', { class: 'font-sample', style: `font-family: ${o.stack}` }, o.label)), 'fonts'),
-      row('Text size', stepper('Text size', 'textSize', percent, { glyph: 'A−', label: 'Smaller text' }, { glyph: 'A+', label: 'Larger text' })),
-      row('Line spacing', stepper('Line spacing', 'lineHeight', (v) => v.toFixed(2).replace(/0$/, ''), { glyph: '−', label: 'Less space between lines' }, { glyph: '+', label: 'More space between lines' })),
-      row('Width', choices('Width of the text', 'width', WIDTHS), 'only-wide'),
-      row('Paragraphs', choices('Paragraphs', 'paragraphs', [{ value: 'spaced', label: 'Space between' }, { value: 'indented', label: 'Indent' }])),
-      row('Reading', choices('Reading', 'layout', [{ value: 'scroll', label: 'Scroll' }, { value: 'pages', label: 'Turn pages' }])),
-      h('label', { class: 'check display-check' }, h('input', { type: 'checkbox', checked: r.justify, onchange: (ev) => updateSettings({ justify: ev.target.checked }) }), 'Even line ends (justified, with hyphens)'),
-      changedFromDefaults(state.settings).length ? h('button', { type: 'button', class: 'link-button reset', onclick: () => updateSettings({ ...READING_DEFAULTS }) }, 'Reset to defaults') : null,
+      comic ? null : row('Font', choices('Font', 'font', FONTS, (o) => h('span', { class: 'font-sample', style: `font-family: ${o.stack}` }, o.label)), 'fonts'),
+      comic ? null : row('Text size', stepper('Text size', 'textSize', percent, { glyph: 'A−', label: 'Smaller text' }, { glyph: 'A+', label: 'Larger text' })),
+      comic ? null : row('Line spacing', stepper('Line spacing', 'lineHeight', (v) => v.toFixed(2).replace(/0$/, ''), { glyph: '−', label: 'Less space between lines' }, { glyph: '+', label: 'More space between lines' })),
+      row('Width', choices(comic ? 'Width of the pictures' : 'Width of the text', 'width', WIDTHS), 'only-wide'),
+      comic ? null : row('Paragraphs', choices('Paragraphs', 'paragraphs', [{ value: 'spaced', label: 'Space between' }, { value: 'indented', label: 'Indent' }])),
+      comic ? null : row('Reading', choices('Reading', 'layout', [{ value: 'scroll', label: 'Scroll' }, { value: 'pages', label: 'Turn pages' }])),
+      comic ? null : h('label', { class: 'check display-check' }, h('input', { type: 'checkbox', checked: r.justify, onchange: (ev) => updateSettings({ justify: ev.target.checked }) }), 'Even line ends (justified, with hyphens)'),
+      changed.length ? h('button', { type: 'button', class: 'link-button reset', onclick: () => updateSettings(Object.fromEntries(changed.map((k) => [k, READING_DEFAULTS[k]]))) }, 'Reset to defaults') : null,
     );
     if (focused) {
       const again = box.querySelector(focused);
