@@ -111,8 +111,10 @@ export function createComicPager(flow, { text, end, front = false, direction = '
   }
   const spot = () => (first && page === 0 ? { edge: 'front' } : page === sheets.length - 1 ? { edge: 'back' } : { el: sheets[page].querySelector('[data-paragraph]') });
 
+  let turning = false; // our own animation is running: a pause in it isn't somebody else's scrolling
   const left = (n) => (rtl ? -1 : 1) * n * flow.clientWidth;
   function place(animate) {
+    turning = animate && !reduce();
     flow.scrollTo({ left: left(page), behavior: animate && !reduce() ? 'smooth' : 'instant' });
     const at = page - (first ? 1 : 0);
     onChange(page, sheets.length, labels[at] || '');
@@ -280,7 +282,8 @@ export function createComicPager(flow, { text, end, front = false, direction = '
   const onScroll = () => {
     clearTimeout(settle);
     settle = setTimeout(() => {
-      if (move || Math.abs(flow.scrollLeft - left(page)) < 2) return;
+      if (move || Math.abs(flow.scrollLeft - left(page)) < 2) return void (turning = false);
+      if (turning) return place(false); // it got stuck on the way: be there now
       const n = Math.round(Math.abs(flow.scrollLeft) / flow.clientWidth);
       if (n !== page) unzoom();
       page = Math.max(0, Math.min(sheets.length - 1, n));

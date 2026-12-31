@@ -120,7 +120,7 @@ export async function renderReader(root, params, given = null) {
     h(
       'p',
       { class: 'meta' },
-      entry.word_count && !isStrip(d) ? `${minutes(entry.word_count)} min · ` : '',
+      entry.word_count && !comicLayout(d) ? `${minutes(entry.word_count)} min · ` : '',
       formatDate(entry.published),
       entry.draft ? [' ', h('span', { class: 'tag draft' }, 'Draft: not published yet')] : null,
       entry.removed ? h('span', { class: 'tag removed' }, 'Removed by the author') : null,
