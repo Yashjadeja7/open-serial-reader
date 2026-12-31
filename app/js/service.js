@@ -402,8 +402,9 @@ export async function keepOwned(novel, entries, { comic = false, saveData = Bool
   for (const e of entries.all) {
     if (!e.owned || !e.contentAddress) continue;
     const copy = here.get(e.contentAddress);
-    const pictures = !saveData && (e.pictureList || comic);
-    if (copy && copy.owned && copy.mark === textMark(e) && (!pictures || picturesKept(e, here))) continue;
+    const allHere = picturesKept(e, here); // saved while it was borrowed, maybe: then they only need their new owner
+    const pictures = (e.pictureList || comic) && (!saveData || allHere);
+    if (copy && copy.owned && copy.mark === textMark(e) && (!pictures || (allHere && [...copy.pictures.files, e.pictureList && e.pictureList.address].every((a) => !a || (here.get(a) || {}).owned)))) continue;
     const got = await loadChapterText(e, { novel });
     if (got.error === 'fetch-failed' || got.fromCache) return;
     if (!got.error && pictures && ['offline', 'full'].includes((await keepPictures(e, { novel, text: got.text })).error)) return;
@@ -419,6 +420,12 @@ export const textMark = (e) => {
 };
 
 const belongsTo = (entry, novel) => ({ novel, entry: entry.id, ...(entry.owned ? { owned: true } : entry.fromPrivate ? { borrowed: true } : {}) });
+
+// A picture or a picture list that was saved while its chapter was borrowed, and the reader has bought it since.
+// Resolves to false when the device is full.
+function nowOwned({ address, at, size, text, bytes, borrowed, ...copy }, entry, novel) {
+  return cacheFile(address, bytes || text, { ...copy, ...belongsTo(entry, novel) });
+}
 
 // Load one chapter's text. A copy on this device that is still the right one is shown without asking.
 // Public chapters with a content_hash must match it (permanence 3.1); private copies may differ per
@@ -470,7 +477,10 @@ export async function loadPictureList(entry, { novel } = {}) {
   };
   const had = await cachedFile(at);
   const fits = Boolean(had && !had.preview && ((mark && had.mark === mark) || (hash && (await checkHash(encoder.encode(had.text), hash)) === true)));
-  if (fits) return read(had.text, had.from || at);
+  if (fits) {
+    if (entry.owned && !had.owned) await nowOwned(had, entry, novel);
+    return read(had.text, had.from || at);
+  }
   let res = await getFile(at, { hold: true });
   if (!res.ok) return null;
   if (res.fromCache) return read(res.text, res.address, res.preview ? {} : { old: true });
@@ -521,10 +531,15 @@ export async function keepPictures(entry, { novel, text, signal, onBytes = () =>
   const pictures = new Map(picturesOf(text, entry.contentAddress, listed && listed.list, listed && listed.address).map((p) => [p.address, p]));
   for (const p of pictures.values()) {
     if (signal && signal.aborted) return { error: 'stopped' };
-    if (await keptPictureOf(p, mark)) continue;
+    const had = await cachedFile(p.address);
+    if (await keptPictureOf(p, mark)) {
+      if (entry.owned && !had.owned && !(await nowOwned(had, entry, novel))) return { error: 'full' };
+      continue;
+    }
     const got = await fetchPicture(p);
     if (got.error) return got;
-    if (!(await cacheFile(p.address, got.bytes, { mark, part: 'picture', picture: true, ...belongsTo(entry, novel) }))) return { error: 'full' };
+    const whose = had && had.owned && !entry.owned ? { novel: had.novel, entry: had.entry, owned: true } : belongsTo(entry, novel); // another chapter's, which is bought
+    if (!(await cacheFile(p.address, got.bytes, { mark, part: 'picture', picture: true, ...whose }))) return { error: 'full' };
     onBytes(got.bytes.length);
   }
   const copy = await cachedFile(entry.contentAddress);

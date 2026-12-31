@@ -21,6 +21,16 @@ export function spaceToFree(infos, { isFollowed, isFinished }) {
   return going.filter((i) => i.part !== 'picture' || !needed.has(i.address));
 }
 
+// What "Remove" under a novel takes away: the saved copies of these chapters, with their pictures. What the reader
+// bought stays, and so does every picture a bought chapter shows, whoever it was saved for.
+export function copiesToRemove(infos, chapters) {
+  const here = savableChapters(chapters);
+  const addresses = new Set(here.map((c) => c.contentAddress));
+  const ids = new Set(here.map((c) => c.id));
+  const needed = new Set(infos.filter((i) => i.owned).flatMap((i) => [...((i.pictures || {}).files || []), (i.pictureList || {}).address]));
+  return infos.filter((i) => (addresses.has(i.address) || (i.part && ids.has(i.entry))) && !i.owned && !needed.has(i.address));
+}
+
 // The chapters of a novel that can be saved now: free ones, and ones the reader unlocked.
 export const savableChapters = (chapters) => chapters.filter((c) => c.contentAddress);
 

@@ -8,7 +8,7 @@ import { state, metaEntries } from './app.js';
 import * as L from './library.js';
 import { savedFiles, removeFiles, filesKeptIn } from './store.js';
 import { usageSummary, formatBytes } from './file-store.js';
-import { spaceToFree, savableChapters, savedCount, picturesToSave, saveNovelOffline } from './offline.js';
+import { spaceToFree, copiesToRemove, savableChapters, savedCount, picturesToSave, saveNovelOffline } from './offline.js';
 import { isComic } from './novel.js';
 
 const title = (novel) => (novel && ((state.local.meta[novel] || {}).title || L.findFollow(state.lib, novel)?.title)) || 'A novel';
@@ -103,10 +103,8 @@ export function offlinePanel(address, loaded, words) {
   }
 
   async function remove() {
-    const here = savableChapters(chapters);
-    const addresses = new Set(here.map((c) => c.contentAddress));
-    const ids = new Set(here.map((c) => c.id));
-    const freed = await removeFiles((i) => (addresses.has(i.address) || (i.part && ids.has(i.entry))) && !i.owned, address);
+    const going = new Set(copiesToRemove(await savedFiles(address), chapters).map((i) => i.address));
+    const freed = await removeFiles((i) => going.has(i.address), address);
     toast(`Removed. ${formatBytes(freed.bytes)} freed.`);
     draw();
   }

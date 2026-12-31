@@ -8,7 +8,7 @@ import { singles, fit, zoomAt, keepInside } from '../app/js/comic-pager.js';
 import { plainText, parse } from '../app/js/lib/serial-markdown.js';
 import { buildEntries, isComic, comicLayout } from '../app/js/novel.js';
 import { loadChapterText, loadPictureList, keepPictures, keptPictureOf, fetchPicture, keepOwned } from '../app/js/service.js';
-import { savedCount, picturesToSave, saveNovelOffline, spaceToFree } from '../app/js/offline.js';
+import { savedCount, picturesToSave, saveNovelOffline, spaceToFree, copiesToRemove } from '../app/js/offline.js';
 import { createFileStore, memoryBackend } from '../app/js/file-store.js';
 import { savedFiles, removeFiles, cachedFile } from '../app/js/store.js';
 import { buildText, speakableText } from '../app/js/text-view.js';
@@ -236,6 +236,40 @@ test('bought: the pictures come from the private address, are saved by themselve
   assert.equal(here.removed.length, 1, 'the pictures aren’t mistaken for chapters');
   web = {};
   assert.ok((await loadPictureList(here.removed[0], { novel: at })).list);
+});
+
+for (const saveData of [false, true]) test(`borrowed first, bought later: the pictures that are here already become the reader’s own${saveData ? ', with the data saver on too' : ''}`, async () => {
+  const { at, host, ...made } = await comic({ count: 2, folder: 'r/secret/', fromPrivate: true });
+  const chapters = made.chapters.map((c) => ({ ...c, updated: '2026-01-05T00:00:00Z' }));
+  const strip = { comic: true };
+  await saveNovelOffline(at, chapters, [], strip);
+  const short = (i) => i.address.slice(`${host}/r/secret/`.length);
+  assert.equal((await savedFiles(at)).filter((i) => i.owned).length, 0);
+
+  const now = [{ ...chapters[0], owned: true }, chapters[1]];
+  // Bought, and removed before anything was saved again: its text is the reader's as soon as it's opened, and its pictures stay with it.
+  await loadChapterText(now[0], { novel: at });
+  assert.deepEqual(copiesToRemove(await savedFiles(at), now).map(short).sort(), ['c/2.json', 'c/2.md', 'p/2a.webp', 'p/2b.webp']);
+
+  asked = [];
+  await keepOwned(at, { all: now }, { comic: true, saveData });
+  assert.deepEqual(asked, [], 'nothing is loaded again');
+  const mine = (await savedFiles(at)).filter((i) => i.owned);
+  assert.deepEqual(mine.map(short).sort(), ['c/1.json', 'c/1.md', 'p/1a.webp', 'p/1b.webp', 'p/end.webp']);
+  assert.ok(mine.every((i) => !i.borrowed && i.entry === 'c1'));
+
+  // Saving the borrowed one again doesn't take the shared picture back.
+  web[`${host}/r/secret/p/end.webp`] = new Uint8Array(60).fill(8);
+  await saveNovelOffline(at, [{ ...now[1], updated: '2026-03-01T00:00:00Z' }], [], strip);
+  assert.ok((await savedFiles(at)).find((i) => short(i) === 'p/end.webp').owned);
+
+  const going = new Set(copiesToRemove(await savedFiles(at), now).map((i) => i.address));
+  await removeFiles((i) => going.has(i.address), at);
+  web = {};
+  const infos = await savedFiles(at);
+  assert.equal(savedCount([now[0]], infos, strip), 1, 'without internet the bought chapter is whole');
+  assert.equal(savedCount([now[1]], infos, strip), 0);
+  assert.equal((await cachedFile(`${host}/r/secret/p/1a.webp`)).bytes.length, 300);
 });
 
 test('a novel file carries the picture lists, and a swapped picture or list in it is left out', async () => {
