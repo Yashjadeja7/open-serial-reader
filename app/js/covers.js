@@ -5,7 +5,7 @@ import { h } from './dom.js';
 import { state, link, metaEntries } from './app.js';
 import * as L from './library.js';
 import { toNetwork } from './net.js';
-import { keptPicture } from './pictures.js';
+import { keptPicture, isKeptUrl } from './pictures.js';
 import { drawnCover, applyTone } from './art.js';
 
 export function coverImage(src, title, { alt = '', cls = 'cover', eager = false } = {}) {
@@ -13,8 +13,8 @@ export function coverImage(src, title, { alt = '', cls = 'cover', eager = false 
   const img = h('img', { class: cls, src: toNetwork(src), alt, loading: eager ? null : 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
   // pictures.js tries the copy on this device first; when that fails too, draw one.
   img.addEventListener('error', () => {
-    if (img.src.startsWith('data:')) return img.replaceWith(drawnCover(title, cls));
-    setTimeout(() => img.isConnected && !img.src.startsWith('data:') && !(img.complete && img.naturalWidth) && img.replaceWith(drawnCover(title, cls)), 1500);
+    if (isKeptUrl(img.src)) return img.replaceWith(drawnCover(title, cls));
+    setTimeout(() => img.isConnected && !isKeptUrl(img.src) && !(img.complete && img.naturalWidth) && img.replaceWith(drawnCover(title, cls)), 1500);
   });
   return img;
 }

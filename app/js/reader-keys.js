@@ -3,7 +3,7 @@
 //   → ←          next or previous page (turning pages), else next or previous chapter
 //   Space        down a screen (Shift + Space, Page Up: back up)
 //   B L A F T    bookmark, listen, scroll by itself, full screen, chapters
-//   + −          faster or slower, while scrolling by itself
+//   + −          faster or slower, while scrolling by itself; else bigger or smaller pages of a comic
 //   ?            the list of shortcuts
 // Right-to-left novels swap the arrows. Nothing happens while typing, with Ctrl, Alt or Cmd held, or
 // inside a panel (except "?"), and Space still presses a focused button.
@@ -44,6 +44,7 @@ export function shortcutList(words = { one: 'chapter', Many: 'Chapters' }) {
     ['B', 'Bookmark this spot'],
     ['L', 'Listen, pause, go on'],
     ['A', 'Scroll by itself; + and − change the speed'],
+    ['+ −', 'Zoom, in a comic with pages'],
     ['F', 'Full screen'],
     ['T', words.Many],
     ['?', 'This list'],

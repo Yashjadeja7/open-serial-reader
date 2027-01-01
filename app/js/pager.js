@@ -2,6 +2,8 @@
 // multi-column), inside a box that hides everything but one column; turning a page slides that box
 // sideways by one column. Right-to-left novels turn the other way.
 //
+// (Comics with pages have a pager of their own: comic-pager.js.)
+//
 // Taps: left part of the screen = back, right part = forward, middle = show or hide the bars.
 // Swipes (gestures.js) and the mouse wheel turn pages too. Keys are handled by the reading view
 // (reader-keys.js).
@@ -17,6 +19,7 @@ export function createPager(flow, { dir = 'ltr', onChange = () => {}, onEdge = (
   let pages = 1;
   let step = 1;
   let gap = 0;
+  let turning = false; // our own animation is running: a pause in it isn't somebody else's scrolling
 
   function layout() {
     flow.style.width = '';
@@ -35,6 +38,7 @@ export function createPager(flow, { dir = 'ltr', onChange = () => {}, onEdge = (
 
   function place(animate) {
     const left = (rtl ? -1 : 1) * page * step;
+    turning = animate && !reduce();
     flow.scrollTo({ left, behavior: animate && !reduce() ? 'smooth' : 'instant' });
     onChange(page, pages);
   }
@@ -94,7 +98,8 @@ export function createPager(flow, { dir = 'ltr', onChange = () => {}, onEdge = (
     clearTimeout(settle);
     settle = setTimeout(() => {
       const at = Math.abs(flow.scrollLeft) / step;
-      if (Math.abs(at - Math.round(at)) < 0.01 && Math.round(at) === page) return;
+      if (Math.abs(at - Math.round(at)) < 0.01 && Math.round(at) === page) return void (turning = false);
+      if (turning) return place(false); // it got stuck on the way: be there now
       const focus = document.activeElement && flow.contains(document.activeElement) ? document.activeElement : null;
       const r = focus && focus.getClientRects()[0];
       page = r ? pageOfRect(r) : Math.round(at);
@@ -180,6 +185,7 @@ export function createPager(flow, { dir = 'ltr', onChange = () => {}, onEdge = (
       return pages;
     },
     fraction: () => (pages <= 1 ? 1 : page / (pages - 1)),
+    toFraction: (f) => goTo(Math.round(f * (pages - 1)), false),
     // keep(): the block to stay on when the screen size changes.
     keepOnResize(keep) {
       keepBlock = keep;

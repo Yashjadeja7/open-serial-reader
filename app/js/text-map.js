@@ -44,10 +44,11 @@ export function buildTextMap(blocks) {
     const ui = attr(b, 'data-ui');
     if (t === 'HR') text += '\n';
     else if (t === 'IMG') text += attr(b, 'alt') || '';
-    else if (ui === 'picture-off' || ui === 'held-animation') {
-      // A picture shown as its description, or waiting for a tap: plainText counts its description.
-      const held = ui === 'held-animation' ? kids(b).find((c) => attr(c, 'data-alt')) : null;
-      text += held ? attr(held, 'data-alt') : dataOf(kids(b)[0] || { text: '' }).replace(/^\[Picture: |\]$/g, '');
+    else if (attr(b, 'data-alt') !== null) text += attr(b, 'data-alt'); // described, or not shown
+    else if (ui === 'held-animation') {
+      // A picture waiting for a tap: plainText counts its description.
+      const held = kids(b).find((c) => attr(c, 'data-alt'));
+      text += held ? attr(held, 'data-alt') : '';
     } else if (t === 'BLOCKQUOTE') {
       for (const p of kids(b)) {
         if (isText(p) || attr(p, 'data-ui')) continue;

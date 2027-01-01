@@ -12,7 +12,7 @@
 //
 // VERSION and FILES are written by tools/stamp-sw.mjs; a test checks they match the files in app/.
 
-const VERSION = 'da9d494a484e';
+const VERSION = 'f3500e5958af';
 const FILES = [
   'alerts-sw.js',
   'fonts/LICENSE.txt',
@@ -41,6 +41,7 @@ const FILES = [
   'js/checker.js',
   'js/club-shelves.js',
   'js/clubs.js',
+  'js/comic-pager.js',
   'js/comments.js',
   'js/config.js',
   'js/connect.js',
@@ -59,6 +60,7 @@ const FILES = [
   'js/lib/library-merge.js',
   'js/lib/moves.js',
   'js/lib/offers.js',
+  'js/lib/pictures.js',
   'js/lib/serial-markdown.js',
   'js/lib/share.js',
   'js/library-tools.js',
@@ -74,6 +76,7 @@ const FILES = [
   'js/open-link.js',
   'js/pager.js',
   'js/permanence.js',
+  'js/picture-loader.js',
   'js/pictures.js',
   'js/preview.js',
   'js/pwa.js',

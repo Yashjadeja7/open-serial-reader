@@ -5,6 +5,7 @@ import { unlockOptions } from './lib/offers.js';
 import { moveConfirmed } from './lib/moves.js';
 import { fetchFile as defaultFetch, parseJson } from './net.js';
 import { NOVEL_KINDS, versionProblem } from './open-link.js';
+import { sameHost } from './same-host.js';
 
 // ---------- words and unknown values (README "What to do with unknown values") ----------
 
@@ -69,6 +70,20 @@ export const unknownAccess = (entry) => entry.access !== 'free' && entry.access 
 
 const CHAPTER_TYPES = new Set([undefined, 'chapter', 'extra']);
 
+// How a comic is shown (a draft: spec drafts D10): 'strip' to scroll through, 'pages' to turn, or null.
+// Any other or no `layout`: a text.
+export const comicLayout = (novel) => (novel && (novel.layout === 'strip' || novel.layout === 'pages') ? novel.layout : null);
+export const isComic = (novel) => comicLayout(novel) !== null;
+
+// Where a chapter's picture list is (sizes, fingerprints and words of its pictures): { address, hash, size },
+// or null. It counts only on the chapter's own host.
+function pictureListOf(entry, base, contentAddress) {
+  const p = entry.pictures;
+  const address = p && typeof p.url === 'string' && contentAddress ? resolve(p.url, base) : null;
+  if (!address || !sameHost(address, contentAddress)) return null;
+  return { address, hash: typeof p.hash === 'string' ? p.hash : undefined, size: Number.isFinite(p.size) && p.size > 0 ? p.size : undefined };
+}
+
 // ---------- the chapter list ----------
 
 const resolve = (link, base) => {
@@ -89,9 +104,9 @@ export const byOrder = (a, b) => {
 
 // A private copy is an overlay (monetization 6.2): it adds the text, a paid recording and `owned`.
 // Everything else about a chapter comes from the public copy.
-function unlocked(entry, mine, { source, contentAddress, owned }) {
+function unlocked(entry, mine, { source, contentAddress, pictureList, owned }) {
   const out = { ...entry, owned };
-  if (entry.access !== 'free' && contentAddress) Object.assign(out, { contentAddress, fromPrivate: true });
+  if (entry.access !== 'free' && contentAddress) Object.assign(out, { contentAddress, pictureList, fromPrivate: true });
   const recording = mine.extras && mine.extras.narration && mine.extras.narration.url;
   if (typeof recording === 'string') out.extras = { ...entry.extras, narration: { ...(entry.extras || {}).narration, url: resolve(recording, source) } };
   return out;
@@ -105,26 +120,29 @@ function linksFrom(address) {
 
 // files: [{ address, data }] for the main file first, then archives.
 // privateCopy: { address, data } or null. Returns { chapters, removed, notices, all }.
-// Each entry gets: source (address its links are resolved against), contentAddress, fromPrivate, draft.
+// Each entry gets: source (address its links are resolved against), contentAddress, pictureList (or null),
+// fromPrivate, draft.
 // owned: bought for good (the private copy says so), as opposed to borrowed with a subscription.
 // removed: chapters the author deleted that this reader bought, kept in their private copy only
 // (monetization 6.9). They aren't part of the story any more (not counted, never "new", skipped by
 // next and previous) but stay listed and readable for this reader. inReadingOrder() puts them back in place.
-// here: descriptions of bought texts saved on this device: { entry, address, title, number }.
+// here: descriptions of bought texts saved on this device: { entry, address, title, number, pictureList }.
 export function buildEntries(files, privateCopy, here = []) {
   const byId = new Map();
   for (const { address, data } of files) {
     const link = linksFrom(address);
     for (const e of (data && Array.isArray(data.entries) ? data.entries : [])) {
       if (!e || typeof e.id !== 'string' || byId.has(e.id)) continue; // ids are unique; the main file (newest) wins
-      byId.set(e.id, { ...e, source: address, contentAddress: e.content ? link(e.content) : null });
+      const contentAddress = e.content ? link(e.content) : null;
+      byId.set(e.id, { ...e, source: address, contentAddress, pictureList: pictureListOf(e, address, contentAddress) });
     }
   }
   if (privateCopy && privateCopy.data && Array.isArray(privateCopy.data.entries)) {
     const at = privateCopy.address;
     for (const e of privateCopy.data.entries) {
       if (!e || typeof e.id !== 'string') continue;
-      const own = { source: at, contentAddress: e.content ? resolve(e.content, at) : null, fromPrivate: true, owned: e.owned === true };
+      const contentAddress = e.content ? resolve(e.content, at) : null;
+      const own = { source: at, contentAddress, pictureList: pictureListOf(e, at, contentAddress), fromPrivate: true, owned: e.owned === true };
       if (byId.has(e.id)) byId.set(e.id, unlocked(byId.get(e.id), e, own));
       else if (e.draft === true) byId.set(e.id, { ...e, ...own });
       else if (e.removed === true && CHAPTER_TYPES.has(e.type) && typeof e.content === 'string') byId.set(e.id, { ...e, ...own });
@@ -134,7 +152,7 @@ export function buildEntries(files, privateCopy, here = []) {
   // Bought, saved here, and not in the private copy any more, without a refund (monetization §8): still theirs.
   for (const k of here) {
     const e = byId.get(k.entry);
-    if (e ? !e.contentAddress : k.title) byId.set(k.entry, { ...(e || { id: k.entry, title: k.title, number: k.number, removed: true }), contentAddress: k.address, fromPrivate: true, owned: true });
+    if (e ? !e.contentAddress : k.title) byId.set(k.entry, { ...(e || { id: k.entry, title: k.title, number: k.number, removed: true }), contentAddress: k.address, pictureList: k.pictureList || null, fromPrivate: true, owned: true });
   }
   const all = [...byId.values()];
   const chapters = all.filter((e) => CHAPTER_TYPES.has(e.type) && !e.removed).sort(byOrder);

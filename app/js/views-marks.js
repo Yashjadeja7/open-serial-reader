@@ -47,12 +47,15 @@ function quotePicture(ctx, entry, words, paragraph) {
   import('./views-quote.js').then((m) => m.openQuoteCard(card), didNotLoad);
 }
 
+// The chapter's blocks in order. In a comic with pages they sit on sheets (comic-pager.js).
+const blocksOf = (textEl) => [...textEl.querySelectorAll('[data-paragraph], hr')];
+
 // Called by the reading screen once the chapter text is on the page.
 // ctx: { textEl, address, entry, novel (data), fetchedAddress, chapters, changedBox, onChange,
 //        reveal(el), topParagraph(), position() }
 export function enhanceChapter(ctx) {
   const { textEl, address, entry } = ctx;
-  let map = buildTextMap([...textEl.children]);
+  let map = buildTextMap(blocksOf(textEl));
   let terms = [];
   let located = [];
   let pending = null; // the selection waiting for a colour
@@ -75,7 +78,7 @@ export function enhanceChapter(ctx) {
     for (const m of textEl.querySelectorAll('[data-ui="mark"]')) m.remove();
     const changedBox = ctx.changedBox;
     clear(changedBox);
-    map = buildTextMap([...textEl.children]);
+    map = buildTextMap(blocksOf(textEl));
     located = [];
     const byColor = Object.fromEntries(M.COLORS.map((c) => [c, []]));
     const changed = [];

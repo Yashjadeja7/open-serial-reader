@@ -6,7 +6,7 @@ import { READING_DEFAULTS, THEMES, FONTS, THEME_COLORS, normalizeReading, stepSe
 
 test('defaults: device colours, book font, 100%, comfortable spacing, medium width, scrolling', () => {
   assert.deepEqual(normalizeReading({}), READING_DEFAULTS);
-  assert.deepEqual(READING_DEFAULTS, { theme: 'system', font: 'book', textSize: 1, lineHeight: 1.7, width: 'medium', paragraphs: 'spaced', justify: false, layout: 'scroll' });
+  assert.deepEqual(READING_DEFAULTS, { theme: 'system', font: 'book', textSize: 1, lineHeight: 1.7, width: 'medium', paragraphs: 'spaced', justify: false, layout: 'scroll', comicPages: 'auto' });
 });
 
 test('five themes and four fonts; each theme has a bar colour that matches the stylesheet', () => {

@@ -122,12 +122,13 @@ test('a novel being previewed reads from this device first, even where an older 
 });
 
 test('pictures from a novel file are kept on the device, to show when the author\'s site has none yet', async () => {
-  const { pictureData, MAX_PICTURE_BYTES } = await import('../app/js/pictures.js');
-  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  assert.equal(pictureData('chapters/images/rabbit.PNG', png), 'data:image/png;base64,iVBORw0KGgo=');
-  assert.match(pictureData('cover.svg', new TextEncoder().encode('<svg/>')), /^data:image\/svg\+xml;base64,PHN2Zy8\+$/);
-  const big = new Uint8Array(200000).fill(65);
-  assert.equal(atob(pictureData('big.webp', big).split(',')[1]).length, big.length, 'long pictures are converted in pieces');
-  for (const name of ['novel.json', 'chapters/001.md', 'notes.txt', 'noextension']) assert.equal(pictureData(name, png), null, name);
-  assert.equal(pictureData('huge.jpg', new Uint8Array(MAX_PICTURE_BYTES + 1)), null, 'too big to keep');
+  const { pictureType, keptBytes } = await import('../app/js/pictures.js');
+  assert.equal(pictureType('chapters/images/rabbit.PNG'), 'image/png');
+  assert.equal(pictureType('https://a.example/x.y/cover.svg?v=2'), 'image/svg+xml');
+  for (const name of ['novel.json', 'chapters/001.md', 'notes.txt', 'noextension', 'png']) assert.equal(pictureType(name), null, name);
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+  assert.deepEqual(keptBytes({ picture: true, bytes: png }), png);
+  assert.deepEqual(keptBytes({ picture: true, text: 'data:image/png;base64,iVBORw==' }), png, 'kept by an older version of the app');
+  assert.equal(keptBytes({ text: '# Chapter' }), null);
+  assert.equal(keptBytes(null), null);
 });

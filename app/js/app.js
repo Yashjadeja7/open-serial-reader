@@ -5,7 +5,7 @@ import { loadLibrary, saveLibrary, loadLocal, saveLocal, loadSettings, saveSetti
 import * as L from './library.js';
 import { loadNovel, savedNovel, keepOwned, rememberedKeys, learnKeys, acceptSeal, setPreviewNovels } from './service.js';
 import { loadLists, hasList, entriesOf, setList, moveList } from './lists.js';
-import { kindWords } from './novel.js';
+import { kindWords, isComic } from './novel.js';
 import { canReuse, hasEnough } from './novel-cache.js';
 import { afterCheck } from './checker.js';
 import { readingStyle, THEME_COLORS } from './reading-settings.js';
@@ -221,7 +221,7 @@ async function ask(address, { have = null, ...how }) {
     }
     if (!loaded.same || !hasList(address)) rememberMeta(address, loaded);
     // What the reader bought is saved on this device straight away (monetization §8).
-    if (loaded.privateCopy && loaded.privateCopy.data && !loaded.privateCopy.fromCache) keepOwned(address, loaded.entries);
+    if (loaded.privateCopy && loaded.privateCopy.data && !loaded.privateCopy.fromCache) keepOwned(address, loaded.entries, { comic: isComic(loaded.data) });
   }
   if (state.local.pins[address] && follow) updateLibrary((lib) => lib);
   saveLocalState();

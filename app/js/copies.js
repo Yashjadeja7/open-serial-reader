@@ -5,7 +5,7 @@
 //   unsigned -> genuine only if it matches a novel file this device already trusts
 //   anything that can't be checked -> "unchecked": the app may open it only with a clear warning (5.2.1a)
 // A copy that is provably changed is refused. It must not be older than a version already seen (4.4).
-// Chapters and archives must match their hashes.
+// Chapters, archives, picture lists and the pictures in them must match their hashes.
 
 import { fetchFile as defaultFetch, parseJson, isAllowedAddress } from './net.js';
 import { parse } from './lib/serial-markdown.js';
@@ -95,6 +95,7 @@ export async function collectPublicFiles(novelAddress, { fetchFile = defaultFetc
       const chapterAddress = resolve(e.content, address);
       const res = await add(chapterAddress, true);
       if (!res) continue;
+      if (e.pictures && typeof e.pictures.url === 'string') await add(resolve(e.pictures.url, address), true); // sizes, words and fingerprints (drafts D10)
       for (const b of parse(res.text)) {
         if (b.type === 'image' && sameOrigin(b.src, chapterAddress)) await add(resolve(b.src, chapterAddress), false);
       }
@@ -204,9 +205,25 @@ export async function verifyCopy(files, { local, getProfile, trusted = () => nul
         continue;
       }
       accepted.set(rel, bytes);
+      await acceptPictures(e, address);
     }
   }
-  // Glossary, cover and pictures aren't covered by the signature (4.7); keep them as they are.
+  // A chapter's picture list, and the pictures it vouches for (drafts D10).
+  async function acceptPictures(e, base) {
+    const at = e.pictures && typeof e.pictures.url === 'string' ? resolve(e.pictures.url, base) : null;
+    const rel = relativePath(at, home);
+    const bytes = rel && files.get(rel);
+    if (!bytes) return;
+    if ((await checkHash(bytes, e.pictures.hash)) === false) return void dropped.push(rel);
+    const list = parseJson(dec.decode(bytes));
+    if (!list || list.kind !== 'pictures') return;
+    accepted.set(rel, bytes);
+    for (const p of Array.isArray(list.items) ? list.items : []) {
+      const picture = p && typeof p.url === 'string' ? relativePath(resolve(p.url, at), home) : null;
+      if (picture && files.has(picture) && (await checkHash(files.get(picture), p.hash)) === false) dropped.push(picture);
+    }
+  }
+  // Glossary, cover and other pictures aren't covered by the signature (4.7); keep them as they are.
   // (author/ only helps the check above; it isn't one of the novel's own files.)
   for (const [rel, bytes] of files) if (!accepted.has(rel) && !dropped.includes(rel) && !rel.startsWith('author/') && !rel.endsWith('.json') && !rel.endsWith('.md')) accepted.set(rel, bytes);
   if (data.glossary) {

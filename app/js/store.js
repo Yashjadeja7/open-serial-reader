@@ -86,8 +86,9 @@ export const prepareFiles = () => fileStore().ready;
 
 // Keep a copy. Resolves when written; callers don't need to wait, because reads see it at once.
 // extra: { novel, entry, owned, updated, hash } (what it belongs to, for "Free up space").
-export const cacheFile = (address, text, extra = {}) => fileStore().save(address, text, extra);
-// The copy, or null: { text, at, ...extra }.
+// content: a text, or a picture's bytes.
+export const cacheFile = (address, content, extra = {}) => fileStore().save(address, content, extra);
+// The copy, or null: { text (or bytes), at, ...extra }.
 export const cachedFile = (address) => fileStore().load(address);
 export const forgetFile = (address) => fileStore().forget(address);
 // novel: only what belongs to that one.

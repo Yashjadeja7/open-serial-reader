@@ -1,0 +1,80 @@
+{
+  "about": "Comics (a draft: spec/drafts.md D10). What an app knows about each picture line of a chapter once it has the picture list. \"expect\" has one item per picture line of the text, in order: its paragraph number, its description, its full address, and, if the list knows them, width, height, hash and transcript. What isn't known is left out. \"say\" is what read-aloud says for each one; \"\" means skip it. \"list\": null means that the list couldn't be loaded.",
+  "cases": [
+    {
+      "name": "sizes and words from the list, order from the text",
+      "chapter": "https://a.example/ch/1.md", "listAddress": "https://a.example/ch/1.pictures.json",
+      "text": "![Two](1/b.webp)\n\n![One](1/a.webp)\n",
+      "list": { "spec": "1.0", "kind": "pictures", "items": [
+        { "url": "1/a.webp", "width": 800, "height": 1280, "hash": "sha256-LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=", "transcript": [ { "who": "Pim", "text": "Hello?" }, { "text": "Fwip!" } ] },
+        { "url": "1/b.webp", "width": 800, "height": 640 } ] },
+      "expect": [
+        { "paragraph": 1, "alt": "Two", "address": "https://a.example/ch/1/b.webp", "width": 800, "height": 640 },
+        { "paragraph": 2, "alt": "One", "address": "https://a.example/ch/1/a.webp", "width": 800, "height": 1280, "hash": "sha256-LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=", "transcript": [ { "who": "Pim", "text": "Hello?" }, { "text": "Fwip!" } ] } ],
+      "say": ["Two", "Pim: Hello?\nFwip!"]
+    },
+    {
+      "name": "the list couldn't be loaded: every picture is still there",
+      "chapter": "https://a.example/ch/1.md", "listAddress": "https://a.example/ch/1.pictures.json",
+      "text": "![One](1/a.webp)\n![Two](1/b.webp)\n", "list": null,
+      "expect": [ { "paragraph": 1, "alt": "One", "address": "https://a.example/ch/1/a.webp" }, { "paragraph": 2, "alt": "Two", "address": "https://a.example/ch/1/b.webp" } ],
+      "say": ["One", "Two"]
+    },
+    {
+      "name": "one picture isn't in the list, and one is only in the list",
+      "chapter": "https://a.example/ch/1.md", "listAddress": "https://a.example/ch/1.pictures.json",
+      "text": "![One](1/a.webp)\n\n![New](1/new.webp)\n",
+      "list": { "spec": "1.0", "kind": "pictures", "items": [ { "url": "1/a.webp", "width": 10, "height": 20 }, { "url": "1/old.webp", "width": 10, "height": 20 } ] },
+      "expect": [ { "paragraph": 1, "alt": "One", "address": "https://a.example/ch/1/a.webp", "width": 10, "height": 20 }, { "paragraph": 2, "alt": "New", "address": "https://a.example/ch/1/new.webp" } ],
+      "say": ["One", "New"]
+    },
+    {
+      "name": "the list is in another folder: each link counts from its own file",
+      "chapter": "https://a.example/text/1.md", "listAddress": "https://a.example/lists/1.json",
+      "text": "![One](../art/a%20b.webp)\n",
+      "list": { "spec": "1.0", "kind": "pictures", "items": [ { "url": "../art/a b.webp", "width": 10, "height": 20 } ] },
+      "expect": [ { "paragraph": 1, "alt": "One", "address": "https://a.example/art/a%20b.webp", "width": 10, "height": 20 } ],
+      "say": ["One"]
+    },
+    {
+      "name": "text between the pictures counts as paragraphs, scene breaks don't",
+      "chapter": "https://a.example/ch/1.md", "listAddress": "https://a.example/ch/1.pictures.json",
+      "text": "Three years earlier.\n\n![One](a.webp)\n\n* * *\n\nLater.\n\n![Two](b.webp)\n",
+      "list": { "spec": "1.0", "kind": "pictures", "items": [ { "url": "a.webp", "width": 10, "height": 20 }, { "url": "b.webp", "width": 30, "height": 40 } ] },
+      "expect": [ { "paragraph": 2, "alt": "One", "address": "https://a.example/ch/a.webp", "width": 10, "height": 20 }, { "paragraph": 4, "alt": "Two", "address": "https://a.example/ch/b.webp", "width": 30, "height": 40 } ],
+      "say": ["One", "Two"]
+    },
+    {
+      "name": "an empty transcript is silence, a missing one is the description",
+      "chapter": "https://a.example/ch/1.md", "listAddress": "https://a.example/ch/1.pictures.json",
+      "text": "![Clouds](a.webp)\n\n![More clouds](b.webp)\n",
+      "list": { "spec": "1.0", "kind": "pictures", "items": [ { "url": "a.webp", "width": 10, "height": 20, "transcript": [] }, { "url": "b.webp", "width": 10, "height": 20 } ] },
+      "expect": [ { "paragraph": 1, "alt": "Clouds", "address": "https://a.example/ch/a.webp", "width": 10, "height": 20, "transcript": [] }, { "paragraph": 2, "alt": "More clouds", "address": "https://a.example/ch/b.webp", "width": 10, "height": 20 } ],
+      "say": ["", "More clouds"]
+    },
+    {
+      "name": "a picture shown twice in the text is in the list once",
+      "chapter": "https://a.example/ch/1.md", "listAddress": "https://a.example/ch/1.pictures.json",
+      "text": "![Night](a.webp)\n\n![Night](a.webp)\n",
+      "list": { "spec": "1.0", "kind": "pictures", "items": [ { "url": "a.webp", "width": 10, "height": 20 } ] },
+      "expect": [ { "paragraph": 1, "alt": "Night", "address": "https://a.example/ch/a.webp", "width": 10, "height": 20 }, { "paragraph": 2, "alt": "Night", "address": "https://a.example/ch/a.webp", "width": 10, "height": 20 } ],
+      "say": ["Night", "Night"]
+    },
+    {
+      "name": "a picture on another host is plain text, even if the list has it",
+      "chapter": "https://a.example/ch/1.md", "listAddress": "https://a.example/ch/1.pictures.json",
+      "text": "![Spy](https://evil.example/x.webp)\n\n![One](a.webp)\n",
+      "list": { "spec": "1.0", "kind": "pictures", "items": [ { "url": "https://evil.example/x.webp", "width": 1, "height": 1 }, { "url": "a.webp", "width": 10, "height": 20 } ] },
+      "expect": [ { "paragraph": 2, "alt": "One", "address": "https://a.example/ch/a.webp", "width": 10, "height": 20 } ],
+      "say": ["One"]
+    },
+    {
+      "name": "broken items: what has the wrong shape counts as missing",
+      "chapter": "https://a.example/ch/1.md", "listAddress": "https://a.example/ch/1.pictures.json",
+      "text": "![One](a.webp)\n\n![Two](b.webp)\n",
+      "list": { "spec": "1.0", "kind": "pictures", "items": [ null, { "width": 5 }, { "url": "a.webp", "width": 0, "height": "tall", "transcript": "Hello" }, { "url": "b.webp", "width": 10, "height": 20, "transcript": [ null, { "who": "Pim" }, { "who": 5, "text": "Hm." } ] } ] },
+      "expect": [ { "paragraph": 1, "alt": "One", "address": "https://a.example/ch/a.webp" }, { "paragraph": 2, "alt": "Two", "address": "https://a.example/ch/b.webp", "width": 10, "height": 20, "transcript": [ { "text": "Hm." } ] } ],
+      "say": ["One", "Hm."]
+    }
+  ]
+}

@@ -711,7 +711,7 @@ body.bars-hidden .reader-bottom { transform: translateY(100%); }
   .reader-bottom .bottom-group { flex: 1; justify-content: space-evenly; gap: 0; }
 }
 
-.reader-layout { display: grid; grid-template-columns: minmax(0, var(--measure)); justify-content: center; padding: calc(var(--bar-h) + 1.25rem) max(1.1rem, env(safe-area-inset-left)) calc(5.5rem + env(safe-area-inset-bottom)); }
+.reader-layout { --side: max(1.1rem, env(safe-area-inset-left)); display: grid; grid-template-columns: minmax(0, var(--measure)); justify-content: center; padding: calc(var(--bar-h) + 1.25rem) var(--side) calc(5.5rem + env(safe-area-inset-bottom)); }
 .reader { max-width: var(--measure); width: 100%; margin: 0 auto; }
 .reader-head { margin: 0.5rem 0 1.75rem; }
 .reader-head .eyebrow { font: 700 1rem/1.2 var(--ui); color: var(--muted); margin: 0.5rem 0 0.5rem; }
@@ -920,6 +920,39 @@ body.paged .reader-bottom { z-index: 40; }
 
 /* Tall pictures never fill more than about two-thirds of the screen. */
 .chapter-text img { max-height: min(70vh, 36rem); }
+/* A comic is one long drawing cut into slices: they touch, fill the column to its edges (on a phone: the
+   screen), and are as tall as they are. Text between them is text. */
+.chapter-text.strip > :is(img, .picture-note) { width: calc(100% + 2 * var(--side)); max-width: none; max-height: none; margin: 0 calc(-1 * var(--side)); border-radius: 0; box-shadow: none; }
+.chapter-text.strip > :is(img, .picture-note) + :not(img, .picture-note) { margin-top: 1.5em; }
+.chapter-text.strip > :not(img, .picture-note):has(+ :is(img, .picture-note)) { margin-bottom: 1.5em; }
+.chapter-text.strip > :is(.speaking, .highlight):is(img, .picture-note) { outline: 3px solid var(--accent); outline-offset: -3px; }
+/* A comic with pages that the reader would rather scroll: a little room between them. */
+.chapter-text.strip-pages > :is(img, .picture-note) + :is(img, .picture-note) { margin-top: 0.6rem; }
+/* A comic with pages (comic-pager.js): sheets as big as the reading area, one beside the other. The bars
+   float over them, or make room on a wide screen; a tap in the middle hides them for the biggest pages. */
+body.comic-paged .reader-layout { padding: env(safe-area-inset-top) 0 calc(1.9rem + env(safe-area-inset-bottom)); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 48rem) { body.comic-paged:not(.bars-hidden) .reader-layout { padding-top: calc(var(--bar-h) + 0.5rem); padding-bottom: calc(6rem + env(safe-area-inset-bottom)); } }
+body.comic-paged .reader { max-width: none; }
+body.comic-paged .page-foot { bottom: calc(0.35rem + env(safe-area-inset-bottom)); }
+@media (min-width: 48rem) { body.comic-paged:not(.bars-hidden) .page-foot { bottom: calc(4.6rem + env(safe-area-inset-bottom)); } }
+.flow.comic-pages { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.in-sheets { display: contents; }
+.spread { position: relative; flex: 0 0 100%; width: 100%; height: 100%; overflow: hidden; }
+.spread-pictures { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.spread-words { overflow-y: auto; touch-action: pan-y; }
+.spread-body { max-width: var(--measure); margin: 0 auto; padding: 1.5rem max(1.1rem, env(safe-area-inset-left)) 2rem; }
+.leaves { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; transform-origin: 0 0; }
+.comic-pages[dir='rtl'] .leaves { flex-direction: row-reverse; }
+.comic-pages[dir='rtl'] [dir='rtl'] .leaves { flex-direction: row; }
+.chapter-text .leaves > :is(img, .picture-note) { flex: none; max-width: none; max-height: none; margin: 0; border-radius: 0; box-shadow: none; object-fit: contain; }
+.chapter-text .leaves > .picture-note { overflow: auto; }
+.leaves > :is(.speaking, .highlight) { outline: 3px solid var(--accent); outline-offset: -3px; }
+.spread > .end-marker { position: absolute; bottom: 0; left: 0; width: 1px; height: 1px; margin: 0; }
+.comic-pages.zoomed { cursor: grab; }
+/* In place of a picture that can't be shown (picture-loader.js), as big as the picture would be. */
+.picture-note { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; padding: 1.25rem; margin: 1.75em 0; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--muted); font: 1rem/1.5 var(--ui); text-align: center; }
+.chapter-text .picture-note p { margin: 0; max-width: 28rem; text-indent: 0; text-align: center; white-space: pre-line; }
+[data-ui='picture-off'].transcript { color: inherit; font-style: normal; }
 /* ---------- reviews ---------- */
 .review-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
 .review.card { margin: 0; }

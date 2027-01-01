@@ -6,6 +6,7 @@
 // same code is tested against the shared text vectors.
 
 import { parse, parseNote, parseInline, sameOrigin } from './lib/serial-markdown.js';
+import { wordsOf } from './lib/pictures.js';
 
 function inline(doc, nodes, parent, opts) {
   for (const n of nodes) {
@@ -61,10 +62,58 @@ function plainLine(doc, text) {
   return p;
 }
 
+// A picture that isn't loaded yet: shows nothing, and takes the place CSS gives it.
+const NOTHING_YET = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+// What the picture list says about a picture, noted on its element: its size, and what is said in it.
+function describe(el, known) {
+  if (known.width) {
+    el.setAttribute('width', String(known.width));
+    el.setAttribute('height', String(known.height));
+  }
+  if (!known.transcript) return;
+  const words = wordsOf(known);
+  el.setAttribute('data-say', words); // read-aloud; "" = nothing to say
+  if (words) el.setAttribute('aria-label', `${known.alt}. ${words}`);
+}
+
+// A comic's picture: only its place. picture-loader.js brings the picture.
+export function pictureElement(doc, known) {
+  const el = doc.createElement('img');
+  el.setAttribute('src', NOTHING_YET);
+  el.setAttribute('alt', known.alt);
+  el.setAttribute('data-later', '');
+  describe(el, known);
+  return el;
+}
+
+// Pictures turned off: what is said in it (drafts D10), or else its description.
+function pictureOff(doc, alt, known) {
+  const lines = (known && known.transcript) || [];
+  const el = lines.length ? doc.createElement('p') : plainLine(doc, `[Picture: ${alt}]`);
+  lines.forEach((l, i) => {
+    if (i) el.appendChild(doc.createElement('br'));
+    if (l.who) {
+      const who = doc.createElement('strong');
+      who.appendChild(doc.createTextNode(l.who));
+      el.appendChild(who);
+      el.appendChild(doc.createTextNode(': '));
+    }
+    el.appendChild(doc.createTextNode(l.text));
+  });
+  el.setAttribute('data-ui', 'picture-off');
+  el.setAttribute('data-alt', alt);
+  if (known && known.transcript) el.setAttribute('data-say', wordsOf(known));
+  if (lines.length) el.setAttribute('class', 'transcript');
+  return el;
+}
+
 // opts:
 //   chapterAddress  the chapter's real address, for resolving and checking pictures
 //   imageSrc(addr)  turns a checked picture address into what <img> should load (test hosts)
 //   pictures        false = show descriptions instead of pictures
+//   known           Map(paragraph number -> what the picture list says: lib/pictures.js picturesOf)
+//   later(known)    true for a picture that picture-loader.js brings
 //   holdAnimated    true = don't auto-play GIFs (reduced motion); show a button instead
 export function buildBlocks(doc, blocks, opts = {}) {
   const out = [];
@@ -92,12 +141,12 @@ export function buildBlocks(doc, blocks, opts = {}) {
         el = doc.createElement('hr');
         break;
       case 'image': {
+        const known = opts.known && opts.known.get(paragraph + 1);
         const address = opts.chapterAddress ? (sameOrigin(b.src, opts.chapterAddress) ? new URL(b.src, opts.chapterAddress).href : null) : b.src;
         if (!address) {
           el = plainLine(doc, `![${b.alt}](${b.src})`); // not on the chapter's host: plain text (text 5.3)
         } else if (opts.pictures === false) {
-          el = plainLine(doc, `[Picture: ${b.alt}]`);
-          el.setAttribute('data-ui', 'picture-off');
+          el = pictureOff(doc, b.alt, known);
         } else if (opts.holdAnimated && /\.gif$/i.test(b.src)) {
           el = doc.createElement('p');
           el.setAttribute('data-ui', 'held-animation');
@@ -107,6 +156,8 @@ export function buildBlocks(doc, blocks, opts = {}) {
           button.setAttribute('data-alt', b.alt);
           button.appendChild(doc.createTextNode(`Show moving picture: ${b.alt}`));
           el.appendChild(button);
+        } else if (known && opts.later && opts.later(known)) {
+          el = pictureElement(doc, known);
         } else {
           // An <img> can't run code, even for SVG pictures (text 5.5).
           el = doc.createElement('img');
@@ -114,6 +165,7 @@ export function buildBlocks(doc, blocks, opts = {}) {
           el.setAttribute('alt', b.alt);
           el.setAttribute('loading', 'lazy');
           el.setAttribute('referrerpolicy', 'no-referrer');
+          if (known) describe(el, known);
         }
         break;
       }
@@ -148,8 +200,12 @@ export function buildComment(doc, text) {
     });
 }
 
-// What read-aloud should say for one block: the text, and picture descriptions (readers 4.2).
+// What read-aloud should say for one block: the text, and what is said in a picture, or its description
+// (readers 4.2, drafts D10).
 export function speakableText(el) {
+  const say = el.getAttribute && el.getAttribute('data-say');
+  if (typeof say === 'string') return say;
+  if (el.getAttribute && el.getAttribute('data-ui') === 'picture-note') return `Picture: ${el.getAttribute('data-alt')}`;
   if (el.tagName === 'IMG') return `Picture: ${el.getAttribute('alt')}`;
   if (el.tagName === 'HR') return '';
   const held = el.querySelector && el.querySelector('[data-alt]');

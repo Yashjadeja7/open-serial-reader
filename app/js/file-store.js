@@ -9,6 +9,7 @@
 //
 // Each copy: { address, text, at (saved, ms), size (bytes), novel? (the followed address it belongs to),
 //              entry? (chapter id), ...extra (e.g. updated and hash for older-chapter files) }
+// A picture has `bytes` (its file, exactly as it came) instead of `text`.
 //
 // The same database keeps the app's chapter lists (lists.js): notes about novels, not copies of files, so
 // they don't count as saved copies and "Free up space" leaves them alone.
@@ -22,6 +23,10 @@ export const byteSize = (text) => encoder.encode(text).length;
 const isQuotaError = (e) => Boolean(e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22));
 
 // ---------- backends: get / put / remove / infos ----------
+
+// A copy's content, and what is known about it.
+const apart = ({ text, bytes, ...info }) => [text === undefined ? { bytes } : { text }, info];
+const infoOf = (record) => apart(record)[1];
 
 export function memoryBackend() {
   const map = new Map();
@@ -39,10 +44,10 @@ export function memoryBackend() {
       for (const a of addresses) map.delete(a);
     },
     async infos() {
-      return [...map.values()].map(({ text, ...info }) => info);
+      return [...map.values()].map(infoOf);
     },
     async infosOf(novel) {
-      return [...map.values()].filter((r) => r.novel === novel).map(({ text, ...info }) => info);
+      return [...map.values()].filter((r) => r.novel === novel).map(infoOf);
     },
   };
 }
@@ -81,12 +86,12 @@ function idbBackend(db) {
       const t = tx.objectStore('texts').get(address);
       const i = tx.objectStore('info').get(address);
       await done(tx);
-      return t.result && i.result ? { ...i.result, text: t.result.text } : undefined;
+      return t.result && i.result ? { ...i.result, ...t.result } : undefined;
     },
     async put(record) {
-      const { text, ...info } = record;
+      const [content, info] = apart(record);
       const tx = db.transaction(['texts', 'info'], 'readwrite');
-      tx.objectStore('texts').put({ address: record.address, text });
+      tx.objectStore('texts').put({ address: record.address, ...content });
       tx.objectStore('info').put(info);
       await done(tx);
     },
@@ -164,7 +169,8 @@ export function createFileStore({ backend, legacy = null, now = () => Date.now()
       await b.put(record);
       return true;
     } catch (e) {
-      if (!isQuotaError(e)) return false;
+      // A picture never pushes out the chapters that are here: whoever saves it says that there's no room.
+      if (!isQuotaError(e) || record.bytes) return false;
     }
     // Device full: drop the oldest third of the copies (never this one) and try once more.
     const infos = (await b.infos()).filter((i) => i.address !== record.address).sort((x, y) => (x.at || 0) - (y.at || 0));
@@ -185,8 +191,11 @@ export function createFileStore({ backend, legacy = null, now = () => Date.now()
     },
 
     // Never throws. Resolves once the copy is written (callers may ignore it: reads see it at once).
-    async save(address, text, extra = {}) {
-      const record = { ...extra, address, text, at: now(), size: byteSize(text) };
+    // content: a text, or a picture's bytes. (Bytes that are a part of something bigger are copied out:
+    // the database would keep all of it.)
+    async save(address, content, extra = {}) {
+      const isText = typeof content === 'string';
+      const record = { ...extra, address, ...(isText ? { text: content } : { bytes: content.slice() }), at: now(), size: isText ? byteSize(content) : content.length };
       pending.set(address, record);
       const b = await ready;
       const ok = await putWithRoom(b, record);
@@ -231,7 +240,7 @@ export function createFileStore({ backend, legacy = null, now = () => Date.now()
         /* treat as empty */
       }
       const seen = new Set(infos.map((i) => i.address));
-      for (const m of [pending, overflow]) for (const [a, { text, ...info }] of m) if (!seen.has(a) && (!novel || info.novel === novel)) infos.push(info);
+      for (const m of [pending, overflow]) for (const [a, r] of m) if (!seen.has(a) && (!novel || r.novel === novel)) infos.push(infoOf(r));
       return infos;
     },
 
